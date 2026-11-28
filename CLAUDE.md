@@ -127,7 +127,9 @@ keeps credit to upstream and to the board game's creators.
   first with `/check-login?lobby=CODE&spectator=true`). In `Lobby` they are a set
   of connections with no seat, name or icon: never counted as users, never backed up, and they do
   not keep a lobby from timing out. Secrets are filtered on the server only:
-  `GameToJSONConverter.convertForSpectator` sends no role, hand or peek until the game is over.
+  `GameToJSONConverter.convertForSpectator` sends no role, hand or peek until the game is over,
+  and `convert` puts the president's hand and the peek only in the president's packet and the
+  chancellor's hand only in the chancellor's (upstream's #208; `SpectatorStateTest`).
   Every command from a spectator except `ping` and `get-state` is logged and dropped, and every
   packet, lobby or game, carries `spectatorCount`. `Lobby` pins its `serialVersionUID`, so backups
   written by earlier releases still load (`DatabaseBackupTest`). A backup from before accounts
@@ -1725,7 +1727,10 @@ keeps credit to upstream and to the board game's creators.
   roles)`, exported): after three fascist policies Hitler is passed over unless nobody else may
   be chancellor, so a game of five can end with Hitler elected, and with nobody to nominate it
   throws rather than send no `target` (#94); `driveGame.spec.ts` (`desktop`, no page) checks it on
-  hand-built states. `e2e/fakeGame.ts`'s victory packet
+  hand-built states. The state comes from the first seat's packets, but a hand only from its
+  holder's own (`latestFor`, waited for in `handFor`), and every seat's packets are checked for
+  another seat's hand or peek (`handsLeaked`, `handsHeld`), which `hands.spec.ts` (`desktop`, no
+  page) asks of a real game of five. `e2e/fakeGame.ts`'s victory packet
   carries `FAKE_GAME_ID`. The stats specs (`stats-*.spec.ts`, which run in all four projects:
   `firefox`'s `testMatch` takes them) share `e2e/stats.ts`: `statsSizes` (`DESKTOP_SIZES`,
   `SQUARE_DESKTOPS`, the `NARROW_WINDOWS` and `PHONE_SIZES`, 360x740, 412x915 and 320x568) and

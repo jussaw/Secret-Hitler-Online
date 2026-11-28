@@ -54,11 +54,13 @@ public class GameToJSONConverter {
      *         - {@code user-votes}: A map from each user to their vote from the
      *         last chancellor nomination.
      *         - {@code president-choices}: The choices for the president during the
-     *         legislative session (only if in
-     *         game state LEGISLATIVE_PRESIDENT).
+     *         legislative session (only in game state LEGISLATIVE_PRESIDENT, and only
+     *         in the president's packet).
      *         - {@code chancellor-choices}: The choices for the chancellor during
-     *         the legislative session (only if in
-     *         game state LEGISLATIVE_CHANCELLOR).
+     *         the legislative session (only in game state LEGISLATIVE_CHANCELLOR, and
+     *         only in the chancellor's packet).
+     *         - {@code peek}: The top three policies of the draw pile (only in game
+     *         state PRESIDENTIAL_POWER_PEEK, and only in the president's packet).
      *         - {@code veto-occurred}: Set to true if a veto has already taken
      *         place on this legislative session.
      */
@@ -79,13 +81,16 @@ public class GameToJSONConverter {
         // Only include player role for self or under specific rules
         JSONObject out = publicState(game, gameId, player -> player.getUsername().equals(userName) || showAllRoles);
 
-        if (game.getState() == GameState.LEGISLATIVE_PRESIDENT) {
+        // A hand or the peek goes only to the player holding it (ShrimpCryptid/Secret-Hitler-Online#208).
+        boolean isPresident = userName.equals(game.getCurrentPresident());
+        boolean isChancellor = userName.equals(game.getCurrentChancellor());
+        if (game.getState() == GameState.LEGISLATIVE_PRESIDENT && isPresident) {
             out.put("presidentChoices", convertPolicyListToStringArray(game.getPresidentLegislativeChoices()));
         }
-        if (game.getState() == GameState.LEGISLATIVE_CHANCELLOR) {
+        if (game.getState() == GameState.LEGISLATIVE_CHANCELLOR && isChancellor) {
             out.put("chancellorChoices", convertPolicyListToStringArray(game.getChancellorLegislativeChoices()));
         }
-        if (game.getState() == GameState.PRESIDENTIAL_POWER_PEEK) {
+        if (game.getState() == GameState.PRESIDENTIAL_POWER_PEEK && isPresident) {
             out.put("peek", convertPolicyListToStringArray(game.getPeek()));
         }
 
