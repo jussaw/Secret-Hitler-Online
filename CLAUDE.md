@@ -2015,6 +2015,12 @@ between games.
 - Every pull request, a phase's or an issue's, is squashed into one commit on `development`: never
   a merge commit or a rebase. `development` asks for an approving review, so every merge is
   `gh pr merge --squash --admin`.
+- The one exception is catching up with `upstream`. Port an upstream change in its own squashed
+  pull request (#131 ported upstream's 208), then open a second whose merge is `git merge -s ours
+  upstream/development`, which changes no file, and merge that one with `gh pr merge --merge
+  --admin`, so upstream's commits join `development`'s history and GitHub stops counting the fork
+  as behind (#132). Never press GitHub's Sync fork: the two branches conflict, and its Discard
+  drops every commit of the fork's own.
 - Name every worktree for the work it holds (`pin-picker-confirm`, not a generated name such as
   `game-state-sync-b7a6ea`), and give its branch the same name. Rename a generated or prefixed
   branch (`claude/…`, `worktree-…`) before the first commit.
