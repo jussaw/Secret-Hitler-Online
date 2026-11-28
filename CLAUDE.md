@@ -1957,7 +1957,11 @@ keeps credit to upstream and to the board game's creators.
   manager, and a subagent may refuse one an agent passes on.
   `write-issue` (`/write-issue <what you saw or want>`)
   writes one or more issues in the house style (`formats.md`), tries every bug on `development`
-  first, and posts each only once the user has read its draft and said yes.
+  first, and posts each only once the user has read its draft and said yes. `sync-upstream`
+  (`/sync-upstream`) catches up with `upstream`: it sorts each upstream change the fork lacks
+  (port, already in the fork, or skip) for the user to approve, ports each in its own squashed PR
+  as `implement-issue` builds a fix, then records them all with a `git merge -s ours` PR merged
+  with a merge commit (Workflow), so GitHub stops counting the fork as behind.
 
 ## Commands
 
