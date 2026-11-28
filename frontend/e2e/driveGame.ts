@@ -1,4 +1,4 @@
-import type { GameState, Role } from "../src/types";
+import type { GameState, PolicyType, Role } from "../src/types";
 import { playerSocket, signInRaw, uniqueName } from "./accounts";
 
 /**
@@ -27,6 +27,10 @@ export type Table = {
   lobby: string;
   /** The last game state the first seat received. */
   latest(): GameState | undefined;
+  /** Each hand or peek a seat received that was another seat's ("Ann got Bo's peek in …"). */
+  handsLeaked(): string[];
+  /** The fields that reached the seat holding them: presidentChoices, chancellorChoices, peek. */
+  handsHeld(): string[];
   close(): void;
 };
 
@@ -36,6 +40,8 @@ type Internal = Table & {
   closed: string[];
   /** Every role any seat has seen (fascists see them all). */
   roles: Record<string, Role>;
+  /** The last game state this seat received: only its own packets carry its hand. */
+  latestFor(name: string): GameState | undefined;
   changed(): Promise<void>;
 };
 
@@ -54,6 +60,9 @@ export async function openTable(baseURL: string, players: number): Promise<Table
   if (!made.ok) throw new Error(`/new-lobby answered ${made.status}`);
   const lobby = await made.text();
   let latest: Packet | undefined;
+  const latestBySeat: Record<string, Packet> = {};
+  const leaked: string[] = [];
+  const held = new Set<string>();
   let lastLobby: Packet | undefined;
   const roles: Record<string, Role> = {};
   let wake: () => void = () => {};
@@ -78,8 +87,20 @@ export async function openTable(baseURL: string, players: number): Promise<Table
       const packet = JSON.parse(String(event.data)) as Packet;
       if (packet.type === "game") {
         // Seats get each broadcast at different moments, so only the first seat's packets, which
-        // arrive in order, say what the game's state is. Every seat's say what roles are known.
+        // arrive in order, say what the game's state is. Every seat's say what roles are known,
+        // and only the president's or chancellor's own carry their hand.
         if (i === 1) latest = packet;
+        latestBySeat[name] = packet;
+        const holders = [
+          ["presidentChoices", packet.president],
+          ["chancellorChoices", packet.chancellor],
+          ["peek", packet.president],
+        ] as const;
+        for (const [field, holder] of holders) {
+          if (packet[field] === undefined) continue;
+          if (name === holder) held.add(field);
+          else leaked.push(`${name} got ${holder}'s ${field} in ${packet.state}`);
+        }
         for (const [player, state] of Object.entries(packet.players)) {
           if (state.id) roles[player] = state.id;
         }
@@ -109,6 +130,9 @@ export async function openTable(baseURL: string, players: number): Promise<Table
     closed,
     roles,
     latest: () => latest,
+    latestFor: (seatName) => latestBySeat[seatName],
+    handsLeaked: () => [...leaked],
+    handsHeld: () => [...held].sort(),
     changed: () => tick,
     close: () => seats.forEach((seat) => seat.ws.close()),
   };
@@ -176,8 +200,29 @@ export async function play(
     if (isVictory(g.state) || opts.until?.(g)) return g;
     acted = key(g);
     if (opts.pace) await opts.pace(g);
-    move(state, g);
+    move(state, g, await handFor(t, g));
   }
+}
+
+/** The field of its holder's packet that carries a state's hand. */
+const HAND_FIELDS: Partial<Record<string, "presidentChoices" | "chancellorChoices">> = {
+  LEGISLATIVE_PRESIDENT: "presidentChoices",
+  LEGISLATIVE_CHANCELLOR: "chancellorChoices",
+};
+
+/**
+ * The hand the president or chancellor holds in this state, read from their own packet of it
+ * (the server sends it to no one else), once that packet has come; undefined in a state with no
+ * hand.
+ */
+async function handFor(t: Internal, g: GameState): Promise<PolicyType[] | undefined> {
+  const field = HAND_FIELDS[g.state];
+  if (!field) return undefined;
+  const holder = field === "presidentChoices" ? g.president : g.chancellor;
+  const own = () => t.latestFor(holder);
+  const arrived = () => own() !== undefined && key(own()!) === key(g) && own()![field] !== undefined;
+  await waitUntil(t, arrived, `${holder}'s hand`);
+  return own()![field];
 }
 
 /**
@@ -201,7 +246,11 @@ export function nominee(g: GameState, roles: Record<string, Role>): string {
   return choice;
 }
 
-function move(t: Internal & { voted?: Set<string>; failedOnce?: boolean; vetoed?: boolean }, g: GameState) {
+function move(
+  t: Internal & { voted?: Set<string>; failedOnce?: boolean; vetoed?: boolean },
+  g: GameState,
+  hand: PolicyType[] | undefined
+) {
   const seat = (name: string) => t.seats.find((s) => s.name === name)!;
   const alive = living(g);
   const others = alive.filter((name) => name !== g.president);
@@ -227,7 +276,7 @@ function move(t: Internal & { voted?: Set<string>; failedOnce?: boolean; vetoed?
     }
     case "LEGISLATIVE_PRESIDENT":
       seat(g.president).send("register-president-choice", {
-        choice: Math.max(0, (g.presidentChoices ?? []).indexOf("LIBERAL" as never)),
+        choice: Math.max(0, (hand ?? []).indexOf("LIBERAL" as never)),
       });
       break;
     case "LEGISLATIVE_CHANCELLOR":
@@ -236,7 +285,7 @@ function move(t: Internal & { voted?: Set<string>; failedOnce?: boolean; vetoed?
         seat(g.chancellor).send("chancellor-veto");
       } else {
         seat(g.chancellor).send("register-chancellor-choice", {
-          choice: Math.max(0, (g.chancellorChoices ?? []).indexOf("FASCIST" as never)),
+          choice: Math.max(0, (hand ?? []).indexOf("FASCIST" as never)),
         });
       }
       break;
