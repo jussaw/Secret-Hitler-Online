@@ -34,7 +34,11 @@ public class SpectatorStateTest {
             GameState.PRESIDENTIAL_POWER_INVESTIGATE, GameState.PRESIDENTIAL_POWER_EXECUTION,
             GameState.PRESIDENTIAL_POWER_ELECTION, GameState.POST_LEGISLATIVE);
 
-    /** The hand a player's packet carries in this state, if any. */
+    /** The states whose packets carry a hand or the peek. */
+    private static final EnumSet<GameState> HAND_STATES = EnumSet.of(GameState.LEGISLATIVE_PRESIDENT,
+            GameState.LEGISLATIVE_CHANCELLOR, GameState.PRESIDENTIAL_POWER_PEEK);
+
+    /** The hand its holder's packet carries in this state, if any. */
     private static Set<String> handKeys(GameState state) {
         switch (state) {
             case LEGISLATIVE_PRESIDENT:
@@ -48,24 +52,49 @@ public class SpectatorStateTest {
         }
     }
 
+    /** The player holding this state's hand or peek, or null in a state with none. */
+    private static String handHolder(SecretHitlerGame game) {
+        switch (game.getState()) {
+            case LEGISLATIVE_PRESIDENT:
+            case PRESIDENTIAL_POWER_PEEK:
+                return game.getCurrentPresident();
+            case LEGISLATIVE_CHANCELLOR:
+                return game.getCurrentChancellor();
+            default:
+                return null;
+        }
+    }
+
     @Test
-    public void playerPacketsAreUnchanged() {
-        GameDriver.play(10, game -> {
-            Set<String> hand = handKeys(game.getState());
-            for (Player player : game.getPlayerList()) {
-                String name = player.getUsername();
-                JSONObject packet = GameToJSONConverter.convert(game, name, GAME_ID);
-                String at = game.getState() + " for " + name;
-                assertTrue("own role " + at, packet.getJSONObject("players").getJSONObject(name).has("id"));
-                assertTrue("always-present keys " + at, packet.keySet().containsAll(ALWAYS));
-                assertTrue("the hand " + at, packet.keySet().containsAll(hand));
-                Set<String> extra = new HashSet<>(packet.keySet());
-                extra.removeAll(ALWAYS);
-                extra.removeAll(SOMETIMES);
-                extra.removeAll(hand);
-                assertEquals("unexpected keys " + at, Set.of(), extra);
-            }
-        });
+    public void playerPacketsHoldOnlyTheirOwnHand() {
+        EnumSet<GameState> seen = EnumSet.noneOf(GameState.class);
+        GameDriver.play(10, game -> checkPlayerPackets(game, seen));
+        // Five players get the peek.
+        for (int i = 0; i < 20 && !seen.containsAll(HAND_STATES); i++) {
+            GameDriver.play(5, game -> checkPlayerPackets(game, seen));
+        }
+        assertTrue("hands scanned: " + seen, seen.containsAll(HAND_STATES));
+    }
+
+    /** Every player's packet: their own role, the public keys, and a hand only if they hold it. */
+    private static void checkPlayerPackets(SecretHitlerGame game, Set<GameState> seen) {
+        GameState state = game.getState();
+        String holder = handHolder(game);
+        seen.add(state);
+        for (Player player : game.getPlayerList()) {
+            String name = player.getUsername();
+            JSONObject packet = GameToJSONConverter.convert(game, name, GAME_ID);
+            String at = state + " for " + name;
+            Set<String> hand = name.equals(holder) ? handKeys(state) : Set.of();
+            assertTrue("own role " + at, packet.getJSONObject("players").getJSONObject(name).has("id"));
+            assertTrue("always-present keys " + at, packet.keySet().containsAll(ALWAYS));
+            assertTrue("the hand " + at, packet.keySet().containsAll(hand));
+            Set<String> extra = new HashSet<>(packet.keySet());
+            extra.removeAll(ALWAYS);
+            extra.removeAll(SOMETIMES);
+            extra.removeAll(hand);
+            assertEquals("unexpected keys " + at, Set.of(), extra);
+        }
     }
 
     @Test
@@ -92,10 +121,13 @@ public class SpectatorStateTest {
         }
         seen.add(state);
         assertEquals("secrets in the spectator packet in " + state, List.of(), Secrets.find(packet));
-        // The scan looks for what players really get: the president's role and hand.
-        JSONObject president = GameToJSONConverter.convert(game, game.getCurrentPresident(), GAME_ID);
-        assertFalse("the president's packet holds a secret in " + state, Secrets.find(president).isEmpty());
-        assertTrue("the president's hand in " + state, president.keySet().containsAll(handKeys(state)));
+        // The scan looks for what players really get: the role and hand of the hand's holder (or
+        // of the president, in a state with no hand).
+        String holder = handHolder(game);
+        JSONObject held = GameToJSONConverter.convert(game, holder != null ? holder : game.getCurrentPresident(),
+                GAME_ID);
+        assertFalse("the holder's packet holds a secret in " + state, Secrets.find(held).isEmpty());
+        assertTrue("the holder's hand in " + state, held.keySet().containsAll(handKeys(state)));
     }
 
     /** The packet as a client receives it (org.json keeps arrays as Java arrays until then). */
