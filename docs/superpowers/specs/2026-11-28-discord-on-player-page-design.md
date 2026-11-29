@@ -76,11 +76,14 @@ Discord already.
 - **Signed in** (`AuthRoutes.signedIn` finds a live session, which renews it and sets the cookie
   again as every such read does; an account with no name yet counts): 200,
   `{"players": [{"number": 3, "id": "80351110224678912", "username": "rowan.d", "avatarUrl":
-  "https://cdn.discordapp.com/avatars/80351110224678912/<hash>.png?size=64"}, …]}`, one entry per
-  numbered player (`GameStore.players()`) whose account is a Discord account, by number. Test
-  accounts (`test-…`) are left out: they are no Discord account.
+  "https://cdn.discordapp.com/avatars/80351110224678912/<hash>.png?size=64", "defaultAvatarUrl":
+  "https://cdn.discordapp.com/embed/avatars/5.png"}, …]}`, one entry per numbered player
+  (`GameStore.players()`) whose account is a Discord account, by number. Test accounts (`test-…`)
+  are left out: they are no Discord account.
 - `avatarUrl` is the stored hash's picture as a PNG (an animated one's first frame); with no hash,
-  Discord's default picture, `https://cdn.discordapp.com/embed/avatars/<(id >> 22) % 6>.png`.
+  Discord's default picture, `defaultAvatarUrl`,
+  `https://cdn.discordapp.com/embed/avatars/<(id >> 22) % 6>.png`. The server sends both, so the
+  default's rule lives in one place (added after review, which found it written on both sides).
 - **Signed out** (no cookie, or one that matches no live session): 200 `{"players": []}`, so a
   signed-out page logs no failed request.
 - Every answer has `Cache-Control: no-store`. Nothing is kept on the server either: a few dozen rows
