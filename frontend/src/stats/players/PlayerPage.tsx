@@ -3,6 +3,7 @@ import { LineChart, type LineSeries } from "../charts/LineChart";
 import { filterSearch, MIN_GAMES, type Rate } from "../counting";
 import { PROVISIONAL_GAMES } from "../elo";
 import { OUTCOME_LABELS } from "../endings";
+import { useDiscordPlayer, type DiscordPlayer } from "../discord";
 import { FilterBar } from "../FilterBar";
 import { botsLabel, plural } from "../format";
 import { RoleWord } from "../game/text";
@@ -19,6 +20,7 @@ import { NO_VALUE, rateText } from "../tabs/cellText";
 import { DECISIONS, formatAverageTime, type Decision } from "../timing";
 import { useStats } from "../useStats";
 import { formatLastPlayed, formatPoints, formatRate, formatShortDate } from "./playerText";
+import { DiscordPill } from "./DiscordPill";
 import { TrophyBadge } from "./TrophyBadge";
 import "./PlayerPage.css";
 
@@ -113,15 +115,22 @@ function summary(player: PlayerStats, cpu: boolean, now: number, timeZone?: stri
   return parts.join(" · ");
 }
 
-/** The name, the line and the trophies. */
-function PlayerHeader(props: { player: PlayerStats; cpu: boolean; now: number; timeZone?: string }): JSX.Element {
-  const { player, cpu, now, timeZone } = props;
+/** The name and, for a signed-in visitor, their Discord account beside it; the line under them; the trophies. */
+function PlayerHeader(props: {
+  player: PlayerStats;
+  cpu: boolean;
+  now: number;
+  timeZone?: string;
+  discord: DiscordPlayer | null;
+}): JSX.Element {
+  const { player, cpu, now, timeZone, discord } = props;
   return (
     <div className="stats-card player-header">
       <div className="player-title">
         <h1>{player.name}</h1>
-        <p className="player-summary">{summary(player, cpu, now, timeZone)}</p>
+        {discord && <DiscordPill key={discord.id} player={discord} />}
       </div>
+      <p className="player-summary">{summary(player, cpu, now, timeZone)}</p>
       {player.trophies.length > 0 && (
         <ul className="player-trophies" aria-label="Trophies">
           {player.trophies.map((trophy) => (
@@ -430,11 +439,18 @@ function LatestGamesCard(props: { player: PlayerStats; now: number; timeZone?: s
  * then the cards in the spec's order. With no counted games every card but Latest games says so.
  * Dates are seen at `now` in `timeZone` (the viewer's by default).
  */
-export function PlayerView(props: { player: PlayerStats; cpu: boolean; now: number; timeZone?: string }): JSX.Element {
-  const { player, cpu, now, timeZone } = props;
+export function PlayerView(props: {
+  player: PlayerStats;
+  cpu: boolean;
+  now: number;
+  timeZone?: string;
+  /** Their Discord account, for a signed-in visitor; none by default. */
+  discord?: DiscordPlayer | null;
+}): JSX.Element {
+  const { player, cpu, now, timeZone, discord = null } = props;
   return (
     <>
-      <PlayerHeader player={player} cpu={cpu} now={now} timeZone={timeZone} />
+      <PlayerHeader player={player} cpu={cpu} now={now} timeZone={timeZone} discord={discord} />
       <div className="player-cards">
         <EloCard player={player} />
         <WinRateCard player={player} />
@@ -456,6 +472,7 @@ function KnownPlayer({ number }: { number: number }): JSX.Element {
   const { pathname } = useLocation();
   const [now] = useState(Date.now);
   const player = useMemo(() => (stats ? computePlayer(stats, number, now) : null), [stats, number, now]);
+  const discord = useDiscordPlayer(number);
   if (!stats || !player) return <></>; // the records are on their way (StatsApp shows them once they come)
   return (
     <div className="player-page">
@@ -465,7 +482,7 @@ function KnownPlayer({ number }: { number: number }): JSX.Element {
         onChange={(next) => navigate(pathname + filterSearch(next))}
         showPlayers={false}
       />
-      <PlayerView player={player} cpu={stats.filter.cpu} now={now} />
+      <PlayerView player={player} cpu={stats.filter.cpu} now={now} discord={discord} />
     </div>
   );
 }
