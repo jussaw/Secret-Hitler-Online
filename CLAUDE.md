@@ -56,7 +56,7 @@ keeps credit to upstream and to the board game's creators.
   file signs no one in. It lasts 30 days: a read with under 29 days left extends it back to 30
   (`AccountStore.lookup`, so at most one write a day), and the 60 s timer deletes the expired rows
   (`sweepExpiredSessions`). Every HTTP read that finds a session (`AuthRoutes.signedIn`: `/me`,
-  `/me/username`, `/check-login` and `/new-lobby`) sets the cookie again with the time the row has
+  `/me/username`, `/check-login`, `/new-lobby` and `/api/stats/discord`) sets the cookie again with the time the row has
   left, since a WebSocket handshake renews the row but cannot set a cookie (Javalin runs no HTTP
   before-handler on the upgrade). A cookie that matches no live session (junk, empty, signed out,
   expired) is signed out, never an error. `GET /me` says who is signed in (`signedIn`, `id`,
@@ -585,21 +585,24 @@ keeps credit to upstream and to the board game's creators.
   (a substring), gets the kept gzip with `Content-Encoding: gzip`, which that compressor then leaves
   alone; a database failure is 503 with `UNAVAILABLE` ("Stats are unavailable right now."), as is
   every request before recording starts. It never holds a Discord detail. Those are
-  `GET /api/stats/discord`'s (Phase 28, `SecretHitlerServer.getStatsDiscord`), for a player's page
-  to show who a name is on Discord: a signed-in request (`AuthRoutes.signedIn`, which renews the
-  session; an account with no name yet, or a test account, counts) gets `DiscordPlayers.body()`,
-  `{"players": [{"number", "id", "username", "avatarUrl"}…]}`, every numbered player
-  (`GameStore.players()`) whose account ID is all digits, a Discord ID (so no test account), by
-  number; a signed-out one (no cookie, or one matching no live session) gets
-  `DiscordPlayers.SIGNED_OUT`, `{"players":[]}`, a 200 so a signed-out page logs no failed request.
-  `avatarUrl` is `https://cdn.discordapp.com/avatars/<id>/<hash>.png?size=64`, or, with no stored
-  hash or one that is not letters, digits and `_`, Discord's default picture,
-  `…/embed/avatars/<(id >> 22) % 6>.png` (0 for an ID too long for 64 bits). Built on every request
-  and kept nowhere: every answer has `Cache-Control: no-store`, 503 with `UNAVAILABLE` before
-  recording starts (`startRecording` makes the `DiscordPlayers`, `stopRecording` drops it) and
-  while a read fails, logged. Its tests are `DiscordPlayersTest` and `DiscordPlayersRouteTest`
-  (which also checks `/api/stats/games` holds no Discord detail for a signed-in request). The
-  contract fixture,
+  `GET /api/stats/discord`'s (Phase 28), for a player's page to show who a name is on Discord:
+  `SecretHitlerServer.getStatsDiscord` hands it to `DiscordPlayers.answer(ctx)`, as
+  `getStatsGames` hands its route to `StatsRoutes`. A signed-in request (`AuthRoutes.signedIn`,
+  which renews the session and sets the cookie again; an account with no name yet, or a test
+  account, counts) gets `{"players": [{"number", "id", "username", "avatarUrl",
+  "defaultAvatarUrl"}…]}`, every numbered player (`GameStore.players()`) whose account ID is all
+  digits, a Discord ID (so no test account), and who has a Discord username, by number; a
+  signed-out one (no cookie, or one matching no live session) gets `DiscordPlayers.SIGNED_OUT`,
+  `{"players":[]}`, a 200 so a signed-out page logs no failed request. `defaultAvatarUrl` is
+  Discord's default picture, `https://cdn.discordapp.com/embed/avatars/<(id >> 22) % 6>.png` (0 for
+  an ID too long for 64 bits), the one rule for it, which the page falls back to; `avatarUrl` is
+  `…/avatars/<id>/<hash>.png?size=64`, or the default with no stored hash or one that is not
+  letters, digits and `_`. Built on every request and kept nowhere: every answer has
+  `Cache-Control: no-store`, and `DiscordPlayers.unavailable` (503 with `UNAVAILABLE`) answers
+  before recording starts (`startRecording` makes the `DiscordPlayers`, `stopRecording` drops it)
+  and while a read fails, logged by `DiscordPlayers`. Its tests are `DiscordPlayersTest` and
+  `DiscordPlayersRouteTest` (which also checks the cookie set again, and that `/api/stats/games`
+  holds no Discord detail for a signed-in request). The contract fixture,
   `frontend/src/stats/fixtures/recorded-games.json`, is the response for 62 or more `CpuGames`
   recorded as if twelve accounts (Ada to Maximilianus, twelve characters) held the seats: ten
   finished at each size from 5 to 10, two cut off once round 5 begins, two CPU seats in every sixth,
@@ -617,7 +620,7 @@ keeps credit to upstream and to the board game's creators.
   `RecordingServerTest` (no database call under a lobby's lock, a stuck database, the start-up
   order, a database down at start-up, the shutdown's flush), `StatsRoutesTest` and
   `DatabaseBackupTest`'s drops; `TestRecords` builds their records and `ServerLog.during` collects
-  what the server logs. `ServerTesting` passes `dropRecordedGames`, `startUp`, `everyMinute` and
+  what the server logs (`during(source, run)`, what one class of it logs). `ServerTesting` passes `dropRecordedGames`, `startUp`, `everyMinute` and
   `onShutdown` on.
 - `frontend/`: React 18 and TypeScript 5, built with Vite and tested with Vitest. The entry is
   `src/main.tsx`, with `index.html` at the `frontend/` root, whose description is one plain line
@@ -690,12 +693,13 @@ keeps credit to upstream and to the board game's creators.
   JSON and a response `parseStatsData` refuses; `useStatsData`, one shared request per page load,
   forgotten when it fails so the next mount asks again; `STATS_LOAD_ERROR`;
   `resetStatsDataForTests`), `discord.ts` (Phase 28: `STATS_DISCORD_PATH`, `DiscordPlayer`,
-  `parseDiscordPlayers`, which throws naming the first bad field, `defaultAvatarUrl(id)`, the
-  server's default picture, `discordProfileUrl(id)`, `https://discord.com/users/<id>`, and
-  `useDiscordPlayer(number)`, a player's account or null, from one shared request per page load,
-  on `api.ts`' pattern, first asked for by a player's page; a failure, a non-2xx status or a
-  malformed body warns once, gives null and is forgotten so the next mount asks again, and the
-  page never waits for it; `resetDiscordPlayersForTests`), `StatsApp` (the header and `main.stats-main`: `Loading the games…`
+  `parseDiscordPlayers`, which throws naming the first bad field, `discordProfileUrl(id)`,
+  `https://discord.com/users/<id>`, and `useDiscordPlayer(number)`, a player's account or null,
+  from one shared request per page load, on `api.ts`' pattern, first asked for by a player's page;
+  a network error, a non-2xx status, a body that is not JSON or a malformed one warns once, gives
+  null and is forgotten, so the next player shown asks again (a link from one player's page to
+  another keeps the page mounted, so the hook asks again for a new `number` until the list has
+  come), and the page never waits for it; `resetDiscordPlayersForTests`), `StatsApp` (the header and `main.stats-main`: `Loading the games…`
   while they come, `STATS_LOAD_ERROR` if they cannot, else the route's page, or for an address that
   names nothing "This page was not found." with Go to the stats, at once; `document.title` is
   `<Page> · Secret Hitler Online`; no later phase edits it), `StatsHeader` (the site header,
@@ -1247,10 +1251,11 @@ keeps credit to upstream and to the board game's creators.
   profile in a new tab, named "<username> on Discord" with the title "Discord: <username>", since
   it shows no Discord logo, holding a grey pill of the trophies' shape, a 1.5px `#6d655c` border on
   `#2d261f`, with their 20px round picture, `alt=""`, and the username in white Montserrat 600
-  13px; a picture that fails gives way to `defaultAvatarUrl`'s, and that one to none; a
-  32-character username wraps inside the pill, which wraps under the name where it does not fit
-  beside it; a 44px target wherever the stacked query matches, its margins taking back all but the
-  pill's height), then, on a line of its own at every size, the line `6 games since 2 Oct · +1
+  13px; a picture that fails gives way to the account's `defaultAvatarUrl`, and that one to none;
+  a 32-character username wraps inside the pill, which wraps under the name where it does not fit
+  beside it; a 44px target wherever the stacked query matches, the drawn pill centred in it, with
+  no margin taking the room back, since a wrapped username makes the pill as tall as the link and
+  a take-back would draw it over the name or the line), then, on a line of its own at every size, the line `6 games since 2 Oct · +1
   with Bots, not counted · last played 2 days ago` (`No counted games` with none; the CPU part
   only while the switch is off and some CPU game was left out) and the trophies (`TrophyBadge`s in a `ul` "Trophies"), then
   nine `StatCard`s in a grid of `repeat(auto-fill, minmax(min(100%, 18em), 1fr))` (three columns
@@ -1884,9 +1889,11 @@ keeps credit to upstream and to the board game's creators.
   to the player, every row on its first page naming them; and that the page's CPU switch adds
   `cpu=1` to the address and counts the CPU games the header's `+N` left out, and that All N
   games keeps a space before its arrow on phones. Phase 28's cases: with `/api/stats/discord`
-  routed to every player with a 32-character username and a `data:` picture (Discord's image
-  server aborted), the busiest player's page shows the pill, linking to their profile, with the
-  line outside `.player-title`, and passes `checkStatsPage` at every `statsSizesFor` size; and,
+  routed to every player with `e2e/accounts.ts`' `LONGEST_DISCORD_NAME` and a `data:` picture
+  (Discord's image server aborted), the busiest player's page shows the pill, linking to their
+  profile, with the line outside `.player-title`, and at every `statsSizesFor` size passes
+  `checkStatsPage` and `pillProblems` (the username inside the drawn pill, which stays clear of
+  the name and of the line under them); and,
   from the real server signed out, the route answers 200 `{"players": []}` with `no-store` and
   the page shows no pill. `stats-sort.spec.ts` (Phase 27A) opens the tabs
   against `bigStatsData()` an hour after its last game: OVERVIEW's Win rate card sorts by its heads
