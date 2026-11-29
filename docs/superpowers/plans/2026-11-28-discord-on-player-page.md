@@ -41,11 +41,11 @@
 **Interfaces:**
 - Produces: `GET /api/stats/discord` as in Global Constraints; `public final class DiscordPlayers` with `public DiscordPlayers(GameStore store, Function<String, Account> account)`, `public String body()` (the signed-in JSON), `public static final String SIGNED_OUT = "{\"players\":[]}"`, `static String avatarUrl(String id, String hash)`; `SecretHitlerServer.getStatsDiscord(Context)`.
 
-- [ ] **Step 1: Write the failing tests.** `DiscordPlayersTest` (no server): `avatarUrl("80351110224678912", "a1b2c3")` is `https://cdn.discordapp.com/avatars/80351110224678912/a1b2c3.png?size=64`; `avatarUrl("80351110224678912", null)` is `…/embed/avatars/<(80351110224678912 >> 22) % 6>.png` (work the index out in the test with `Long.parseUnsignedLong`); a hash with `/`, `?` or `.` in it gives the default; a non-numeric ID gives `…/embed/avatars/0.png`. `DiscordPlayersRouteTest` (a server on loopback with `SignedInPlayers` and `GameStore.open(null)` through `startRecording`, two Discord accounts made with `upsertDiscordAccount` and named, one test account, all three seated in a saved `TestRecords.record`): signed in, the list has the two Discord players by number with `id`, `username` and `avatarUrl` and no test account, and a signed-in account with no name yet gets it too; no cookie, a junk cookie and a signed-out session each get 200 `{"players":[]}`; every answer has `Cache-Control: no-store`; before `startRecording`, 503 with `UNAVAILABLE`; `/api/stats/games` holds neither Discord username nor ID.
-- [ ] **Step 2: Run them and see them fail.** `cd backend && ./gradlew test --tests '*DiscordPlayers*'`: compile failure (no `DiscordPlayers`).
-- [ ] **Step 3: Implement `DiscordPlayers`** (`GameStore.players()`, each row's account through the function, Discord accounts only, Jackson as `StatsRoutes` writes its players) **and `getStatsDiscord`**: `no-store` first; 503 when the `DiscordPlayers` that `startRecording` sets (and `stopRecording` clears) is null; `AuthRoutes.signedIn(ctx)` null → `SIGNED_OUT`; else `body()`; a `RuntimeException` → logged, 503. Register `.get("/api/stats/discord", SecretHitlerServer::getStatsDiscord)`.
-- [ ] **Step 4: Run them and see them pass,** then the whole suite: `./gradlew test`.
-- [ ] **Step 5: Commit** `feat(backend): list players' discord accounts for signed-in visitors`.
+- [x] **Step 1: Write the failing tests.** `DiscordPlayersTest` (no server): `avatarUrl("80351110224678912", "a1b2c3")` is `https://cdn.discordapp.com/avatars/80351110224678912/a1b2c3.png?size=64`; `avatarUrl("80351110224678912", null)` is `…/embed/avatars/<(80351110224678912 >> 22) % 6>.png` (work the index out in the test with `Long.parseUnsignedLong`); a hash with `/`, `?` or `.` in it gives the default; a non-numeric ID gives `…/embed/avatars/0.png`. `DiscordPlayersRouteTest` (a server on loopback with `SignedInPlayers` and `GameStore.open(null)` through `startRecording`, two Discord accounts made with `upsertDiscordAccount` and named, one test account, all three seated in a saved `TestRecords.record`): signed in, the list has the two Discord players by number with `id`, `username` and `avatarUrl` and no test account, and a signed-in account with no name yet gets it too; no cookie, a junk cookie and a signed-out session each get 200 `{"players":[]}`; every answer has `Cache-Control: no-store`; before `startRecording`, 503 with `UNAVAILABLE`; `/api/stats/games` holds neither Discord username nor ID.
+- [x] **Step 2: Run them and see them fail.** `cd backend && ./gradlew test --tests '*DiscordPlayers*'`: compile failure (no `DiscordPlayers`).
+- [x] **Step 3: Implement `DiscordPlayers`** (`GameStore.players()`, each row's account through the function, Discord accounts only, Jackson as `StatsRoutes` writes its players) **and `getStatsDiscord`**: `no-store` first; 503 when the `DiscordPlayers` that `startRecording` sets (and `stopRecording` clears) is null; `AuthRoutes.signedIn(ctx)` null → `SIGNED_OUT`; else `body()`; a `RuntimeException` → logged, 503. Register `.get("/api/stats/discord", SecretHitlerServer::getStatsDiscord)`.
+- [x] **Step 4: Run them and see them pass,** then the whole suite: `./gradlew test`.
+- [x] **Step 5: Commit** `feat(backend): list players' discord accounts for signed-in visitors`.
 
 ### Task 2: The page's loader
 
@@ -55,11 +55,11 @@
 **Interfaces:**
 - Produces: `STATS_DISCORD_PATH = "/api/stats/discord"`; `interface DiscordPlayer { number: number; id: string; username: string; avatarUrl: string }`; `parseDiscordPlayers(json: unknown): DiscordPlayer[]` (throws naming the first bad field); `defaultAvatarUrl(id: string): string` (BigInt, the server's formula, `0` for a non-numeric ID); `discordProfileUrl(id: string): string`; `useDiscordPlayer(number: number): DiscordPlayer | null`; `resetDiscordPlayersForTests(): void`.
 
-- [ ] **Step 1: Write the failing tests:** `parseDiscordPlayers` takes a good body and refuses a missing `players`, a non-number `number` and a non-string `username`; `defaultAvatarUrl` matches the server's numbers from Task 1's test; `useDiscordPlayer` (with `renderHook` and a stubbed `fetch`) gives null, then the player once the list comes; null for a number the list lacks; one `fetch` for two hooks and for a rerender with another number, which then gives that player; a non-2xx status, a network error and a malformed body each give null, warn once and are forgotten (a later mount fetches again).
-- [ ] **Step 2: Run and see them fail:** `cd frontend && npx vitest run src/stats/discord.test.ts`.
-- [ ] **Step 3: Implement** on `api.ts`' pattern (a module-level request and its answer; `SERVER_ADDRESS_HTTP + STATS_DISCORD_PATH`; a failure resolves to no list and clears the request).
-- [ ] **Step 4: Run and see them pass.**
-- [ ] **Step 5: Commit** `feat(frontend): load players' discord accounts on the stats pages`.
+- [x] **Step 1: Write the failing tests:** `parseDiscordPlayers` takes a good body and refuses a missing `players`, a non-number `number` and a non-string `username`; `defaultAvatarUrl` matches the server's numbers from Task 1's test; `useDiscordPlayer` (with `renderHook` and a stubbed `fetch`) gives null, then the player once the list comes; null for a number the list lacks; one `fetch` for two hooks and for a rerender with another number, which then gives that player; a non-2xx status, a network error and a malformed body each give null, warn once and are forgotten (a later mount fetches again).
+- [x] **Step 2: Run and see them fail:** `cd frontend && npx vitest run src/stats/discord.test.ts`.
+- [x] **Step 3: Implement** on `api.ts`' pattern (a module-level request and its answer; `SERVER_ADDRESS_HTTP + STATS_DISCORD_PATH`; a failure resolves to no list and clears the request).
+- [x] **Step 4: Run and see them pass.**
+- [x] **Step 5: Commit** `feat(frontend): load players' discord accounts on the stats pages`.
 
 ### Task 3: The pill in the header
 
@@ -71,11 +71,11 @@
 - Consumes: Task 2's `DiscordPlayer`, `useDiscordPlayer`, `defaultAvatarUrl`, `discordProfileUrl`.
 - Produces: `DiscordPill({ player }: { player: DiscordPlayer })` drawing `a.player-discord`; `PlayerView` takes `discord?: DiscordPlayer | null` and `KnownPlayer` passes `useDiscordPlayer(number)`.
 
-- [ ] **Step 1: Write the failing tests.** `DiscordPill.test.tsx`: the link's name is `rowan.d on Discord`, `href` `https://discord.com/users/<id>`, `target="_blank"`, `rel="noopener noreferrer"`, `title` `Discord: rowan.d`; the image has `alt=""` and `src` the `avatarUrl`; after an `error` event its `src` is `defaultAvatarUrl(id)`; after a second the image is gone and the username stays. `PlayerPage.test.tsx`: with `discord` the h1 and the pill share `.player-title` and the summary is outside it; without, no `.player-discord` and the summary still outside `.player-title`; in the app (`fetch` answering the games for `/api/stats/games` and a list for `/api/stats/discord`), the pill shows once the list comes, and with `/api/stats/discord` failing the page draws with no pill and no error text.
-- [ ] **Step 2: Run and see them fail:** `npx vitest run src/stats/players`.
-- [ ] **Step 3: Implement** the pill (the link a 44px target wherever the stacked query matches, `(max-width: 768px), (aspect-ratio < 5/4), (max-height: 500px)`, its drawn pill keeping its size; `overflow-wrap: anywhere` inside it; `max-width: 100%`) and the header: `.player-title` holds the h1 and the pill, `align-items: center`, wrapping; the summary its own line after it.
-- [ ] **Step 4: Run and see them pass,** then `npm test -- --run` (stubs elsewhere that answer every URL with the games may need `/api/stats/discord` answered; a warning is not a failure) and `npm run build`.
-- [ ] **Step 5: Commit** `feat(frontend): show a player's discord account beside their name`.
+- [x] **Step 1: Write the failing tests.** `DiscordPill.test.tsx`: the link's name is `rowan.d on Discord`, `href` `https://discord.com/users/<id>`, `target="_blank"`, `rel="noopener noreferrer"`, `title` `Discord: rowan.d`; the image has `alt=""` and `src` the `avatarUrl`; after an `error` event its `src` is `defaultAvatarUrl(id)`; after a second the image is gone and the username stays. `PlayerPage.test.tsx`: with `discord` the h1 and the pill share `.player-title` and the summary is outside it; without, no `.player-discord` and the summary still outside `.player-title`; in the app (`fetch` answering the games for `/api/stats/games` and a list for `/api/stats/discord`), the pill shows once the list comes, and with `/api/stats/discord` failing the page draws with no pill and no error text.
+- [x] **Step 2: Run and see them fail:** `npx vitest run src/stats/players`.
+- [x] **Step 3: Implement** the pill (the link a 44px target wherever the stacked query matches, `(max-width: 768px), (aspect-ratio < 5/4), (max-height: 500px)`, its drawn pill keeping its size; `overflow-wrap: anywhere` inside it; `max-width: 100%`) and the header: `.player-title` holds the h1 and the pill, `align-items: center`, wrapping; the summary its own line after it.
+- [x] **Step 4: Run and see them pass,** then `npm test -- --run` (stubs elsewhere that answer every URL with the games may need `/api/stats/discord` answered; a warning is not a failure) and `npm run build`.
+- [x] **Step 5: Commit** `feat(frontend): show a player's discord account beside their name`.
 
 ### Task 4: Browser test, screenshots and docs
 
@@ -83,7 +83,17 @@
 - Modify: `frontend/e2e/stats-players.spec.ts`; `README.md`; `CLAUDE.md`; `docs/PLAN.md` (Phase 28); `docs/superpowers/specs/2026-11-15-accounts-design.md` and `2026-11-15-game-stats-design.md` (a line pointing to this design)
 - Create: `docs/pr/phase-28-discord-pill/` (the PR's before-and-after shots; the shots' spec is temporary and never committed)
 
-- [ ] **Step 1: Write the browser test:** with `/api/stats/discord` routed to a list giving every `bigStatsData` player a 32-character username and a `data:` picture (and `https://cdn.discordapp.com/**` aborted), the busiest player's page shows the pill with its link and passes `checkStatsPage` at every `statsSizesFor` size; with `{"players": []}`, no pill.
-- [ ] **Step 2: Run it:** `E2E_PORT=<port> npx playwright test e2e/stats-players.spec.ts` in every project (layout changed: all four, Firefox in the Linux image if it will not launch here). Expected: PASS.
-- [ ] **Step 3: Docs:** README's accounts and stats bullets (signed-in players see each other's Discord username and picture on player pages; the public stats hold none); CLAUDE.md (the route, `DiscordPlayers`, the loader, the pill, and the login page no longer "the only place the Discord username shows"); the two older designs; Phase 28's boxes ticked as their work lands.
-- [ ] **Step 4: Commit** each as its scope: `test(frontend): …`, `docs(readme): …`, `docs(claude): …`, `docs(docs): …`, `docs(plan): …`.
+- [x] **Step 1: Write the browser test:** with `/api/stats/discord` routed to a list giving every `bigStatsData` player a 32-character username and a `data:` picture (and `https://cdn.discordapp.com/**` aborted), the busiest player's page shows the pill with its link and passes `checkStatsPage` at every `statsSizesFor` size; with `{"players": []}`, no pill.
+- [x] **Step 2: Run it:** `E2E_PORT=<port> npx playwright test e2e/stats-players.spec.ts` in every project (layout changed: all four, Firefox in the Linux image if it will not launch here). Expected: PASS.
+- [x] **Step 3: Docs:** README's accounts and stats bullets (signed-in players see each other's Discord username and picture on player pages; the public stats hold none); CLAUDE.md (the route, `DiscordPlayers`, the loader, the pill, and the login page no longer "the only place the Discord username shows"); the two older designs; Phase 28's boxes ticked as their work lands.
+- [x] **Step 4: Commit** each as its scope: `test(frontend): …`, `docs(readme): …`, `docs(claude): …`, `docs(docs): …`, `docs(plan): …`.
+
+## Changed after the review
+
+The branch review (standards and spec) changed these from the tasks above:
+
+- The route sends `defaultAvatarUrl` beside `avatarUrl`, so Discord's default-picture rule lives only in `DiscordPlayers.defaultAvatarUrl`; the page has no `defaultAvatarUrl(id)` of its own.
+- `DiscordPlayers.answer(ctx)` and `DiscordPlayers.unavailable(ctx)` handle the route, and `getStatsDiscord` only hands off, as `getStatsGames` does; `ServerLog.during(source, run)` reads `DiscordPlayers`' log.
+- `useDiscordPlayer` asks again for a new `number` until the list has come, since a link from one player's page to another keeps the page mounted.
+- The pill's 44px link takes no room back with negative margins: a wrapped username made the drawn pill run over the name. `stats-players.spec.ts`' `pillProblems` holds it.
+- `DiscordPlayersRouteTest` checks the cookie set again, and the page tests a slow list and a move between players after a failure.

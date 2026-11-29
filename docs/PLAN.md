@@ -1289,10 +1289,10 @@ Breakdown: [`docs/superpowers/plans/2026-11-28-discord-on-player-page.md`](super
 
 Chosen names can be anything, so a signed-in visitor of a player's page sees the player's Discord username and picture in a pill beside their name. Signed-out visitors get no Discord detail, and the public stats response does not change. Not a bug, so it merges on the user's yes in chat.
 
-- [ ] `GET /api/stats/discord`: every Discord player's username, ID and picture by number for a signed-in request, an empty list for a signed-out one, never cached; test accounts left out
-- [ ] The player page loads it once per page load and shows the pill beside the name (a link to the Discord profile, Discord's default picture as the fallback), the games line on its own line under the name
+- [x] `GET /api/stats/discord`: every Discord player's username, ID and picture by number for a signed-in request, an empty list for a signed-out one, never cached; test accounts left out
+- [x] The player page loads it once per page load and shows the pill beside the name (a link to the Discord profile, Discord's default picture as the fallback), the games line on its own line under the name
 - [ ] The player page still passes `checkStatsPage` at every size in all four projects with a 32-character username's pill, checked with Linux fonts too
-- [ ] `README.md`, `CLAUDE.md` and the accounts and stats designs updated; the pull request shows a player's page before and after, on desktop and on a phone
+- [x] `README.md`, `CLAUDE.md` and the accounts and stats designs updated; the pull request shows a player's page before and after, on desktop and on a phone
 
 **Phase 28 acceptance**
 
