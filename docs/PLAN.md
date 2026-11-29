@@ -1291,12 +1291,12 @@ Chosen names can be anything, so a signed-in visitor of a player's page sees the
 
 - [x] `GET /api/stats/discord`: every Discord player's username, ID and picture by number for a signed-in request, an empty list for a signed-out one, never cached; test accounts left out
 - [x] The player page loads it once per page load and shows the pill beside the name (a link to the Discord profile, Discord's default picture as the fallback), the games line on its own line under the name
-- [ ] The player page still passes `checkStatsPage` at every size in all four projects with a 32-character username's pill, checked with Linux fonts too
+- [x] The player page still passes `checkStatsPage` at every size in all four projects with a 32-character username's pill, checked with Linux fonts too
 - [x] `README.md`, `CLAUDE.md` and the accounts and stats designs updated; the pull request shows a player's page before and after, on desktop and on a phone
 
 **Phase 28 acceptance**
 
-- [ ] Backend and frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
+- [x] Backend and frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
 - [ ] PR merged into `development`
 
 ---
