@@ -60,7 +60,9 @@ and CSS.
 - Limiting who may sign in (an allow-list, Discord server membership). Anyone with a Discord account
   can sign in.
 - Showing Discord avatars or the Discord name to other players. The avatar is stored for later use;
-  only the signed-in person sees their own Discord username.
+  only the signed-in person sees their own Discord username. (Since Phase 28, a player's stats
+  page shows their Discord username and picture to signed-in visitors:
+  [`2026-11-28-discord-on-player-page-design.md`](2026-11-28-discord-on-player-page-design.md).)
 - Deleting an account, or any admin page.
 - Stats, game records and the stats page (#31).
 - Renaming during a game.

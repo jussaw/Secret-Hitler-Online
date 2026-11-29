@@ -86,7 +86,10 @@ the game's fonts, colours and card look.
 - Stats for CPU players themselves.
 - Anything about a game in progress: nothing of a running game reaches the stats until it ends.
 - Signing in to see the stats, or hiding a player from them. The stats are public, like watching.
-- Discord names, avatars or IDs anywhere in the stats.
+- Discord names, avatars or IDs anywhere in the stats. (Since Phase 28, a player's page shows
+  their Discord username and picture to signed-in visitors, from a route of its own that answers a
+  signed-out request with nothing:
+  [`2026-11-28-discord-on-player-page-design.md`](2026-11-28-discord-on-player-page-design.md).)
 - Copying backups off the host from within this repo (only a hook the user fills in).
 - Computing or caching stats on the server.
 - Games played before recording ships.
@@ -97,7 +100,9 @@ the game's fonts, colours and card look.
 - A game recorded twice, or a finished game left without a record (outside the known limits).
 - A secret out before its game ends: no role, hand or peek of a running game in any record, response
   or page.
-- An account ID or Discord ID in any response the stats read, or on any stats page.
+- An account ID or Discord ID in any response the stats read, or on any stats page. (Since Phase
+  28, `/api/stats/discord` gives signed-in visitors the Discord IDs a player's page links to;
+  `/api/stats/games` still holds none.)
 - A backup that could be torn, or a restore that leaves a half-replaced database.
 - A CPU player's choices moving a person's numbers while the CPU toggle is off.
 - The game page's download growing because of the stats pages.
