@@ -2,9 +2,9 @@ package server;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.javalin.Javalin;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -24,14 +24,22 @@ import server.stats.TestRecords;
 import server.stats.TestStore;
 
 /**
- * {@code GET /api/stats/discord}: every Discord player's username, ID and picture by player number
- * for a signed-in request, an empty list for a signed-out one, never cached; 503 before recording
- * starts and while the database fails. {@code /api/stats/games} still holds no Discord detail.
+ * {@code GET /api/stats/discord}: every Discord player's username, ID and pictures by player number
+ * for a signed-in request, which sets the session's cookie again; an empty list for a signed-out
+ * one; never stored; 503 before recording starts and while the database fails.
+ * {@code /api/stats/games} still holds no Discord detail.
  */
 public class DiscordPlayersRouteTest {
-    private static final ObjectMapper JSON = new ObjectMapper();
     private static final String ROWAN = "80351110224678912";
     private static final String BO = "222";
+    /** Rowan (player 1) and Bo (player 3), the test account between them (player 2) left out. */
+    private static final String BOTH = "{\"players\":["
+            + "{\"number\":1,\"id\":\"" + ROWAN + "\",\"username\":\"rowan.d\","
+            + "\"avatarUrl\":\"https://cdn.discordapp.com/avatars/" + ROWAN + "/a1b2c3.png?size=64\","
+            + "\"defaultAvatarUrl\":\"https://cdn.discordapp.com/embed/avatars/5.png\"},"
+            + "{\"number\":3,\"id\":\"" + BO + "\",\"username\":\"bo_b\","
+            + "\"avatarUrl\":\"https://cdn.discordapp.com/embed/avatars/0.png\","
+            + "\"defaultAvatarUrl\":\"https://cdn.discordapp.com/embed/avatars/0.png\"}]}";
 
     @Rule
     public final SignedInPlayers players = new SignedInPlayers();
@@ -52,7 +60,6 @@ public class DiscordPlayersRouteTest {
         boSession = accounts.createSession(BO);
         players.session("Ann"); // the test account test-Ann
         store = GameStore.open(null);
-        // Seats in order: Rowan (player 1), the test account (2), Bo (3).
         store.save(TestRecords.record("g1", 1_000_000L, GameRecord.LIBERAL_POLICIES,
                 TestRecords.seats(ROWAN, SignedInPlayers.account("Ann"), BO)));
         SecretHitlerServer.startRecording(store);
@@ -83,35 +90,30 @@ public class DiscordPlayersRouteTest {
         assertEquals("no-store", response.headers().firstValue("Cache-Control").orElse(null));
     }
 
-    /** The answer's players, checked as the two Discord players by number. */
-    private static void assertBothDiscordPlayers(HttpResponse<String> response) throws Exception {
-        assertEquals(200, response.statusCode());
+    private static void assertAnswer(String cookie, int status, String body, HttpResponse<String> response) {
+        assertEquals(cookie, status, response.statusCode());
+        assertEquals(cookie, body, response.body());
         assertNoStore(response);
-        JsonNode list = JSON.readTree(response.body()).get("players");
-        assertEquals(2, list.size());
-        assertEquals(1, list.get(0).get("number").asInt());
-        assertEquals(ROWAN, list.get(0).get("id").asText());
-        assertEquals("rowan.d", list.get(0).get("username").asText());
-        assertEquals("https://cdn.discordapp.com/avatars/" + ROWAN + "/a1b2c3.png?size=64",
-                list.get(0).get("avatarUrl").asText());
-        assertEquals(3, list.get(1).get("number").asInt());
-        assertEquals(BO, list.get(1).get("id").asText());
-        assertEquals("bo_b", list.get(1).get("username").asText());
-        assertEquals("https://cdn.discordapp.com/embed/avatars/" + ((Long.parseLong(BO) >>> 22) % 6) + ".png",
-                list.get(1).get("avatarUrl").asText());
     }
 
     @Test
     public void aSignedInRequestGetsEveryDiscordPlayer() throws Exception {
         HttpResponse<String> response = discord("session=" + rowanSession);
-        assertBothDiscordPlayers(response);
+        assertAnswer("Rowan", 200, BOTH, response);
         assertEquals("application/json", response.headers().firstValue("Content-Type").orElse(""));
     }
 
     @Test
     public void anAccountWithNoNameYetAndATestAccountGetItToo() throws Exception {
-        assertBothDiscordPlayers(discord("session=" + boSession));
-        assertBothDiscordPlayers(discord("session=" + players.session("Ann")));
+        assertAnswer("Bo", 200, BOTH, discord("session=" + boSession));
+        assertAnswer("Ann", 200, BOTH, discord("session=" + players.session("Ann")));
+    }
+
+    @Test
+    public void aSignedInRequestSetsTheCookieAgain() throws Exception {
+        List<String> cookies = discord("session=" + rowanSession).headers().allValues("Set-Cookie");
+        assertTrue(cookies.toString(), cookies.stream().anyMatch(c -> c.startsWith("session=" + rowanSession + ";")));
+        assertTrue(cookies.toString(), cookies.stream().anyMatch(c -> c.contains("HttpOnly")));
     }
 
     @Test
@@ -120,28 +122,25 @@ public class DiscordPlayersRouteTest {
         String signedOut = "session=" + players.session("Ann");
         for (String cookie : new String[] { null, "session=", "session=junk", signedOut }) {
             HttpResponse<String> response = discord(cookie);
-            assertEquals(String.valueOf(cookie), 200, response.statusCode());
-            assertEquals(String.valueOf(cookie), DiscordPlayers.SIGNED_OUT, response.body());
-            assertNoStore(response);
+            assertAnswer(String.valueOf(cookie), 200, DiscordPlayers.SIGNED_OUT, response);
+            assertTrue(String.valueOf(cookie), response.headers().allValues("Set-Cookie").isEmpty());
         }
     }
 
     @Test
     public void anExpiredSessionIsSignedOut() throws Exception {
         players.passTime(AccountStore.SESSION_MS + 1);
-        HttpResponse<String> response = discord("session=" + rowanSession);
-        assertEquals(200, response.statusCode());
-        assertEquals(DiscordPlayers.SIGNED_OUT, response.body());
+        assertAnswer("expired", 200, DiscordPlayers.SIGNED_OUT, discord("session=" + rowanSession));
     }
 
     @Test
     public void beforeRecordingStartsItIsUnavailable() throws Exception {
         SecretHitlerServer.stopRecording();
-        HttpResponse<String> response = discord("session=" + rowanSession);
-        assertEquals(503, response.statusCode());
-        assertEquals(StatsRoutes.UNAVAILABLE, response.body());
-        assertNoStore(response);
-        SecretHitlerServer.startRecording(store); // for stopServer
+        try {
+            assertAnswer("before", 503, StatsRoutes.UNAVAILABLE, discord("session=" + rowanSession));
+        } finally {
+            SecretHitlerServer.startRecording(store);
+        }
     }
 
     @Test
@@ -150,18 +149,15 @@ public class DiscordPlayersRouteTest {
             SecretHitlerServer.stopRecording();
             SecretHitlerServer.startRecording(failing);
             failing.failing = true;
-            HttpResponse<String> response = discord("session=" + rowanSession);
-            assertEquals(503, response.statusCode());
-            assertEquals(StatsRoutes.UNAVAILABLE, response.body());
-            assertNoStore(response);
-            List<ch.qos.logback.classic.spi.ILoggingEvent> log = ServerLog.during(() -> {
+            List<ILoggingEvent> log = ServerLog.during(DiscordPlayers.class, () -> {
                 try {
-                    discord("session=" + rowanSession);
+                    assertAnswer("failing", 503, StatsRoutes.UNAVAILABLE, discord("session=" + rowanSession));
                 } catch (Exception e) {
                     throw new IllegalStateException(e);
                 }
             });
-            assertFalse("the failure is logged", log.isEmpty());
+            assertTrue("the failure is logged",
+                    log.stream().anyMatch(e -> e.getFormattedMessage().equals("Could not build the Discord players.")));
         } finally {
             SecretHitlerServer.stopRecording();
             SecretHitlerServer.startRecording(store);

@@ -870,32 +870,17 @@ public class SecretHitlerServer {
     }
 
     /**
-     * Answers {@code GET /api/stats/discord} ({@code DiscordPlayers}, Phase 28): every Discord
-     * player's username, ID and picture by player number for a signed-in request
-     * ({@code AuthRoutes.signedIn}, which renews the session), and {@code DiscordPlayers.SIGNED_OUT}
-     * for a signed-out one. Every answer has {@code Cache-Control: no-store}, so neither the browser
-     * nor any cache keeps a signed-in answer. 503 with {@code StatsRoutes.UNAVAILABLE} until
-     * recording has started, and while a database read fails (logged). No lobby's lock is held.
+     * Answers {@code GET /api/stats/discord} ({@code DiscordPlayers}, Phase 28): 503 with
+     * {@code StatsRoutes.UNAVAILABLE}, never stored, until recording has started. No lobby's lock
+     * is held.
      */
     static void getStatsDiscord(Context ctx) {
-        ctx.header("Cache-Control", "no-store");
         DiscordPlayers players = discord;
         if (players == null) {
-            ctx.status(503);
-            ctx.result(StatsRoutes.UNAVAILABLE);
+            DiscordPlayers.unavailable(ctx);
             return;
         }
-        String body;
-        try {
-            body = AuthRoutes.signedIn(ctx) == null ? DiscordPlayers.SIGNED_OUT : players.body();
-        } catch (RuntimeException e) {
-            logger.error("Could not build the Discord players.", e);
-            ctx.status(503);
-            ctx.result(StatsRoutes.UNAVAILABLE);
-            return;
-        }
-        ctx.contentType("application/json");
-        ctx.result(body);
+        players.answer(ctx);
     }
 
     /**
