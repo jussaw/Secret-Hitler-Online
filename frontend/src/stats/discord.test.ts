@@ -1,7 +1,6 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  defaultAvatarUrl,
   discordProfileUrl,
   parseDiscordPlayers,
   resetDiscordPlayersForTests,
@@ -18,8 +17,15 @@ const ROWAN: DiscordPlayer = {
   id: "80351110224678912",
   username: "rowan.d",
   avatarUrl: "https://cdn.discordapp.com/avatars/80351110224678912/a1b2c3.png?size=64",
+  defaultAvatarUrl: "https://cdn.discordapp.com/embed/avatars/5.png",
 };
-const BO: DiscordPlayer = { number: 3, id: "222", username: "bo_b", avatarUrl: "https://cdn.discordapp.com/embed/avatars/0.png" };
+const BO: DiscordPlayer = {
+  number: 3,
+  id: "222",
+  username: "bo_b",
+  avatarUrl: "https://cdn.discordapp.com/embed/avatars/0.png",
+  defaultAvatarUrl: "https://cdn.discordapp.com/embed/avatars/0.png",
+};
 const LIST = { players: [ROWAN, BO] };
 
 /** A promise and the function that resolves it. */
@@ -42,17 +48,14 @@ describe("parseDiscordPlayers", () => {
     expect(() => parseDiscordPlayers({ players: [ROWAN, { ...BO, username: 7 }] })).toThrow("players[1].username");
     expect(() => parseDiscordPlayers({ players: [{ ...ROWAN, id: undefined }] })).toThrow("players[0].id");
     expect(() => parseDiscordPlayers({ players: [{ ...ROWAN, avatarUrl: null }] })).toThrow("players[0].avatarUrl");
+    expect(() => parseDiscordPlayers({ players: [{ ...ROWAN, defaultAvatarUrl: undefined }] })).toThrow(
+      "players[0].defaultAvatarUrl"
+    );
   });
 });
 
-describe("Discord's links", () => {
-  it("are the server's default picture and the profile", () => {
-    // The server's rule: (id >> 22) % 6, and 0 for an ID that is no number.
-    expect(defaultAvatarUrl("80351110224678912")).toBe(
-      `https://cdn.discordapp.com/embed/avatars/${(80351110224678912n >> 22n) % 6n}.png`
-    );
-    expect(defaultAvatarUrl("222")).toBe("https://cdn.discordapp.com/embed/avatars/0.png");
-    expect(defaultAvatarUrl("test-ann")).toBe("https://cdn.discordapp.com/embed/avatars/0.png");
+describe("discordProfileUrl", () => {
+  it("is the user's profile", () => {
     expect(discordProfileUrl("80351110224678912")).toBe("https://discord.com/users/80351110224678912");
   });
 });
@@ -107,17 +110,32 @@ describe("useDiscordPlayer", () => {
       .fn()
       .mockResolvedValueOnce(json({ error: "down" }, 503))
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(new Response("<html>Bad gateway</html>", { status: 200 }))
       .mockResolvedValueOnce(json({ players: "nope" }))
       .mockResolvedValueOnce(json(LIST));
     vi.stubGlobal("fetch", fn);
-    for (let call = 1; call <= 3; call++) {
+    for (let call = 1; call <= 4; call++) {
       const { result, unmount } = renderHook(() => useDiscordPlayer(1));
       await waitFor(() => expect(warn).toHaveBeenCalledTimes(call));
       expect(result.current).toBeNull();
       unmount();
     }
+    expect(String(warn.mock.calls[2][1])).toContain("not JSON");
     const { result } = renderHook(() => useDiscordPlayer(1));
     await waitFor(() => expect(result.current).toEqual(ROWAN));
-    expect(fn).toHaveBeenCalledTimes(4);
+    expect(fn).toHaveBeenCalledTimes(5);
+  });
+
+  it("asks again for the next player after a failure, the page staying mounted", async () => {
+    const fn = vi.fn().mockResolvedValueOnce(json({ error: "down" }, 503)).mockResolvedValueOnce(json(LIST));
+    vi.stubGlobal("fetch", fn);
+    const { result, rerender } = renderHook(({ n }) => useDiscordPlayer(n), { initialProps: { n: 1 } });
+    await waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+    expect(result.current).toBeNull();
+    rerender({ n: 3 });
+    await waitFor(() => expect(result.current).toEqual(BO));
+    rerender({ n: 1 });
+    expect(result.current).toEqual(ROWAN);
+    expect(fn).toHaveBeenCalledTimes(2);
   });
 });

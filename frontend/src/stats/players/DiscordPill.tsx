@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { defaultAvatarUrl, discordProfileUrl, type DiscordPlayer } from "../discord";
+import { discordProfileUrl, type DiscordPlayer } from "../discord";
 import "./DiscordPill.css";
 
 /**
@@ -9,7 +9,7 @@ import "./DiscordPill.css";
  * default one, and that one to none.
  */
 export function DiscordPill({ player }: { player: DiscordPlayer }): JSX.Element {
-  const fallback = defaultAvatarUrl(player.id);
+  const fallback = player.defaultAvatarUrl;
   const [picture, setPicture] = useState<string | null>(player.avatarUrl);
   const failed = () => setPicture((shown) => (shown !== null && shown !== fallback ? fallback : null));
   return (

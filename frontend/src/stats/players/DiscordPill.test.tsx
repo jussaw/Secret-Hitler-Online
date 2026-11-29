@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { defaultAvatarUrl, type DiscordPlayer } from "../discord";
+import { type DiscordPlayer } from "../discord";
 import { DiscordPill } from "./DiscordPill";
 
 const ROWAN: DiscordPlayer = {
@@ -8,6 +8,7 @@ const ROWAN: DiscordPlayer = {
   id: "80351110224678912",
   username: "rowan.d",
   avatarUrl: "https://cdn.discordapp.com/avatars/80351110224678912/a1b2c3.png?size=64",
+  defaultAvatarUrl: "https://cdn.discordapp.com/embed/avatars/5.png",
 };
 
 const picture = (container: HTMLElement) => container.querySelector("img");
@@ -33,14 +34,14 @@ describe("DiscordPill", () => {
   it("falls back to Discord's default picture, then to none", () => {
     const { container } = render(<DiscordPill player={ROWAN} />);
     fireEvent.error(picture(container)!);
-    expect(picture(container)).toHaveAttribute("src", defaultAvatarUrl(ROWAN.id));
+    expect(picture(container)).toHaveAttribute("src", ROWAN.defaultAvatarUrl);
     fireEvent.error(picture(container)!);
     expect(picture(container)).toBeNull();
     expect(screen.getByRole("link", { name: "rowan.d on Discord" })).toHaveTextContent("rowan.d");
   });
 
   it("drops a default picture that fails at once", () => {
-    const { container } = render(<DiscordPill player={{ ...ROWAN, avatarUrl: defaultAvatarUrl(ROWAN.id) }} />);
+    const { container } = render(<DiscordPill player={{ ...ROWAN, avatarUrl: ROWAN.defaultAvatarUrl }} />);
     fireEvent.error(picture(container)!);
     expect(picture(container)).toBeNull();
   });

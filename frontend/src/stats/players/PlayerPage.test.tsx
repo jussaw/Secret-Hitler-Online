@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetStatsDataForTests } from "../api";
 import { DEFAULT_FILTER, parseFilter, type StatsFilter } from "../counting";
@@ -7,6 +7,7 @@ import { formatLocalDate } from "../format";
 import { filterGames, parseGamesFilter } from "../games/gamesFilter";
 import { formatRating } from "../numbers";
 import { computePlayer } from "../player";
+import { navigate } from "../routes";
 import StatsApp from "../StatsApp";
 import { TROPHIES } from "../trophies";
 import { buildStats } from "../useStats";
@@ -31,6 +32,7 @@ const ANN_DISCORD: DiscordPlayer = {
   id: "80351110224678912",
   username: "ann.on.discord",
   avatarUrl: "https://cdn.discordapp.com/avatars/80351110224678912/a1b2c3.png?size=64",
+  defaultAvatarUrl: "https://cdn.discordapp.com/embed/avatars/5.png",
 };
 
 /** Answers the games with `data` and the Discord accounts with `discord` (a status for a failure). */
@@ -231,6 +233,41 @@ describe("PlayerPage", () => {
       render(<StatsApp />);
       await screen.findByRole("heading", { level: 1 });
       expect(await screen.findByRole("link", { name: "ann.on.discord on Discord" })).toBeInTheDocument();
+    });
+
+    it("aSlowListHoldsNothingUp", async () => {
+      const fn = vi.fn((url: string) =>
+        String(url).endsWith(STATS_DISCORD_PATH)
+          ? new Promise<Response>(() => {}) // never answers
+          : Promise.resolve(new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } }))
+      );
+      vi.stubGlobal("fetch", fn);
+      history.replaceState(null, "", "/players/1");
+      render(<StatsApp />);
+      expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Ann");
+      expect(regionNames()).toEqual(TITLES);
+      expect(fn.mock.calls.some(([url]) => String(url).endsWith(STATS_DISCORD_PATH))).toBe(true);
+      expect(screen.queryByRole("link", { name: /on Discord$/ })).toBeNull();
+    });
+
+    it("movingToAnotherPlayerAfterAFailureAsksAgain", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const bo: DiscordPlayer = { ...ANN_DISCORD, number: 2, id: "222", username: "bo.on.discord" };
+      const answers = [new Response("down", { status: 503 }), new Response(JSON.stringify({ players: [ANN_DISCORD, bo] }))];
+      const fn = vi.fn(async (url: string) =>
+        String(url).endsWith(STATS_DISCORD_PATH)
+          ? answers.shift()!
+          : new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } })
+      );
+      vi.stubGlobal("fetch", fn);
+      history.replaceState(null, "", "/players/1");
+      render(<StatsApp />);
+      expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Ann");
+      await waitFor(() => expect(console.warn).toHaveBeenCalled());
+      expect(screen.queryByRole("link", { name: /on Discord$/ })).toBeNull();
+      act(() => navigate("/players/2"));
+      expect(await screen.findByRole("link", { name: "bo.on.discord on Discord" })).toBeInTheDocument();
+      expect(fn.mock.calls.filter(([url]) => String(url).endsWith(STATS_DISCORD_PATH))).toHaveLength(2);
     });
 
     it("aFailedListLeavesThePageAsItIs", async () => {

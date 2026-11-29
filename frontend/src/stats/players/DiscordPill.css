@@ -52,13 +52,13 @@
     overflow-wrap: anywhere;
 }
 
-/* Touch sizes follow the game's stacked query: the link is a 44px target there, its margins taking
-   back all but the pill's own height, so the drawn pill and the header keep their size. */
+/* Touch sizes follow the game's stacked query: the link is a 44px target there, the drawn pill
+   centred in it. No margin takes the room back: a username that wraps makes the pill as tall as the
+   link, and a take-back would then draw the pill over the name above it or the line below. */
 @media (max-width: 768px), (aspect-ratio < 5/4), (max-height: 500px) {
     .stats-screen a.player-discord {
         box-sizing: border-box;
         min-height: 44px;
         min-width: 44px;
-        margin-block: -8px;
     }
 }

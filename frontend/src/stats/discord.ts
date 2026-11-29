@@ -17,6 +17,8 @@ export interface DiscordPlayer {
   username: string;
   /** Their picture, or Discord's default one. */
   avatarUrl: string;
+  /** Discord's default picture for them, which the page shows when `avatarUrl` fails to load. */
+  defaultAvatarUrl: string;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -36,7 +38,7 @@ export function parseDiscordPlayers(json: unknown): DiscordPlayer[] {
     if (typeof player.number !== "number" || !Number.isInteger(player.number)) {
       throw new Error(`Malformed Discord players: ${at}.number`);
     }
-    for (const key of ["id", "username", "avatarUrl"] as const) {
+    for (const key of ["id", "username", "avatarUrl", "defaultAvatarUrl"] as const) {
       if (typeof player[key] !== "string") throw new Error(`Malformed Discord players: ${at}.${key}`);
     }
     return {
@@ -44,15 +46,9 @@ export function parseDiscordPlayers(json: unknown): DiscordPlayer[] {
       id: player.id as string,
       username: player.username as string,
       avatarUrl: player.avatarUrl as string,
+      defaultAvatarUrl: player.defaultAvatarUrl as string,
     };
   });
-}
-
-/** Discord's default picture for a user, as the server works it out: `(id >> 22) % 6`, or 0 for an ID that is no 64-bit number. */
-export function defaultAvatarUrl(id: string): string {
-  let index = 0n;
-  if (/^[0-9]+$/.test(id) && BigInt(id) < 2n ** 64n) index = (BigInt(id) >> 22n) % 6n;
-  return `https://cdn.discordapp.com/embed/avatars/${index}.png`;
 }
 
 /** A Discord user's profile, which opens in Discord for anyone who shares a server with them. */
@@ -72,7 +68,13 @@ export function resetDiscordPlayersForTests(): void {
 async function fetchDiscordPlayers(): Promise<Map<number, DiscordPlayer>> {
   const response = await fetch(SERVER_ADDRESS_HTTP + STATS_DISCORD_PATH);
   if (!response.ok) throw new Error(`${STATS_DISCORD_PATH} answered ${response.status}`);
-  const players = parseDiscordPlayers(await response.json());
+  let json: unknown;
+  try {
+    json = await response.json();
+  } catch {
+    throw new Error(`${STATS_DISCORD_PATH} answered with something that is not JSON`);
+  }
+  const players = parseDiscordPlayers(json);
   return new Map(players.map((player) => [player.number, player]));
 }
 
@@ -97,7 +99,8 @@ function requestDiscordPlayers(): Promise<Map<number, DiscordPlayer> | null> {
 /**
  * The player's Discord account: null while the list comes, when it failed, when the visitor is
  * signed out (the list is empty), and for a player with none (a test account). The page never
- * waits for it.
+ * waits for it. Until the list has come, each new player (a link from one player's page to
+ * another keeps the page mounted) asks for it again, so a failure lasts one player.
  */
 export function useDiscordPlayer(number: number): DiscordPlayer | null {
   const [players, setPlayers] = useState(loaded);
@@ -110,7 +113,6 @@ export function useDiscordPlayer(number: number): DiscordPlayer | null {
     return () => {
       live = false;
     };
-    // Asked once per mount: a failure stays until the next mount (a new page) asks again.
-  }, []);
+  }, [number, players]);
   return players?.get(number) ?? null;
 }
