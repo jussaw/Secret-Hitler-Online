@@ -24,6 +24,7 @@ import server.accounts.AccountStore;
 import server.accounts.AuthRoutes;
 import server.accounts.DiscordSignIn;
 import server.accounts.Usernames;
+import server.stats.DiscordPlayers;
 import server.stats.GameRecordSink;
 import server.stats.GameRecorder;
 import server.stats.GameStore;
@@ -157,6 +158,8 @@ public class SecretHitlerServer {
     static volatile GameRecorder recorder;
     // GET /api/stats/games over the store, with its kept response (null until recording starts).
     static volatile StatsRoutes stats;
+    // GET /api/stats/discord's signed-in answer over the same store (null until recording starts).
+    static volatile DiscordPlayers discord;
     // </editor-fold>
 
     ///// Private Fields
@@ -279,6 +282,7 @@ public class SecretHitlerServer {
                 .get("/new-lobby", SecretHitlerServer::createNewLobby) // Creates and returns the code for a new lobby
                 .get("/ping", SecretHitlerServer::ping)
                 .get("/api/stats/games", SecretHitlerServer::getStatsGames) // every record, no sign-in
+                .get("/api/stats/discord", SecretHitlerServer::getStatsDiscord) // signed in only, never cached
                 .get("/me", AuthRoutes::getMe)
                 .post("/me/username", AuthRoutes::postUsername)
                 .post("/auth/sign-out", AuthRoutes::postSignOut)
@@ -487,6 +491,7 @@ public class SecretHitlerServer {
         GameRecorder writer = new GameRecorder(store, routes::invalidate);
         writer.start();
         stats = routes;
+        discord = new DiscordPlayers(store, accountId -> accounts.find(accountId));
         recorder = writer;
         Lobby.recordSink = writer;
     }
@@ -503,6 +508,7 @@ public class SecretHitlerServer {
         }
         recorder = null;
         stats = null;
+        discord = null;
     }
 
     /**
@@ -861,6 +867,35 @@ public class SecretHitlerServer {
             return;
         }
         routes.getGames(ctx);
+    }
+
+    /**
+     * Answers {@code GET /api/stats/discord} ({@code DiscordPlayers}, Phase 28): every Discord
+     * player's username, ID and picture by player number for a signed-in request
+     * ({@code AuthRoutes.signedIn}, which renews the session), and {@code DiscordPlayers.SIGNED_OUT}
+     * for a signed-out one. Every answer has {@code Cache-Control: no-store}, so neither the browser
+     * nor any cache keeps a signed-in answer. 503 with {@code StatsRoutes.UNAVAILABLE} until
+     * recording has started, and while a database read fails (logged). No lobby's lock is held.
+     */
+    static void getStatsDiscord(Context ctx) {
+        ctx.header("Cache-Control", "no-store");
+        DiscordPlayers players = discord;
+        if (players == null) {
+            ctx.status(503);
+            ctx.result(StatsRoutes.UNAVAILABLE);
+            return;
+        }
+        String body;
+        try {
+            body = AuthRoutes.signedIn(ctx) == null ? DiscordPlayers.SIGNED_OUT : players.body();
+        } catch (RuntimeException e) {
+            logger.error("Could not build the Discord players.", e);
+            ctx.status(503);
+            ctx.result(StatsRoutes.UNAVAILABLE);
+            return;
+        }
+        ctx.contentType("application/json");
+        ctx.result(body);
     }
 
     /**
