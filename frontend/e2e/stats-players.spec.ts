@@ -146,6 +146,55 @@ test("a player page fits every stats size", async ({ page }) => {
   await checkEverySize(page);
 });
 
+/** Discord's longest username: 32 of its widest letter. */
+const LONGEST_DISCORD_USERNAME = "m".repeat(32);
+
+/** A picture that needs no network: a filled circle. */
+const PICTURE =
+  "data:image/svg+xml," +
+  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="32" fill="#8f7fd6"/></svg>');
+
+/** Gives every player a Discord account with the longest username, as a signed-in visitor gets them (Phase 28). */
+async function stubDiscord(page: Page): Promise<void> {
+  await page.route("https://cdn.discordapp.com/**", (route) => route.abort());
+  await page.route("**/api/stats/discord", (route) =>
+    route.fulfill({
+      json: {
+        players: data.players.map((p) => ({
+          number: p.number,
+          id: String(80351110224678912n + BigInt(p.number)),
+          username: LONGEST_DISCORD_USERNAME,
+          avatarUrl: PICTURE,
+        })),
+      },
+      headers: { "Cache-Control": "no-store" },
+    })
+  );
+}
+
+test("a player page with the longest Discord username fits every stats size", async ({ page }) => {
+  test.slow();
+  await stubDiscord(page);
+  await open(page, routePath({ page: "player", number: busiest }));
+  const pill = page.getByRole("link", { name: `${LONGEST_DISCORD_USERNAME} on Discord` });
+  await expect(pill).toBeVisible();
+  await expect(pill).toHaveAttribute("href", `https://discord.com/users/${80351110224678912n + BigInt(busiest)}`);
+  await expect(page.locator(".player-title")).not.toContainText("games since");
+  await checkEverySize(page);
+});
+
+test("a signed-out visitor gets no Discord account and sees no pill", async ({ page }) => {
+  // The real route, signed out: an empty list, never cached.
+  const answer = page.waitForResponse((response) => response.url().endsWith("/api/stats/discord"));
+  await open(page, routePath({ page: "player", number: busiest }));
+  const response = await answer;
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toEqual({ players: [] });
+  expect(response.headers()["cache-control"]).toBe("no-store");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(busiestName);
+  await expect(page.locator(".player-discord")).toHaveCount(0);
+});
+
 test("a name in GAMES opens its player page", async ({ page }) => {
   await open(page, routePath({ page: "games" }));
   const name = page.locator(".games-row").first().locator("a.player-link").first();
