@@ -48,8 +48,8 @@ public final class AuthRoutes {
      * read that finds a session sets the cookie again, with a max age of the time the session has
      * left, renewed or not: a session can be extended where no cookie can be set (a WebSocket
      * handshake), and the next HTTP read then carries the extension to the cookie. Every route
-     * that reads a session calls this: {@code /me}, {@code /me/username}, {@code /check-login}
-     * and {@code /new-lobby}.
+     * that reads a session calls this: {@code /me}, {@code /me/username}, {@code /check-login},
+     * {@code /new-lobby} and {@code /api/stats/discord}.
      *
      * @return the account, or null when the request is signed out: no cookie, or one that matches
      *         no live session. A signed-out request's cookie is left as it is.

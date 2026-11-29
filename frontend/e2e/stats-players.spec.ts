@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { StatsData } from "../src/stats/record";
 import { routePath } from "../src/stats/routes";
+import { LONGEST_DISCORD_NAME } from "./accounts";
 import { settle } from "./lobby";
 import { bigStatsData, checkStatsPage, statsSizesFor, stubStats } from "./stats";
 
@@ -144,6 +145,79 @@ test("a player page fits every stats size", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(busiestName);
   expect(await page.locator(".player-trophies .trophy-badge").count(), "trophies shown").toBeGreaterThan(0);
   await checkEverySize(page);
+});
+
+/** A picture that needs no network: a filled circle. */
+const PICTURE =
+  "data:image/svg+xml," +
+  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="32" fill="#8f7fd6"/></svg>');
+
+/** Gives every player a Discord account with the longest username, as a signed-in visitor gets them (Phase 28). */
+async function stubDiscord(page: Page): Promise<void> {
+  await page.route("https://cdn.discordapp.com/**", (route) => route.abort());
+  await page.route("**/api/stats/discord", (route) =>
+    route.fulfill({
+      json: {
+        players: data.players.map((p) => ({
+          number: p.number,
+          id: String(80351110224678912n + BigInt(p.number)),
+          username: LONGEST_DISCORD_NAME,
+          avatarUrl: PICTURE,
+          defaultAvatarUrl: PICTURE,
+        })),
+      },
+      headers: { "Cache-Control": "no-store" },
+    })
+  );
+}
+
+/**
+ * What is wrong with the drawn pill at the current size: its username past its border, or the
+ * pill over the name or over the line under them.
+ */
+async function pillProblems(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+    const pill = box(".player-discord-pill");
+    const name = box(".player-discord-name");
+    const heading = box(".player-header h1");
+    const line = box(".player-summary");
+    const overlaps = (a: DOMRect, b: DOMRect) =>
+      a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+    const problems: string[] = [];
+    if (name.left < pill.left || name.right > pill.right + 0.5 || name.top < pill.top || name.bottom > pill.bottom + 0.5) {
+      problems.push("the username runs past its pill");
+    }
+    if (overlaps(pill, heading)) problems.push("the pill is over the name");
+    if (pill.bottom > line.top + 0.5) problems.push("the pill runs into the line under it");
+    return problems;
+  });
+}
+
+test("a player page with the longest Discord username fits every stats size", async ({ page }) => {
+  test.slow();
+  await stubDiscord(page);
+  await open(page, routePath({ page: "player", number: busiest }));
+  const pill = page.getByRole("link", { name: `${LONGEST_DISCORD_NAME} on Discord` });
+  await expect(pill).toBeVisible();
+  await expect(pill).toHaveAttribute("href", `https://discord.com/users/${80351110224678912n + BigInt(busiest)}`);
+  await expect(page.locator(".player-title")).not.toContainText("games since");
+  for (const size of statsSizesFor(test.info().project.name, page.viewportSize()!)) {
+    await checkStatsPage(page, size);
+    expect(await pillProblems(page), `the pill at ${size.width}x${size.height}`).toEqual([]);
+  }
+});
+
+test("a signed-out visitor gets no Discord account and sees no pill", async ({ page }) => {
+  // The real route, signed out: an empty list, never cached.
+  const answer = page.waitForResponse((response) => response.url().endsWith("/api/stats/discord"));
+  await open(page, routePath({ page: "player", number: busiest }));
+  const response = await answer;
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toEqual({ players: [] });
+  expect(response.headers()["cache-control"]).toBe("no-store");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(busiestName);
+  await expect(page.locator(".player-discord")).toHaveCount(0);
 });
 
 test("a name in GAMES opens its player page", async ({ page }) => {

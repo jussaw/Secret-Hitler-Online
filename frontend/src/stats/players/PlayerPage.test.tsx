@@ -1,11 +1,13 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetStatsDataForTests } from "../api";
 import { DEFAULT_FILTER, parseFilter, type StatsFilter } from "../counting";
+import { resetDiscordPlayersForTests, STATS_DISCORD_PATH, type DiscordPlayer } from "../discord";
 import { formatLocalDate } from "../format";
 import { filterGames, parseGamesFilter } from "../games/gamesFilter";
 import { formatRating } from "../numbers";
 import { computePlayer } from "../player";
+import { navigate } from "../routes";
 import StatsApp from "../StatsApp";
 import { TROPHIES } from "../trophies";
 import { buildStats } from "../useStats";
@@ -19,9 +21,32 @@ const data = sampleData();
 /** The page's titles, in order. */
 const TITLES = ["Elo", "Win rate", "Roles", "Cards as president", "As chancellor", "Votes & powers", "People", "Timing", "Latest games"];
 
-function view(player = 1, filter: StatsFilter = DEFAULT_FILTER, records: StatsData = data) {
+function view(player = 1, filter: StatsFilter = DEFAULT_FILTER, records: StatsData = data, discord: DiscordPlayer | null = null) {
   const playerStats = computePlayer(buildStats(records, filter), player, SAMPLE_NOW, TZ);
-  return render(<PlayerView player={playerStats} cpu={filter.cpu} now={SAMPLE_NOW} timeZone={TZ} />);
+  return render(<PlayerView player={playerStats} cpu={filter.cpu} now={SAMPLE_NOW} timeZone={TZ} discord={discord} />);
+}
+
+/** Ann's (player 1's) Discord account. */
+const ANN_DISCORD: DiscordPlayer = {
+  number: 1,
+  id: "80351110224678912",
+  username: "ann.on.discord",
+  avatarUrl: "https://cdn.discordapp.com/avatars/80351110224678912/a1b2c3.png?size=64",
+  defaultAvatarUrl: "https://cdn.discordapp.com/embed/avatars/5.png",
+};
+
+/** Answers the games with `data` and the Discord accounts with `discord` (a status for a failure). */
+function stubRoutes(discord: { players: DiscordPlayer[] } | number = { players: [] }) {
+  const fn = vi.fn(async (url: string) => {
+    if (String(url).endsWith(STATS_DISCORD_PATH)) {
+      return typeof discord === "number"
+        ? new Response("Stats are unavailable right now.", { status: discord })
+        : new Response(JSON.stringify(discord), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } });
+  });
+  vi.stubGlobal("fetch", fn);
+  return fn;
 }
 
 const card = (name: string) => screen.getByRole("region", { name });
@@ -43,6 +68,26 @@ describe("PlayerView", () => {
       expect(screen.getByText(label)).toHaveAttribute("title", trophy.rule);
     }
     expect(screen.getByRole("list", { name: "Trophies" }).children).toHaveLength(2);
+  });
+
+  it("theDiscordPillSitsBesideTheNameAndTheLineUnderIt", () => {
+    const { container } = view(1, DEFAULT_FILTER, data, ANN_DISCORD);
+    const title = container.querySelector(".player-title")!;
+    const pill = screen.getByRole("link", { name: "ann.on.discord on Discord" });
+    expect(title).toContainElement(screen.getByRole("heading", { level: 1 }));
+    expect(title).toContainElement(pill);
+    expect(pill).toHaveAttribute("href", "https://discord.com/users/80351110224678912");
+    const line = screen.getByText(/^6 games since 2 Oct/);
+    expect(title).not.toContainElement(line);
+    expect(within(screen.getByRole("heading", { level: 1 })).queryByRole("link")).toBeNull();
+  });
+
+  it("noDiscordAccountMeansNoPill", () => {
+    const { container } = view();
+    expect(container.querySelector(".player-discord")).toBeNull();
+    expect(screen.queryByRole("link", { name: /on Discord$/ })).toBeNull();
+    // The line takes its own line under the name with no pill too.
+    expect(container.querySelector(".player-title")).not.toContainElement(screen.getByText(/^6 games since 2 Oct/));
   });
 
   it("theToggleDropsTheCpuNote", () => {
@@ -177,11 +222,63 @@ describe("PlayerPage", () => {
   describe("in the app", () => {
     beforeEach(() => {
       resetStatsDataForTests();
+      resetDiscordPlayersForTests();
       vi.stubGlobal("scrollTo", vi.fn());
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } }))
+      stubRoutes();
+    });
+
+    it("aSignedInVisitorSeesThePillOnceTheListComes", async () => {
+      stubRoutes({ players: [ANN_DISCORD] });
+      history.replaceState(null, "", "/players/1");
+      render(<StatsApp />);
+      await screen.findByRole("heading", { level: 1 });
+      expect(await screen.findByRole("link", { name: "ann.on.discord on Discord" })).toBeInTheDocument();
+    });
+
+    it("aSlowListHoldsNothingUp", async () => {
+      const fn = vi.fn((url: string) =>
+        String(url).endsWith(STATS_DISCORD_PATH)
+          ? new Promise<Response>(() => {}) // never answers
+          : Promise.resolve(new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } }))
       );
+      vi.stubGlobal("fetch", fn);
+      history.replaceState(null, "", "/players/1");
+      render(<StatsApp />);
+      expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Ann");
+      expect(regionNames()).toEqual(TITLES);
+      expect(fn.mock.calls.some(([url]) => String(url).endsWith(STATS_DISCORD_PATH))).toBe(true);
+      expect(screen.queryByRole("link", { name: /on Discord$/ })).toBeNull();
+    });
+
+    it("movingToAnotherPlayerAfterAFailureAsksAgain", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const bo: DiscordPlayer = { ...ANN_DISCORD, number: 2, id: "222", username: "bo.on.discord" };
+      const answers = [new Response("down", { status: 503 }), new Response(JSON.stringify({ players: [ANN_DISCORD, bo] }))];
+      const fn = vi.fn(async (url: string) =>
+        String(url).endsWith(STATS_DISCORD_PATH)
+          ? answers.shift()!
+          : new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } })
+      );
+      vi.stubGlobal("fetch", fn);
+      history.replaceState(null, "", "/players/1");
+      render(<StatsApp />);
+      expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Ann");
+      await waitFor(() => expect(console.warn).toHaveBeenCalled());
+      expect(screen.queryByRole("link", { name: /on Discord$/ })).toBeNull();
+      act(() => navigate("/players/2"));
+      expect(await screen.findByRole("link", { name: "bo.on.discord on Discord" })).toBeInTheDocument();
+      expect(fn.mock.calls.filter(([url]) => String(url).endsWith(STATS_DISCORD_PATH))).toHaveLength(2);
+    });
+
+    it("aFailedListLeavesThePageAsItIs", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      stubRoutes(503);
+      history.replaceState(null, "", "/players/1");
+      render(<StatsApp />);
+      expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Ann");
+      await waitFor(() => expect(warn).toHaveBeenCalled());
+      expect(screen.queryByRole("link", { name: /on Discord$/ })).toBeNull();
+      expect(screen.getByRole("main")).not.toHaveTextContent(/Could not|unavailable/i);
     });
     afterEach(() => {
       vi.unstubAllGlobals();

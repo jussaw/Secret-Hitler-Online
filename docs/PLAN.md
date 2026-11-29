@@ -68,6 +68,7 @@ Every phase ends with a **Start Phase N** block. A phase is not finished until t
 | 26B. Bot skill in the records | `phase-26b-record-bot-skill` | done |
 | 27A. Sortable ranked tables | `phase-27a-sortable-tables` | done |
 | 27B. Sortable split and other tables | `phase-27b-other-tables` | done |
+| 28. Discord accounts on player pages | `phase-28-discord-pill` | done |
 
 ---
 
@@ -1279,6 +1280,24 @@ Issue #109, second part. Starts once 27A has merged.
 
 - [x] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
 - [x] PR merged into `development`, closing issue #109
+
+---
+
+## Phase 28: Discord accounts on player pages
+
+Breakdown: [`docs/superpowers/plans/2026-11-28-discord-on-player-page.md`](superpowers/plans/2026-11-28-discord-on-player-page.md) · Spec: [`docs/superpowers/specs/2026-11-28-discord-on-player-page-design.md`](superpowers/specs/2026-11-28-discord-on-player-page-design.md)
+
+Issue #135. Chosen names can be anything, so a signed-in visitor of a player's page sees the player's Discord username and picture in a pill beside their name. Signed-out visitors get no Discord detail, and the public stats response does not change. Not a bug, so it merges on the user's yes in chat.
+
+- [x] `GET /api/stats/discord`: every Discord player's username, ID and picture by number for a signed-in request, an empty list for a signed-out one, never cached; test accounts left out
+- [x] The player page loads it once per page load and shows the pill beside the name (a link to the Discord profile, Discord's default picture as the fallback), the games line on its own line under the name
+- [x] The player page still passes `checkStatsPage` at every size in all four projects with a 32-character username's pill, checked with Linux fonts too
+- [x] `README.md`, `CLAUDE.md` and the accounts and stats designs updated; the pull request shows a player's page before and after, on desktop and on a phone
+
+**Phase 28 acceptance**
+
+- [x] Backend and frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
+- [x] PR merged into `development`, closing issue #135
 
 ---
 
