@@ -5,6 +5,9 @@ on:
     branches: [development]
   push:
     branches: [development]
+  # A manual run from development re-runs the deploy onto whatever :latest names now;
+  # it publishes nothing (the publish job is push-only).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -90,6 +93,9 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/development'
     needs: [test, e2e]
     runs-on: ubuntu-latest
+    # The digest of the manifest just pushed, which deploy checks the pi4 against.
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     permissions:
       contents: read
       packages: write
@@ -109,7 +115,8 @@ jobs:
           tags: |
             type=raw,value=latest
             type=sha,prefix=sha-
-      - uses: docker/build-push-action@v7
+      - id: build
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/arm64,linux/amd64
@@ -118,3 +125,78 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Puts the image just published live on pi4 within minutes, instead of at
+  # watchtower's nightly poll (which stays, as the backstop). Runs on pi4's own
+  # ephemeral runner (pi4/ci in portainer-compose), which asks the node's
+  # jussaw-server, over the LAN, to pull and recreate this one container. The
+  # token can do nothing else: it is a jussaw-server `recreate` token bound to
+  # the `sites` stack, held in the `pi4` environment, which only the default
+  # branch can use. Fails unless the recreated container runs the very manifest
+  # published above.
+  deploy:
+    name: deploy (pi4)
+    needs: image
+    # A push to development once the image is published, or a manual run from
+    # development. Never a pull request: a fork's code must not reach a runner on
+    # the LAN.
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/development' &&
+      ((github.event_name == 'push' && needs.image.result == 'success') ||
+      github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, pi4]
+    environment: pi4
+    concurrency:
+      group: deploy-pi4-secret-hitler-online
+      cancel-in-progress: false
+    timeout-minutes: 15
+    permissions: {}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Recreate secret-hitler-online on pi4
+        env:
+          NODE: http://10.0.1.6:3900
+          CONTAINER: secret-hitler-online
+          IMAGE: ghcr.io/jussaw/secret-hitler-online
+          # Empty on a manual run, which deploys what :latest names now.
+          DIGEST: ${{ needs.image.outputs.digest }}
+          JUSSAW_TOKEN: ${{ secrets.JUSSAW_TOKEN }}
+        run: |
+          if [ -z "$DIGEST" ]; then
+            repo=${IMAGE#ghcr.io/}
+            cred=()
+            if [ -n "${GHCR_TOKEN:-}" ]; then cred=(-u "$GITHUB_ACTOR:$GHCR_TOKEN"); fi
+            pull=$(curl -fsS "${cred[@]}" "https://ghcr.io/token?scope=repository:$repo:pull" | jq -r .token)
+            DIGEST=$(curl -fsS --head -H "Authorization: Bearer $pull" \
+              -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+              "https://ghcr.io/v2/$repo/manifests/latest" | tr -d '\r' | awk 'tolower($1) == "docker-content-digest:" { print $2 }')
+          fi
+          if ! [[ $DIGEST =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::No manifest digest to deploy (got '$DIGEST')."
+            exit 1
+          fi
+          echo "Deploying $IMAGE@$DIGEST to $CONTAINER"
+
+          # jussaw-server blocks until the recreate settles, up to ?wait=
+          # seconds, and past that answers 202 with an op to poll.
+          auth=(-H "Authorization: Bearer $JUSSAW_TOKEN")
+          out=$(mktemp)
+          code=$(curl -sS -o "$out" -w '%{http_code}' -X POST "${auth[@]}" "$NODE/api/v1/containers/$CONTAINER/recreate?wait=300")
+          while [ "$code" = 202 ]; do
+            sleep 10
+            code=$(curl -sS -o "$out" -w '%{http_code}' "${auth[@]}" "$NODE/api/v1/ops/$(jq -r .op "$out")")
+          done
+          jq '{ ok, message, container }' "$out" || cat "$out"
+
+          if [ "$code" != 200 ] || [ "$(jq -r .ok "$out")" != true ]; then
+            jq -r '.log[]?' "$out" | tail -n 40
+            echo "::error::jussaw-server answered $code: $(jq -r '.message // "no message"' "$out")"
+            exit 1
+          fi
+          if ! jq -e --arg want "$IMAGE@$DIGEST" 'any(.container.repoDigests[]?; . == $want)' "$out" > /dev/null; then
+            echo "::error::$CONTAINER now runs $(jq -c .container.repoDigests "$out"), not $IMAGE@$DIGEST."
+            exit 1
+          fi
+          echo "::notice::$CONTAINER recreated on $IMAGE@$DIGEST."
