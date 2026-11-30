@@ -135,7 +135,7 @@ jobs:
   # branch can use. Fails unless the recreated container runs the very manifest
   # published above.
   deploy:
-    name: deploy (pi4)
+    name: deploy (prod)
     needs: image
     # A push to development once the image is published, or a manual run from
     # development. Never a pull request: a fork's code must not reach a runner on
