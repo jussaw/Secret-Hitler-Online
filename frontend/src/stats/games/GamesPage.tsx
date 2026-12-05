@@ -1,12 +1,12 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
 import PlayerName from "../PlayerName";
-import { OUTCOMES, type Outcome } from "../record";
 import { navigate, routePath, useLocation, type PageProps } from "../routes";
 import StatsLink from "../StatsLink";
 import GameRow from "./GameRow";
 import {
   CPU_CHOICES,
+  ENDING_CHOICES,
   ENDING_PARAM,
   endingFromParam,
   filterGames,
@@ -17,6 +17,7 @@ import {
   PER_PAGE,
   SEAT_COUNTS,
   type CpuChoice,
+  type EndingChoice,
   type GamesFilter,
   type PerPage,
 } from "./gamesFilter";
@@ -25,8 +26,10 @@ import "./GamesPage.css";
 
 const GAMES_PATH = routePath({ page: "games" });
 
-/** Each ending's name in the Ending select. */
-const ENDING_LABEL: Record<Outcome, string> = {
+/** Each choice's name in the Ending select. */
+const ENDING_LABEL: Record<EndingChoice, string> = {
+  finished: "Finished games",
+  any: "Any ending",
   LIBERAL_POLICIES: "Liberal policies",
   HITLER_EXECUTED: "Hitler executed",
   FASCIST_POLICIES: "Fascist policies",
@@ -234,13 +237,12 @@ export default function GamesPage({ data }: PageProps): JSX.Element {
           </select>
           <select
             aria-label="Ending"
-            value={filter.ending === null ? "" : ENDING_PARAM[filter.ending]}
+            value={ENDING_PARAM[filter.ending]}
             onChange={(event) => applyFilter({ ending: endingFromParam(event.target.value) })}
           >
-            <option value="">Any ending</option>
-            {OUTCOMES.map((outcome) => (
-              <option key={outcome} value={ENDING_PARAM[outcome]}>
-                {ENDING_LABEL[outcome]}
+            {ENDING_CHOICES.map((choice) => (
+              <option key={choice} value={ENDING_PARAM[choice]}>
+                {ENDING_LABEL[choice]}
               </option>
             ))}
           </select>

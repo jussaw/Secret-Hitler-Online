@@ -682,7 +682,8 @@ keeps credit to upstream and to the board game's creators.
   rather than reaching over a neighbour, and a name in a sentence (a round's lines on a game page,
   which Phase 16 leaves as links) stays inline. No name is ever inside another link,
   a button or a label; `nameLinks.test.tsx` checks that across every page, and that headlines
-  stay plain), `routes.ts` (`TabId`, `TAB_IDS`, `StatsRoute`,
+  stay plain, with the clock at `SAMPLE_NOW` for the sample's pages, as OVERVIEW's headlines
+  read the last seven days), `routes.ts` (`TabId`, `TAB_IDS`, `StatsRoute`,
   `PageProps`, `parseRoute`, `routePath`: the tabs under `/stats`, GAMES at `/games` and a game at
   `/games/<id>`, PLAYERS at `/players` and a player at `/players/<n>`, since Phase 23; `navigate`, which pushes one history entry, none for the
   address the page is at, and scrolls to the top only for a new path, and `useLocation`, which
@@ -1270,7 +1271,8 @@ keeps credit to upstream and to the board game's creators.
   `LatestGame.startedAt`, as GAMES dates it, linking the game, their role in its colour
   (`game/text`'s `RoleWord`), won, lost or unfinished, the ending and GAMES' tag of its bots'
   level, `botsLabel(LatestGame.botSkill)`; then `All
-  N games ›` to GAMES filtered to them by `gamesFilterSearch`, the `›` after a no-break space
+  N games ›` to GAMES filtered to them by `gamesFilterSearch`, with `ending=any`, since N counts
+  their unfinished games too, the `›` after a no-break space
   and hidden from screen readers). A value that is not there is `tabs/cellText`'s `NO_VALUE` (`—`),
   and a rate below its minimum shows it and its count. With no counted games every card but
   Latest games says "No counted games yet." (Latest games too, for a player with no record at
@@ -1280,16 +1282,22 @@ keeps credit to upstream and to the board game's creators.
   `now`'s, its month as `format.ts` writes it, `Sep` and not en-GB's `Sept`) and
   `formatLastPlayed`, each date in the zone it is passed, the viewer's by default.
   GAMES (`/games`, `src/stats/games/`) lists
-  every recorded game, newest first, under a filter of its own kept in the address:
-  `gamesFilter.ts` (`GamesFilter`, `NO_GAMES_FILTER`, `PER_PAGE`, `ENDING_PARAM`,
+  the recorded games, newest first, under a filter of its own kept in the address, the finished
+  ones by default (an unfinished game, whose lobby closed mid-game, counts toward no stat, so
+  it waits under Any ending or Unfinished):
+  `gamesFilter.ts` (`GamesFilter`, `NO_GAMES_FILTER`, `PER_PAGE`, `EndingChoice`,
+  `ENDING_CHOICES`, `ENDING_PARAM`,
   `parseGamesFilter`, `gamesFilterSearch`, `isFiltered` and `filterGames`: `players`, numbers in
   ascending order, a game matching if any of them sat in it, `from` and `to`, the local day of the
-  start, both inclusive, `size`, `ending` (`liberal-policies`, `hitler-executed`,
-  `fascist-policies`, `hitler-elected`, `unfinished`), `cpu` (`without` or `with`), `per` (50 or
+  start, both inclusive, `size`, `ending` (`finished`, the default, left out of the address;
+  `any`, every game; `liberal-policies`, `hitler-executed`, `fascist-policies`,
+  `hitler-elected`, `unfinished`), `cpu` (`without` or `with`), `per` (50 or
   100; 20 by default) and `page`, written in that order with defaults left out, any other value
   reading as the default; newest first is by `endedAt`, then `id`), `pages.ts` (`pageCount`,
   `pageLinks`, the first and last pages and the current one's neighbours with `null` for a gap,
-  and `gamesSummary`, "142 games recorded · 37 match · showing 21–37"), `GameRow` (an
+  and `gamesSummary`, "142 games recorded · 37 match · showing 21–37", or with no filter but the
+  default, which `isFiltered` does not count, "142 games recorded · 137 finished · showing
+  1–20"), `GameRow` (an
   `li.games-row`: the date and the result, its winners' word in their colour and the bots' tag,
   `.games-row-cpu`, `botsLabel(botSkillOf(record))` ("Hard bots", or "Bots" for a format 1
   record; `white-space: nowrap`, so it wraps whole), are its one link, `a.games-row-link`, named for
@@ -1301,8 +1309,8 @@ keeps credit to upstream and to the board game's creators.
   phones) and `GamesPage` (the filter card: Players with a grey chip per chosen player, `Remove
   <name>`, and Add a player; From and To, whose typed day reaches the address once it is a whole
   day, its year from 1000, and typing has paused, or on Enter or leaving the field, so a day typed
-  part by part is one step back; Seats, Ending and Bots (With or without Bots, Without Bots, With
-  Bots); Clear filters, which keeps the page
+  part by part is one step back; Seats, Ending (Finished games, Any ending, then each ending
+  and Unfinished) and Bots (With or without Bots, Without Bots, With Bots); Clear filters, which keeps the page
   size; then the summary line with Games a page, the
   rows, an `ol` with `role="list"`, or "No games match these filters.", and the `Pages` nav, whose
   Previous and Next with nowhere to go are disabled links; unknown player numbers are dropped,

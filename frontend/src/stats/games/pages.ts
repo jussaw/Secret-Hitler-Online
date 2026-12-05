@@ -31,12 +31,14 @@ export function pageLinks(current: number, count: number): (number | null)[] {
 
 /**
  * The line over the list: "No games recorded yet.", or "142 games recorded", then under a filter
- * "37 match" (or "none match"), then "showing 21–37" when anything is shown.
+ * "37 match" (or "none match"), or under the default filter, when it leaves unfinished games out,
+ * "137 finished" (or "none finished"), then "showing 21–37" when anything is shown.
  */
 export function gamesSummary(total: number, matching: number, first: number, last: number, filtered: boolean): string {
   if (total === 0) return "No games recorded yet.";
   const parts = [`${plural(total, "game")} recorded`];
   if (filtered) parts.push(matching === 0 ? "none match" : `${matching} ${matching === 1 ? "matches" : "match"}`);
+  else if (matching < total) parts.push(matching === 0 ? "none finished" : `${matching} finished`);
   if (matching > 0) parts.push(`showing ${first}–${last}`);
   return parts.join(" · ");
 }

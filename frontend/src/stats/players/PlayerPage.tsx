@@ -390,7 +390,11 @@ const endingOf = (game: LatestGame) => (game.outcome === "UNFINISHED" ? "" : OUT
  */
 function LatestGamesCard(props: { player: PlayerStats; now: number; timeZone?: string }): JSX.Element {
   const { player, now, timeZone } = props;
-  const allGamesHref = routePath({ page: "games" }) + gamesFilterSearch({ ...NO_GAMES_FILTER, players: [player.player] });
+  const allGamesHref = routePath({ page: "games" }) + gamesFilterSearch({
+    ...NO_GAMES_FILTER,
+    players: [player.player],
+    ending: "any", // all of them, unfinished ones too, as N counts
+  });
   return (
     <StatCard
       title="Latest games"

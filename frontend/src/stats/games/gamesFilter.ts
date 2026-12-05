@@ -8,7 +8,8 @@ import { OUTCOMES, type GameRecord, type Outcome } from "../record";
  *
  * The keys, in the order they are written, each left out at its default: `players` (player
  * numbers, ascending, comma-separated), `from` and `to` (`YYYY-MM-DD`, the viewer's local day of
- * the game's start, both inclusive), `size` (5 to 10 seats), `ending` (`ENDING_PARAM`), `cpu`
+ * the game's start, both inclusive), `size` (5 to 10 seats), `ending` (`ENDING_PARAM`: finished games
+ * by default, `any` for every game, unfinished ones too, or one ending), `cpu`
  * (`without` or `with`), `per` (50 or 100 games a page; 20 by default) and `page` (2 and up). Any
  * other value of a key reads as its default, so a hand-edited or stale address never breaks the
  * page.
@@ -21,6 +22,11 @@ export const CPU_CHOICES = ["any", "without", "with"] as const;
 export type CpuChoice = (typeof CPU_CHOICES)[number];
 /** The seat counts a game can have. */
 export const SEAT_COUNTS = [5, 6, 7, 8, 9, 10] as const;
+/**
+ * Which endings are shown: the finished games (the default: an unfinished game, whose lobby closed
+ * mid-game, is still listed under `any` and `unfinished`), every game, or one outcome.
+ */
+export type EndingChoice = "finished" | "any" | Outcome;
 /** The page sizes GAMES offers, the default first. */
 export const PER_PAGE = [20, 50, 100] as const;
 export type PerPage = (typeof PER_PAGE)[number];
@@ -34,27 +40,29 @@ export interface GamesFilter {
   to: string | null;
   /** The seat count, 5 to 10, or null for any. */
   size: number | null;
-  ending: Outcome | null;
+  ending: EndingChoice;
   cpu: CpuChoice;
   per: PerPage;
   /** The page shown, from 1. */
   page: number;
 }
 
-/** No filter: every game, 20 a page, the first page. */
+/** No filter: every finished game, 20 a page, the first page. */
 export const NO_GAMES_FILTER: GamesFilter = {
   players: [],
   from: null,
   to: null,
   size: null,
-  ending: null,
+  ending: "finished",
   cpu: "any",
   per: 20,
   page: 1,
 };
 
-/** Each ending's spelling in the address. */
-export const ENDING_PARAM: Record<Outcome, string> = {
+/** Each ending choice's spelling in the address; the default, `finished`, is left out of it. */
+export const ENDING_PARAM: Record<EndingChoice, string> = {
+  finished: "finished",
+  any: "any",
   LIBERAL_POLICIES: "liberal-policies",
   HITLER_EXECUTED: "hitler-executed",
   FASCIST_POLICIES: "fascist-policies",
@@ -84,9 +92,12 @@ function calendarDay(text: string | null): string | null {
   return real ? text : null;
 }
 
-/** The ending an address spells `param` (`ENDING_PARAM`), or null for any other value. */
-export function endingFromParam(param: string | null): Outcome | null {
-  return OUTCOMES.find((outcome) => ENDING_PARAM[outcome] === param) ?? null;
+/** Every ending choice: finished games, every game, then each outcome. */
+export const ENDING_CHOICES: readonly EndingChoice[] = ["finished", "any", ...OUTCOMES];
+
+/** The ending choice an address spells `param` (`ENDING_PARAM`), or the default for any other value. */
+export function endingFromParam(param: string | null): EndingChoice {
+  return ENDING_CHOICES.find((choice) => ENDING_PARAM[choice] === param) ?? NO_GAMES_FILTER.ending;
 }
 
 /** GAMES' filter from an address's search (`?players=1,3&page=2`, or `""`). */
@@ -119,14 +130,17 @@ export function gamesFilterSearch(filter: GamesFilter): string {
   if (filter.from !== null) parts.push(`from=${filter.from}`);
   if (filter.to !== null) parts.push(`to=${filter.to}`);
   if (filter.size !== null) parts.push(`size=${filter.size}`);
-  if (filter.ending !== null) parts.push(`ending=${ENDING_PARAM[filter.ending]}`);
+  if (filter.ending !== NO_GAMES_FILTER.ending) parts.push(`ending=${ENDING_PARAM[filter.ending]}`);
   if (filter.cpu !== "any") parts.push(`cpu=${filter.cpu}`);
   if (filter.per !== NO_GAMES_FILTER.per) parts.push(`per=${filter.per}`);
   if (filter.page > 1) parts.push(`page=${filter.page}`);
   return parts.length === 0 ? "" : `?${parts.join("&")}`;
 }
 
-/** Whether the filter leaves any game out: players, dates, size, ending or CPU set (not the page or its size). */
+/**
+ * Whether the filter differs from the default: players, dates, size, ending or CPU set (not the
+ * page or its size). The default leaves unfinished games out, but is not counted as a filter.
+ */
 export function isFiltered(filter: GamesFilter): boolean {
   return gamesFilterSearch({ ...filter, per: NO_GAMES_FILTER.per, page: 1 }) !== "";
 }
@@ -154,7 +168,8 @@ export function filterGames(games: GameRecord[], filter: GamesFilter, timeZone: 
         if (filter.to !== null && day > filter.to) return false;
       }
       if (filter.size !== null && game.seats.length !== filter.size) return false;
-      if (filter.ending !== null && game.outcome !== filter.ending) return false;
+      if (filter.ending === "finished" && game.outcome === "UNFINISHED") return false;
+      if (filter.ending !== "finished" && filter.ending !== "any" && game.outcome !== filter.ending) return false;
       if (filter.cpu === "without" && game.hasCpu) return false;
       if (filter.cpu === "with" && !game.hasCpu) return false;
       return true;

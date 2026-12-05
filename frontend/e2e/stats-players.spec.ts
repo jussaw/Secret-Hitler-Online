@@ -250,7 +250,7 @@ test("All N games opens GAMES filtered to the player", async ({ page }) => {
   });
   expect(gap, "the space before the arrow, in px").toBeGreaterThan(2);
   await all.click();
-  await expect(page).toHaveURL(new RegExp(`/games\\?players=${busiest}$`));
+  await expect(page).toHaveURL(new RegExp(`/games\\?players=${busiest}&ending=any$`));
   const rows = page.locator(".games-row");
   await expect(rows.first()).toBeVisible();
   const count = await rows.count();
