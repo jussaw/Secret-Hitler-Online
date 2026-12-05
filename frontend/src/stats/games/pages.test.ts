@@ -26,5 +26,8 @@ describe("pages", () => {
     expect(gamesSummary(142, 37, 21, 37, true)).toBe("142 games recorded · 37 match · showing 21–37");
     expect(gamesSummary(142, 0, 0, 0, true)).toBe("142 games recorded · none match");
     expect(gamesSummary(142, 1, 1, 1, true)).toBe("142 games recorded · 1 matches · showing 1–1");
+    // No filter but the default, which leaves unfinished games out.
+    expect(gamesSummary(142, 137, 1, 20, false)).toBe("142 games recorded · 137 finished · showing 1–20");
+    expect(gamesSummary(3, 0, 0, 0, false)).toBe("3 games recorded · none finished");
   });
 });

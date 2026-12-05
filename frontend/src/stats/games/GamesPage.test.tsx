@@ -49,6 +49,9 @@ const ids = (from: number, to: number) => {
   return out;
 };
 
+/** `ids(from, to)` less the unfinished games, every tenth, which GAMES leaves out by default. */
+const finished = (from: number, to: number) => ids(from, to).filter((id) => !id.endsWith("0"));
+
 const address = () => location.pathname + location.search;
 
 describe("GamesPage", () => {
@@ -61,10 +64,12 @@ describe("GamesPage", () => {
     vi.restoreAllMocks();
   });
 
-  it("twenty newest first", () => {
+  it("twenty newest first, finished games only", () => {
     open();
-    expect(rowIds()).toEqual(ids(45, 26));
-    expect(screen.getByText("45 games recorded · showing 1–20")).toBeInTheDocument();
+    expect(rowIds()).toEqual(finished(45, 24));
+    expect(screen.getByText("45 games recorded · 41 finished · showing 1–20")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Ending" })).toHaveValue("finished");
+    expect(screen.queryByRole("link", { name: "Clear filters" })).toBeNull();
     expect(screen.getByRole("list")).toHaveAttribute("role", "list"); // kept by Safari without bullets
     const pages = screen.getByRole("navigation", { name: "Pages" });
     // On the first page Previous is a disabled link: no address to go to.
@@ -79,21 +84,21 @@ describe("GamesPage", () => {
   });
 
   it("the last page", () => {
-    open("?page=3");
+    open("?ending=any&page=3");
     expect(rowIds()).toEqual(ids(5, 1));
-    expect(screen.getByText("45 games recorded · showing 41–45")).toBeInTheDocument();
+    expect(screen.getByText("45 games recorded · 45 match · showing 41–45")).toBeInTheDocument();
     const pages = screen.getByRole("navigation", { name: "Pages" });
     const next = within(pages).getByRole("link", { name: "Next ›" });
     expect(next).toHaveAttribute("aria-disabled", "true");
     expect(next).not.toHaveAttribute("href");
-    expect(within(pages).getByRole("link", { name: "‹ Previous" })).toHaveAttribute("href", "/games?page=2");
-    expect(within(pages).getByRole("link", { name: "1" })).toHaveAttribute("href", "/games");
+    expect(within(pages).getByRole("link", { name: "‹ Previous" })).toHaveAttribute("href", "/games?ending=any&page=2");
+    expect(within(pages).getByRole("link", { name: "1" })).toHaveAttribute("href", "/games?ending=any");
   });
 
   it("a page past the last shows the last", () => {
-    open("?page=99");
+    open("?ending=any&page=99");
     expect(rowIds()).toEqual(ids(5, 1));
-    expect(screen.getByText("45 games recorded · showing 41–45")).toBeInTheDocument();
+    expect(screen.getByText("45 games recorded · 45 match · showing 41–45")).toBeInTheDocument();
     expect(within(screen.getByRole("navigation", { name: "Pages" })).getByText("3")).toHaveAttribute(
       "aria-current",
       "page"
@@ -106,8 +111,8 @@ describe("GamesPage", () => {
     expect(within(per).getAllByRole("option").map((o) => o.textContent)).toEqual(["20 a page", "50 a page", "100 a page"]);
     fireEvent.change(per, { target: { value: "50" } });
     expect(address()).toBe("/games?per=50");
-    expect(rowIds()).toEqual(ids(45, 1));
-    expect(screen.getByText("45 games recorded · showing 1–45")).toBeInTheDocument();
+    expect(rowIds()).toEqual(finished(45, 1));
+    expect(screen.getByText("45 games recorded · 41 finished · showing 1–41")).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Pages" })).toBeNull();
     expect(screen.getByRole("combobox", { name: "Games a page" })).toHaveValue("50");
   });
@@ -139,7 +144,7 @@ describe("GamesPage", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Seats" }), { target: { value: "7" } });
     expect(address()).toBe("/games?size=7");
     expect(screen.getByRole("combobox", { name: "Seats" })).toHaveValue("7");
-    expect(screen.getByText("45 games recorded · 15 match · showing 1–15")).toBeInTheDocument();
+    expect(screen.getByText("45 games recorded · 14 match · showing 1–14")).toBeInTheDocument();
 
     open("?size=7&page=2");
     fireEvent.change(screen.getByRole("combobox", { name: "Ending" }), { target: { value: "unfinished" } });
@@ -159,7 +164,7 @@ describe("GamesPage", () => {
     fireEvent.keyDown(to, { key: "Enter" });
     expect(address()).toBe("/games?from=2026-10-02&to=2026-10-02");
     expect(screen.getByLabelText("From")).toHaveAttribute("max", "2026-10-02");
-    expect(screen.getByText("45 games recorded · 24 match · showing 1–20")).toBeInTheDocument();
+    expect(screen.getByText("45 games recorded · 22 match · showing 1–20")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "" } });
     fireEvent.blur(screen.getByLabelText("From"));
     expect(address()).toBe("/games?to=2026-10-02");
@@ -167,6 +172,7 @@ describe("GamesPage", () => {
     open();
     const ending = screen.getByRole("combobox", { name: "Ending" });
     expect(within(ending).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Finished games",
       "Any ending",
       "Liberal policies",
       "Hitler executed",
@@ -187,6 +193,16 @@ describe("GamesPage", () => {
     fireEvent.change(cpu, { target: { value: "with" } });
     expect(address()).toBe("/games?ending=unfinished&cpu=with");
     expect(rowIds()).toEqual(["g40", "g20"]);
+
+    // Any ending brings the unfinished games back among the rest.
+    fireEvent.change(screen.getByRole("combobox", { name: "Ending" }), { target: { value: "any" } });
+    expect(address()).toBe("/games?ending=any&cpu=with");
+    expect(rowIds()).toEqual(ids(44, 4).filter((id) => Number(id.slice(1)) % 4 === 0));
+    expect(screen.getByRole("link", { name: "Clear filters" })).toHaveAttribute("href", "/games");
+    // And Finished games, the default, leaves the address.
+    fireEvent.change(screen.getByRole("combobox", { name: "Ending" }), { target: { value: "finished" } });
+    expect(address()).toBe("/games?cpu=with");
+    expect(rowIds()).toEqual(["g44", "g36", "g32", "g28", "g24", "g16", "g12", "g08", "g04"]);
 
     const seats = screen.getByRole("combobox", { name: "Seats" });
     expect(within(seats).getAllByRole("option").map((o) => o.textContent)).toEqual([
@@ -236,7 +252,7 @@ describe("GamesPage", () => {
   it("an unknown player in the address is ignored", () => {
     open("?players=99");
     expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
-    expect(screen.getByText("45 games recorded · showing 1–20")).toBeInTheDocument();
+    expect(screen.getByText("45 games recorded · 41 finished · showing 1–20")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Clear filters" })).toBeNull();
     fireEvent.change(screen.getByRole("combobox", { name: "Add a player" }), { target: { value: "2" } });
     expect(address()).toBe("/games?players=2");
@@ -244,9 +260,10 @@ describe("GamesPage", () => {
 
   it("junk in the address reads as the defaults", () => {
     open("?players=abc,-1&from=2026-02-30&size=11&ending=draw&cpu=yes&per=7&page=x");
-    expect(rowIds()).toEqual(ids(45, 26));
-    expect(screen.getByText("45 games recorded · showing 1–20")).toBeInTheDocument();
+    expect(rowIds()).toEqual(finished(45, 24));
+    expect(screen.getByText("45 games recorded · 41 finished · showing 1–20")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Seats" })).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Ending" })).toHaveValue("finished");
     expect(screen.getByLabelText("From")).toHaveValue("");
   });
 
@@ -260,7 +277,7 @@ describe("GamesPage", () => {
     expect(clear).toHaveAttribute("href", "/games");
     fireEvent.click(clear);
     expect(address()).toBe("/games");
-    expect(rowIds()).toEqual(ids(45, 26));
+    expect(rowIds()).toEqual(finished(45, 24));
     expect(screen.queryByRole("link", { name: "Clear filters" })).toBeNull();
   });
 
@@ -279,7 +296,7 @@ describe("GamesPage", () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("link", { name: "Next ›" }));
     expect(address()).toBe("/games?page=2");
-    expect(rowIds()).toEqual(ids(25, 6));
+    expect(rowIds()).toEqual(finished(23, 2));
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
     expect(window.scrollTo).not.toHaveBeenCalled();
 

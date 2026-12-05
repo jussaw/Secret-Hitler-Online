@@ -3,6 +3,7 @@ import type { GameRecord } from "../record";
 import { makeRecord, makeSeats } from "../testRecords";
 import {
   CPU_CHOICES,
+  ENDING_CHOICES,
   ENDING_PARAM,
   endingFromParam,
   filterGames,
@@ -58,15 +59,29 @@ describe("gamesFilter", () => {
     expect(parseGamesFilter("?size=4").size).toBeNull();
     expect(parseGamesFilter("?size=7.0").size).toBeNull();
     expect(parseGamesFilter("?size=10").size).toBe(10);
-    expect(parseGamesFilter("?ending=UNFINISHED").ending).toBeNull();
+    expect(parseGamesFilter("?ending=UNFINISHED").ending).toBe("finished");
+    expect(parseGamesFilter("?ending=finished")).toEqual(NO_GAMES_FILTER);
   });
 
   it("names each ending, seat count and CPU choice once", () => {
     expect(endingFromParam("hitler-elected")).toBe("HITLER_ELECTED");
     expect(endingFromParam("unfinished")).toBe("UNFINISHED");
-    expect(endingFromParam("draw")).toBeNull();
-    expect(endingFromParam("")).toBeNull();
-    expect(endingFromParam(null)).toBeNull();
+    expect(endingFromParam("any")).toBe("any");
+    expect(endingFromParam("finished")).toBe("finished");
+    expect(endingFromParam("draw")).toBe("finished");
+    expect(endingFromParam("")).toBe("finished");
+    expect(endingFromParam(null)).toBe("finished");
+    expect(ENDING_CHOICES).toEqual([
+      "finished",
+      "any",
+      "LIBERAL_POLICIES",
+      "HITLER_EXECUTED",
+      "FASCIST_POLICIES",
+      "HITLER_ELECTED",
+      "UNFINISHED",
+    ]);
+    for (const ending of ENDING_CHOICES) expect(parseGamesFilter(`?ending=${ENDING_PARAM[ending]}`).ending).toBe(ending);
+    expect(gamesFilterSearch({ ...NO_GAMES_FILTER, ending: "any" })).toBe("?ending=any");
     expect(SEAT_COUNTS).toEqual([5, 6, 7, 8, 9, 10]);
     expect(CPU_CHOICES).toEqual(["any", "without", "with"]);
     for (const size of SEAT_COUNTS) expect(parseGamesFilter(`?size=${size}`).size).toBe(size);
@@ -81,6 +96,7 @@ describe("gamesFilter", () => {
     expect(isFiltered({ ...NO_GAMES_FILTER, to: "2026-01-01" })).toBe(true);
     expect(isFiltered({ ...NO_GAMES_FILTER, size: 5 })).toBe(true);
     expect(isFiltered({ ...NO_GAMES_FILTER, ending: "UNFINISHED" })).toBe(true);
+    expect(isFiltered({ ...NO_GAMES_FILTER, ending: "any" })).toBe(true);
     expect(isFiltered({ ...NO_GAMES_FILTER, cpu: "without" })).toBe(true);
   });
 
@@ -124,10 +140,16 @@ describe("gamesFilter", () => {
       makeRecord({ id: "ele", endedAt: 2, outcome: "HITLER_ELECTED", winner: "FASCIST", seats: seven }),
       makeRecord({ id: "unf", endedAt: 1, outcome: "UNFINISHED", winner: null, seats: seven, hasCpu: true }),
     ];
+    // Finished games by default; every game under Any ending.
+    expect(kept(games, "")).toEqual(["lib", "exe", "fas", "ele"]);
+    expect(kept(games, "?ending=any")).toEqual(["lib", "exe", "fas", "ele", "unf"]);
     expect(kept(games, "?size=5")).toEqual(["lib", "fas"]);
-    expect(kept(games, "?size=7")).toEqual(["exe", "ele", "unf"]);
+    expect(kept(games, "?size=7")).toEqual(["exe", "ele"]);
+    expect(kept(games, "?size=7&ending=any")).toEqual(["exe", "ele", "unf"]);
     expect(kept(games, "?size=10")).toEqual([]);
     expect(ENDING_PARAM).toEqual({
+      finished: "finished",
+      any: "any",
       LIBERAL_POLICIES: "liberal-policies",
       HITLER_EXECUTED: "hitler-executed",
       FASCIST_POLICIES: "fascist-policies",
@@ -138,7 +160,8 @@ describe("gamesFilter", () => {
       expect(kept(games, `?ending=${ENDING_PARAM[game.outcome]}`)).toEqual([game.id]);
     }
     expect(kept(games, "?cpu=without")).toEqual(["lib", "exe", "ele"]);
-    expect(kept(games, "?cpu=with")).toEqual(["fas", "unf"]);
+    expect(kept(games, "?cpu=with")).toEqual(["fas"]);
+    expect(kept(games, "?cpu=with&ending=any")).toEqual(["fas", "unf"]);
     expect(kept(games, "?size=7&cpu=with&ending=unfinished")).toEqual(["unf"]);
   });
 

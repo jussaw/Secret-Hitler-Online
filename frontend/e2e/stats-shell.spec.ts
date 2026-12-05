@@ -21,6 +21,8 @@ const data = bigStatsData();
 const tenSeatCpuGame = data.games.find((g) => g.seats.length === 10 && g.hasCpu)!;
 const tenSeatGame = data.games.find((g) => g.seats.length === 10 && !g.hasCpu)!;
 const newest = data.games[data.games.length - 1];
+/** GAMES' summary line as it opens: the finished games only, as it lists by default. */
+const gamesSummary = `400 games recorded · ${data.games.filter((g) => g.outcome !== "UNFINISHED").length} finished · showing 1–20`;
 
 const desktopOnly = () => test.skip(test.info().project.name !== "desktop", "one browser is enough");
 
@@ -202,7 +204,7 @@ test.describe("every page fits every size", () => {
 
   test("GAMES", async ({ page }) => {
     test.slow();
-    await open(page, "/games", "400 games recorded · showing 1–20");
+    await open(page, "/games", gamesSummary);
     await checkEverySize(page);
   });
 
@@ -376,7 +378,7 @@ test("the header moves between the pages in place", async ({ page }) => {
   const current = nav.locator('[aria-current="page"]');
 
   for (const [label, path, ready] of [
-    ["GAMES", "/games", "400 games recorded · showing 1–20"],
+    ["GAMES", "/games", gamesSummary],
     ["PLAYERS", "/players", "Win rate"],
     ["STATS", "/stats", "OVERVIEW"],
   ]) {

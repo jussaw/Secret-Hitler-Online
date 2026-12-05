@@ -125,8 +125,8 @@ test("a game's tag names its bots' level, and an older one says Bots", async ({ 
   expect([...new Set(tags)].sort()).toEqual(["Easy bots", "Hard bots", "Normal bots"]);
   const names = await page.locator("a.games-row-link").evaluateAll((links) => links.map((a) => a.getAttribute("aria-label") ?? ""));
   expect(names.some((name) => / · with (Easy|Normal|Hard) bots$/.test(name))).toBe(true);
-  // big-200 to big-101, all format 1: no level was kept.
-  await openGames(page, "/games?per=100&page=3");
+  // big-200 to big-101, all format 1: no level was kept (every game, unfinished ones too).
+  await openGames(page, "/games?ending=any&per=100&page=3");
   await expect(page.locator(".games-row").first()).toBeVisible();
   const older = await page.locator(".games-row-cpu").allTextContents();
   expect(older.length).toBeGreaterThan(0);
@@ -225,7 +225,7 @@ test("filters and pages through the address", async ({ page }) => {
 
   await seats.selectOption({ label: "7 seats" });
   await expect(page).toHaveURL("/games?size=7");
-  const sevenSeats = data.games.filter((g) => g.seats.length === 7).length;
+  const sevenSeats = data.games.filter((g) => g.seats.length === 7 && g.outcome !== "UNFINISHED").length;
   await expect(page.locator(".games-summary")).toHaveText(`400 games recorded · ${sevenSeats} match · showing 1–20`);
 
   // A new page brings the summary, and the list under it, back into view.

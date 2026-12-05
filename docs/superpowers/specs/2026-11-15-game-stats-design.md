@@ -694,7 +694,8 @@ filter; it has its own, also in the address:
 - **Players:** a game matches if any chosen player played in it.
 - **From** and **To:** local dates, inclusive.
 - **Size:** any, or 5 to 10 seats.
-- **Ending:** any, one of the four outcomes, or unfinished.
+- **Ending:** finished games (the default, since an unfinished game counts toward no stat), any
+  ending, one of the four outcomes, or unfinished.
 - **Bots** (CPU players): any, without, or with ("With or without Bots", "Without Bots", "With Bots").
 
 Each row shows the local date and time, the length, the result ("Liberals win · 5 Liberal policies",
