@@ -2,7 +2,7 @@ import IconBusy from "../assets/player-icon-busy.png";
 import { defaultPortrait } from "../assets";
 import type { DiscordAccount } from "../discord/discord";
 import RosterRow from "../game/RosterRow";
-import { useDiscordPills } from "../game/useRosterPills";
+import { useRowDiscord } from "../game/useRosterDiscord";
 import { isPicking } from "./lobbyStatus";
 
 /**
@@ -21,7 +21,7 @@ export default function LobbyRoster(props: {
   discordAccounts?: Record<string, DiscordAccount>;
 }) {
   const { usernames, bots, icons, user } = props;
-  const discordPill = useDiscordPills(usernames, props.discordAccounts);
+  const rowDiscord = useRowDiscord(usernames, props.discordAccounts);
   return (
     <ol className="roster" aria-label="Players">
       {usernames.map((name, i) => {
@@ -38,7 +38,7 @@ export default function LobbyRoster(props: {
             detailClass={host ? "office" : ""}
             tag={host ? "HOST" : ""}
             status={picking ? <img className="roster-busy" src={IconBusy} alt="busy" /> : null}
-            discordPill={discordPill(name)}
+            discord={rowDiscord(name)}
           />
         );
       })}

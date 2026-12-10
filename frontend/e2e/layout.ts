@@ -333,11 +333,61 @@ export function rowShift(
 }
 
 /**
- * What is wrong with the roster's open Discord pill (#141), which `name`'s row opened: not exactly
- * one pill open, or not that row's; the drawn pill or its caret not wholly inside the window; the
- * username past the drawn pill; the pill over its own row; or its caret not between the row and
- * the pill, pointing at the row. `side` is the side of the row the pill stands on (`is-right`,
- * `is-left`, `is-below`, `is-above`), so a test can say which it expects.
+ * What is wrong with the Discord account `name`'s row shows under its name (#141, desktops and
+ * tall windows): not exactly one row showing one, or not that row; a phone's pill open as well;
+ * its picture not drawn; the line, its picture or its username past the row's text column or the
+ * row; or the username squeezed, neither drawn whole nor cut by its ellipsis at the column's end.
+ */
+export function rosterDiscordLineProblems(page: Page, name: string): Promise<string[]> {
+  return page.evaluate((name) => {
+    const row = Array.from(document.querySelectorAll<HTMLElement>("li.roster-row[data-player]")).find(
+      (li) => li.dataset.player === name
+    );
+    const lines = document.querySelectorAll<HTMLElement>(".roster-discord-line");
+    if (!row) return [`no row for ${name}`];
+    if (lines.length !== 1) return [`${lines.length} rows show a Discord account`];
+    const line = lines[0];
+    const problems: string[] = [];
+    if (line.closest("li") !== row) problems.push("the account is another row's");
+    if (document.querySelector(".roster-discord")) problems.push("a pill is open as well");
+    const picture = line.querySelector<HTMLImageElement>(".roster-discord-line-picture");
+    const username = line.querySelector<HTMLElement>(".roster-discord-line-name");
+    if (!picture || !picture.complete || picture.naturalWidth === 0) problems.push("its picture is not drawn");
+    const show = (b: DOMRect) =>
+      `[${Math.round(b.left)}, ${Math.round(b.top)}, ${Math.round(b.right)}, ${Math.round(b.bottom)}]`;
+    const r = row.getBoundingClientRect();
+    const column = line.parentElement!.getBoundingClientRect();
+    const parts = [
+      ["the line", line],
+      ["the picture", picture],
+      ["the username", username],
+    ] as const;
+    for (const [what, el] of parts) {
+      if (!el) continue;
+      const b = el.getBoundingClientRect();
+      if (b.left < column.left - 0.5 || b.right > column.right + 0.5) {
+        problems.push(`${what} ${show(b)} runs past the name's column ${show(column)}`);
+      }
+      if (b.top < r.top - 0.5 || b.bottom > r.bottom + 0.5) problems.push(`${what} ${show(b)} runs past its row ${show(r)}`);
+    }
+    if (!username) problems.push("no username");
+    else {
+      const b = username.getBoundingClientRect();
+      const whole = username.scrollWidth <= username.clientWidth;
+      if (b.width < 1 || (!whole && b.right < column.right - 1)) {
+        problems.push(`the username ${show(b)} is squeezed in the name's column ${show(column)}`);
+      }
+    }
+    return problems;
+  }, name);
+}
+
+/**
+ * What is wrong with the roster's open Discord pill on a phone's compact rows (#141), which
+ * `name`'s row opened: not exactly one pill open, or not that row's; a link in it; the drawn pill
+ * or its caret not wholly inside the window; the username past the drawn pill; the pill over its
+ * own row; or its caret not between the row and the pill, pointing at the row. `side` is the side
+ * of the row the pill stands on (`is-below`, `is-above`).
  */
 export function rosterPillProblems(page: Page, name: string): Promise<{ side: string; problems: string[] }> {
   return page.evaluate((name) => {
@@ -351,6 +401,7 @@ export function rosterPillProblems(page: Page, name: string): Promise<{ side: st
     const side = Array.from(wrapper.classList).find((c) => c.startsWith("is-")) ?? "";
     const problems: string[] = [];
     if (wrapper.parentElement !== row) problems.push("the pill is another row's");
+    if (wrapper.querySelector("a")) problems.push("the pill is a link");
     if (getComputedStyle(wrapper).visibility !== "visible") problems.push("the pill is hidden");
     const r = row.getBoundingClientRect();
     const pill = wrapper.querySelector(".player-discord-pill")!.getBoundingClientRect();
@@ -372,25 +423,21 @@ export function rosterPillProblems(page: Page, name: string): Promise<{ side: st
       problems.push(`the pill ${show(pill)} is over its row ${show(r)}`);
     }
     const middleX = (caret.left + caret.right) / 2;
-    const middleY = (caret.top + caret.bottom) / 2;
+    const pointsAtRow = middleX > r.left && middleX < r.right;
     const between =
-      side === "is-right"
-        ? caret.left >= r.right - 1 && caret.right <= pill.left + 8 && middleY > r.top && middleY < r.bottom
-        : side === "is-left"
-          ? caret.right <= r.left + 1 && caret.left >= pill.right - 8 && middleY > r.top && middleY < r.bottom
-          : side === "is-below"
-            ? caret.top >= r.bottom - 1 && caret.bottom <= pill.top + 8 && middleX > r.left && middleX < r.right
-            : caret.bottom <= r.top + 1 && caret.top >= pill.bottom - 8 && middleX > r.left && middleX < r.right;
+      side === "is-below"
+        ? caret.top >= r.bottom - 1 && caret.bottom <= pill.top + 8 && pointsAtRow
+        : side === "is-above" && caret.bottom <= r.top + 1 && caret.top >= pill.bottom - 8 && pointsAtRow;
     if (!between) problems.push(`the caret ${show(caret)} does not point at the row ${show(r)} (${side})`);
     return { side, problems };
   }, name);
 }
 
 /**
- * Moves the mouse from inside `name`'s row across the gap onto its open Discord pill (#141), on
- * the side `rosterPillProblems` gave, 2px at a time and through the caret, as a hand does, so
- * any row the crossing comes over (a strip of 2px or more) gets its pointer events. Gives a function
- * that moves it back in one jump, which stays inside the row (the pill is part of it).
+ * Moves the mouse from inside `name`'s row across the gap onto its open Discord pill (#141, a
+ * short window's compact rows), on the side `rosterPillProblems` gave, 2px at a time and through
+ * the caret, as a hand does, so any row the crossing comes over gets its pointer events. Gives a
+ * function that moves it back in one jump, which stays inside the row (the pill is part of it).
  */
 export async function crossOntoPill(page: Page, name: string, side: string): Promise<() => Promise<void>> {
   const row = await page.locator(`li.roster-row[data-player="${name}"]`).boundingBox();
@@ -398,16 +445,14 @@ export async function crossOntoPill(page: Page, name: string, side: string): Pro
   const caret = await page.locator(".roster-discord-caret").boundingBox();
   if (!row || !pill || !caret) throw new Error(`crossOntoPill: ${name}'s row, pill or caret is not drawn`);
   const x = caret.x + caret.width / 2;
-  const y = caret.y + caret.height / 2;
-  const [from, to] = {
-    "is-right": [{ x: row.x + row.width - 4, y }, { x: pill.x + 4, y }],
-    "is-left": [{ x: row.x + 4, y }, { x: pill.x + pill.width - 4, y }],
-    "is-below": [{ x, y: row.y + row.height - 4 }, { x, y: pill.y + 4 }],
-    "is-above": [{ x, y: row.y + 4 }, { x, y: pill.y + pill.height - 4 }],
-  }[side] ?? [];
+  const [from, to] =
+    side === "is-below"
+      ? [{ x, y: row.y + row.height - 4 }, { x, y: pill.y + 4 }]
+      : side === "is-above"
+        ? [{ x, y: row.y + 4 }, { x, y: pill.y + pill.height - 4 }]
+        : [];
   if (!from || !to) throw new Error(`crossOntoPill: no side ${side}`);
-  const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 2);
   await page.mouse.move(from.x, from.y);
-  await page.mouse.move(to.x, to.y, { steps });
+  await page.mouse.move(to.x, to.y, { steps: Math.ceil(Math.abs(to.y - from.y) / 2) });
   return () => page.mouse.move(from.x, from.y);
 }

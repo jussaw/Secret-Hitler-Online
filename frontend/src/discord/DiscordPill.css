@@ -1,8 +1,9 @@
-/* A person's Discord account (Phase 28, #141), beside their name on their stats page and beside
-   their roster row in the lobby and the game (RosterPill.css): the picture and the username in a
-   grey pill of the trophies' shape. App.css styles every a, so the link sets its own font and
-   colour. A 32-character username wraps inside the pill, which never grows past its line. */
-a.player-discord {
+/* A person's Discord account (Phase 28, #141), beside their name on their stats page, where it is
+   a link, and by a phone's roster row (RosterPill.css), where it is not: the picture and the
+   username in a grey pill of the trophies' shape. App.css styles every a, so the link sets its own
+   font and colour. A 32-character username wraps inside the pill, which never grows past its
+   line. */
+.player-discord {
     display: inline-flex;
     align-items: center;
     max-width: 100%;

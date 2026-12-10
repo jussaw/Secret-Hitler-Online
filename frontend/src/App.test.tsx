@@ -265,7 +265,8 @@ test("the lobby and the game show the Discord account each packet gives a person
     defaultAvatarUrl: "https://cdn.discordapp.com/embed/avatars/1.png",
   };
   const row = (name: string) => container.querySelector<HTMLElement>(`li.roster-row[data-player="${name}"]`)!;
-  const pill = () => screen.queryByRole("link", { name: "ann.d on Discord" });
+  // Ann's Discord account, under her name in the row (a desktop's layout, as jsdom has no media queries).
+  const shown = () => row("Ann").querySelector(".roster-discord-line");
   const hover = (name: string) => fireEvent.pointerEnter(row(name), { pointerType: "mouse" });
   // Watching, a signed-in spectator, so the game packet asks nothing of the page.
   act(() => {
@@ -274,20 +275,20 @@ test("the lobby and the game show the Discord account each packet gives a person
 
   await deliver(app.current!, { ...lobbyPacket, [PARAM_DISCORD]: { Ann: ann } });
   hover("Ann");
-  expect(pill()).toHaveAttribute("href", "https://discord.com/users/111");
-  expect(row("Ben")).toHaveAttribute("title", "Ben"); // a test account: no pill
+  expect(shown()).toHaveTextContent(/^ann\.d$/);
+  expect(row("Ben")).toHaveAttribute("title", "Ben"); // a test account: no Discord account
 
   // A signed-out spectator's packet carries none.
   await deliver(app.current!, lobbyPacket);
-  expect(pill()).toBeNull();
+  expect(shown()).toBeNull();
   hover("Ann");
-  expect(pill()).toBeNull();
+  expect(shown()).toBeNull();
   expect(row("Ann")).toHaveAttribute("title", "Ann");
 
   await deliver(app.current!, { ...gamePacket(), [PARAM_DISCORD]: { Ann: ann } });
   expect(container.querySelector(".game-screen")).not.toBeNull();
   hover("Ann");
-  expect(pill()).toHaveAttribute("href", "https://discord.com/users/111");
+  expect(shown()).toHaveTextContent(/^ann\.d$/);
 });
 
 test("a lobby packet without bots shows none", async () => {

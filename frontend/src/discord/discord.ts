@@ -18,6 +18,13 @@ export interface DiscordAccount {
 /** A Discord user's profile, which opens in Discord for anyone who shares a server with them. */
 export const discordProfileUrl = (id: string): string => `https://discord.com/users/${id}`;
 
+/**
+ * What a Discord account is called where its picture and username show it, which say nothing of
+ * Discord themselves (no Discord logo: no new art): a pill's or a roster line's title, and a
+ * roster name's description for screen readers.
+ */
+export const discordTitle = (username: string): string => `Discord: ${username}`;
+
 /** Whether a parsed JSON value is an object (not null, not an array). */
 export const isJsonObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

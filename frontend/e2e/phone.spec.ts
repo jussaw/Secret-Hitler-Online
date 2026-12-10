@@ -595,6 +595,9 @@ test("a tap opens a row's Discord pill, with the longest username, under or over
         const at = `${name}'s pill in the ${where} at ${size.width}x${size.height}`;
         expect(problems, at).toEqual([]);
         expect(["is-below", "is-above"], at).toContain(side);
+        await expect(pill, at).toHaveText(LONGEST_DISCORD_NAME);
+        // The compact rows have no line under the name: the pill stands for it.
+        await expect(page.locator(".roster-discord-line"), at).toHaveCount(0);
         await tapAway();
         await expect(pill, at).toHaveCount(0);
       }

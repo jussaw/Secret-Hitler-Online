@@ -39,6 +39,16 @@ describe("DiscordPill", () => {
     expect(screen.getByRole("link", { name: "rowan.d on Discord" })).toHaveTextContent("rowan.d");
   });
 
+  it("without a link, is the same pill, its title still saying it is Discord", () => {
+    const { container } = render(<DiscordPill account={ROWAN} link={false} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    const pill = container.querySelector(".player-discord")!;
+    expect(pill.tagName).toBe("SPAN");
+    expect(pill).toHaveAttribute("title", "Discord: rowan.d");
+    expect(pill).toHaveTextContent(/^rowan\.d$/);
+    expect(picture(container)).toHaveAttribute("src", ROWAN.avatarUrl);
+  });
+
   it("drops a default picture that fails at once", () => {
     const { container } = render(<DiscordPill account={{ ...ROWAN, avatarUrl: ROWAN.defaultAvatarUrl }} />);
     fireEvent.error(picture(container)!);

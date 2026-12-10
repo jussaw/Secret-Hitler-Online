@@ -76,7 +76,8 @@
 
 /* The layouts size the text so any realistic twelve-character name fits. A name too wide even so
    is cut short with an ellipsis inside its own box, never under the vote slot, and the role icon
-   after it stays; the row's title holds the full name (a row with a Discord pill has none). */
+   after it stays; the row's title holds the full name (none on a row that can show a Discord
+   account). */
 .roster-name-text {
   flex: 0 1 auto;
   min-width: 0;
@@ -84,7 +85,7 @@
   text-overflow: ellipsis;
 }
 
-/* A name with a Discord pill takes the focus, which shows the pill (#141). */
+/* A name with a Discord account takes the focus, which shows the account (#141). */
 .roster-name-text:focus-visible {
   outline: 2px solid var(--selectionHover);
   outline-offset: 1px;
@@ -122,6 +123,50 @@
   color: var(--textColorFascist);
 }
 
+/* A row's Discord account while it shows (#141, desktops and tall windows): its picture and
+   username in the detail line's place, at its size, so no row changes size. It adds no width of
+   its own (`contain: inline-size`), as a roster column sized by its content (the lobby's at
+   1920x1080) would otherwise widen to a long username, and takes the column's width, so a
+   username too wide for it ends in an ellipsis; the line's title holds it whole. */
+.roster-detail.roster-discord-line {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  font-weight: 600;
+  contain: inline-size;
+}
+
+.roster-discord-line-picture {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.roster-discord-line-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Read by screen readers and never drawn: the detail line the Discord account covers, and the
+   account itself, which describes the row's name (RosterRow). Out of the flow, so the row keeps
+   its size. */
+.roster-detail.roster-detail-covered,
+.roster-discord-description {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .roster-tag {
   display: none;
 }
@@ -141,7 +186,8 @@
   max-height: 100%;
 }
 
-/* The row's own pictures; its Discord pill's (RosterPill.css) keeps its look. */
+/* The row's own pictures, the Discord line's among them, dim with it; a phone's Discord pill
+   (RosterPill.css), which stands outside the row, keeps its look. */
 .roster-row.is-disabled img:not(.player-discord-picture) {
   filter: brightness(35%);
 }

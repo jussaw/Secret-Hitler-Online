@@ -9,8 +9,11 @@ const ACCOUNT = {
   defaultAvatarUrl: "https://cdn.discordapp.com/embed/avatars/0.png",
 };
 
-/** A roster row in the lobby at 1366x768, as Firefox measured Long Guest 1's. */
-const ROW = { left: 8, top: 141.5833282470703, width: 325.5, height: 63.383331298828125 };
+/**
+ * A compact row near the bottom of a short window, so its pill opens above it, its top the row's
+ * less the gap less its own height: at this top, Firefox's sixtieths flip with that height.
+ */
+const ROW = { left: 8, top: 202.474997, width: 190, height: 26 };
 
 const rect = (left: number, top: number, width: number, height: number) =>
   ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }) as DOMRect;
@@ -20,7 +23,7 @@ const viewport = (width: number, height: number) => {
   Object.defineProperty(document.documentElement, "clientHeight", { configurable: true, value: height });
 };
 
-beforeEach(() => viewport(1366, 768));
+beforeEach(() => viewport(412, 260));
 afterEach(() => {
   vi.restoreAllMocks();
   delete (document.documentElement as { clientWidth?: number }).clientWidth;
@@ -29,8 +32,8 @@ afterEach(() => {
 
 it("settles where Firefox's layout snaps it, its height changing a hair with its place", () => {
   // Firefox lays out in sixtieths of a pixel, and the pill's height came out a hair taller or
-  // shorter by the step its top landed on: centring it again moved it a step, which changed its
-  // height back, and the pill measured itself until React gave up.
+  // shorter by the step its top landed on: placing it again by that height moved it a step, which
+  // changed its height back, and the pill measured itself until React gave up.
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
     if (this.tagName === "LI") return rect(ROW.left, ROW.top, ROW.width, ROW.height);
     const wrapper = this.closest<HTMLElement>(".roster-discord");
@@ -51,8 +54,8 @@ it("settles where Firefox's layout snaps it, its height changing a hair with its
   );
 
   const wrapper = container.querySelector<HTMLElement>(".roster-discord")!;
-  expect(wrapper.className).toBe("roster-discord is-right");
-  expect(parseFloat(wrapper.style.left)).toBe(ROW.left + ROW.width + 8);
-  expect(parseFloat(wrapper.style.top)).toBeCloseTo(ROW.top + ROW.height / 2 - 42.4 / 2, 2);
+  expect(wrapper.className).toBe("roster-discord is-above");
+  expect(parseFloat(wrapper.style.left)).toBe(8);
+  expect(parseFloat(wrapper.style.top)).toBeCloseTo(ROW.top - 8 - 42.4, 2);
   expect(wrapper.style.visibility).toBe("");
 });

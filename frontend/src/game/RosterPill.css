@@ -1,9 +1,10 @@
-/* A roster row's Discord pill (#141): the player page's pill (src/discord/DiscordPill.css), fixed
-   to the window beside its row, with the game's flat shadow and a caret pointing at the row.
-   RosterPill.tsx sets its place, its side (is-right, is-left, is-below, is-above) and --caret, the
-   caret's middle along the drawn pill's edge that faces the row. Above the boards, the tracker and
-   END TERM (z-index 1), and under the prompts' overlay (#alert, 75). A 32-character username wraps
-   inside it, which never takes more than 260px or the window less its margins. */
+/* A roster row's Discord pill on a phone's compact rows (#141): the player page's pill
+   (src/discord/DiscordPill.css), no link here, fixed to the window below or above its row, with
+   the game's flat shadow and a caret pointing at the row. RosterPill.tsx sets its place, its side
+   (is-below, is-above) and --caret, the caret's middle along the drawn pill's edge that faces the
+   row. Above the boards, the tracker and END TERM (z-index 1), and under the prompts' overlay
+   (#alert, 75). A 32-character username wraps inside it, which never takes more than 260px or the
+   window less its margins. */
 .roster-discord {
   position: fixed;
   z-index: 40;
@@ -48,24 +49,6 @@
   background-color: #2d261f;
   transform: translate(-50%, -50%) rotate(45deg);
   pointer-events: none;
-}
-
-.roster-discord a.player-discord:hover .roster-discord-caret {
-  border-color: #a39a8f;
-}
-
-.roster-discord.is-right .roster-discord-caret {
-  left: -3px;
-  top: calc(var(--caret) - 1.5px);
-  border-left-width: 1.5px;
-  border-bottom-width: 1.5px;
-}
-
-.roster-discord.is-left .roster-discord-caret {
-  left: calc(100% + 3px);
-  top: calc(var(--caret) - 1.5px);
-  border-top-width: 1.5px;
-  border-right-width: 1.5px;
 }
 
 .roster-discord.is-below .roster-discord-caret {

@@ -8,7 +8,7 @@ import { GameState, Role } from "../types";
 import { DISABLE_EXECUTED_PLAYERS, PlayerRow, usePlayerRows } from "../player/usePlayerRows";
 import type { DiscordAccount } from "../discord/discord";
 import RosterRow, { RosterRowProps } from "./RosterRow";
-import { useDiscordPills } from "./useRosterPills";
+import { useRowDiscord } from "./useRosterDiscord";
 import "./PlayerRoster.css";
 
 const ROLE_WORDS: Record<string, string> = {
@@ -81,14 +81,14 @@ export default function PlayerRoster(props: {
     showBusy: props.showBusy,
     playerDisabledFilter: DISABLE_EXECUTED_PLAYERS,
   });
-  const discordPill = useDiscordPills(
+  const rowDiscord = useRowDiscord(
     rows.map((row) => row.name),
     props.discordAccounts
   );
   return (
     <ol className="roster" aria-label="Players">
       {rows.map((row) => (
-        <RosterRow key={row.name} {...toRowProps(row)} discordPill={discordPill(row.name)} />
+        <RosterRow key={row.name} {...toRowProps(row)} discord={rowDiscord(row.name)} />
       ))}
     </ol>
   );
