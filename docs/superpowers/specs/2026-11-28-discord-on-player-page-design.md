@@ -20,6 +20,8 @@ other on Discord it is hard to tell which Discord account a name belongs to. A p
 ## Non-goals
 
 - Discord details anywhere but a player's page (PLAYERS, GAMES, a game's page, the lobby, the game).
+  Issue #141 has since added them to the lobby's and the game's roster, for signed-in viewers
+  only: a pill beside a person's row, from the `discord` field of the lobby and game packets.
 - The Discord display name (`global_name`), which the server does not store: the user chose the
   username only.
 - A per-player opt-in or opt-out.
