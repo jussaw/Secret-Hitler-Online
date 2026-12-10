@@ -125,7 +125,7 @@ keeps credit to upstream and to the board game's creators.
   and `Lobby.updatePlayer` and `updateSpectator` pass it (`LobbyGameIdTest`; `SpectatorStateTest`
   counts it among the keys every packet has).
   Every lobby and game packet to a player or a signed-in spectator adds `discord` (#141,
-  `PARAM_DISCORD`), for the roster's Discord pills: each person it names who has a Discord
+  `PARAM_DISCORD`), for the roster's Discord accounts: each person it names who has a Discord
   account, keyed by the name the packet shows (the seat's in a game), as `{"id", "username",
   "avatarUrl", "defaultAvatarUrl"}` (`Lobby.discordByName`), `{}` when nobody has one; a
   signed-out spectator's packets never carry it. `server.accounts.DiscordAccount` (a record of
@@ -1274,8 +1274,8 @@ keeps credit to upstream and to the board game's creators.
   `computePlayer`'s numbers (memoized, with `now` from the page's mount): a header card with the
   name (an `h1`, not a link) and, for a signed-in visitor (`PlayerView`'s `discord`, which
   `KnownPlayer` reads with `useDiscordPlayer`; none by default), the player's Discord account
-  beside it in `.player-title` (Phase 28: `src/discord/DiscordPill`, which the roster's pills
-  share (#141, below), an `a.player-discord` to their
+  beside it in `.player-title` (Phase 28: `src/discord/DiscordPill`, which a phone's roster pill
+  shares without its link (#141, below), an `a.player-discord` to their
   profile in a new tab, named "<username> on Discord" with the title "Discord: <username>", since
   it shows no Discord logo, holding a grey pill of the trophies' shape, a 1.5px `#6d655c` border on
   `#2d261f`, with their 20px round picture, `alt=""`, and the username in white Montserrat 600
@@ -1381,7 +1381,7 @@ keeps credit to upstream and to the board game's creators.
   server.". Signed in it is YOUR NAME: the name, a grey CHANGE NAME and "Signed in with Discord as
   rowan.d · Sign out", with the account's Discord username ("Signed in with a test account
   (test-…)" for a test account). Elsewhere the Discord username shows only to signed-in viewers:
-  on a player's stats page (Phase 28) and in the roster's pills (#141). Sign out is a button
+  on a player's stats page (Phase 28) and in the roster's rows (#141). Sign out is a button
   drawn as a link, with a 44px target at every size whose margins take back all but its line's
   height (`lh`). After `/?signin=failed`, which `App` takes out of the address (keeping `?lobby=`),
   the card says "Signing in with Discord failed. Please try again.". JOIN needs a signed-in account
@@ -1439,39 +1439,52 @@ keeps credit to upstream and to the board game's creators.
   TERM on desktop and in tall windows, in the room the table keeps there beside the tracker, and
   at its right on phones, so it moves nothing.
   `RosterRow` (`src/game/`) draws one row and is shared by `PlayerRoster` and `LobbyRoster`
-  (whose bots take its `bot` option). A person the packet's `discord` names gets their Discord
-  pill (#141; `App`'s `discordAccounts`, from `src/discord/discord.ts`' `discordAccountsOf`,
-  which drops a malformed entry and gives `{}` for a packet without one, handed through
-  `LobbyScreen` and `GameScreen` to the rosters' `discordAccounts`, and as each row's
-  `discordPill`, a `RowDiscordPill`, from `useDiscordPills(names, accounts)`): a bot's row and a
-  test account's never, an executed player's still. The row then has no `title`, whose tooltip
-  would cover the pill, and its name (`.roster-name-text`) takes the focus.
-  `useRosterPills(names)` keeps one pill open per roster, each call naming the row and passing its
-  element (`show`, `leave`, `pin`, `close`): a mouse or a pen over the row shows it until the
-  pointer has left the row and the pill for `PILL_CLOSE_DELAY_MS` (200 ms), unless the focus is
-  inside the row; a tap or a click pins it until a press outside the row and its pill, a tap on
-  another row moving it there; the name's focus shows it until the focus leaves the row; Escape
-  closes it, giving the name back the focus. `RosterPill` draws `src/discord/DiscordPill` in the row, after the name (so Tab reaches
-  its link next), fixed to the window at z-index 40 (above the table, under the prompts), with a
-  caret pointing at the row and the game's flat shadow, its text three quarters of the roster's
-  (never below 13px), at most 260px wide, so a 32-character username wraps. It measures before
-  each paint and on scroll and resize, keeping its place unless the new one is half a pixel or
-  more away (Firefox lays out in sixtieths of a pixel, and a pill's height there changes by a hair
-  with the step it lands on, so re-centring it would flip between two steps until React gave up:
-  `RosterPill.test.tsx`), and stands where `pillPlacement.ts`' `placePill` says:
-  beside the row, centred on it, at its right, else at its left, else (and always in the phones'
-  compact rows, `PHONE_LAYOUT_QUERY`, and for a row whose middle is too near the window's top or
-  bottom for a side pill's caret, at its rounded end's middle, to reach it) below the row, or
+  (whose bots take its `bot` option). A person the packet's `discord` names can show their
+  Discord account, picture and username with no link (#141, the user's choice; `App`'s
+  `discordAccounts`, from `src/discord/discord.ts`' `discordAccountsOf`, which drops a malformed
+  entry and gives `{}` for a packet without one, handed through `LobbyScreen` and `GameScreen` to
+  the rosters' `discordAccounts`, and as each row's `discord`, a `RowDiscord`, from
+  `useRowDiscord(names, accounts)`, in `src/game/useRosterDiscord.ts`): a bot's row and a test
+  account's never, an executed player's still (on desktop dimmed with the row; a phone's pill keeps
+  its look). A row that can show one has no `title`, whose tooltip would cover it, and its name
+  (`.roster-name-text`) takes the focus and is described with the account for screen readers
+  (`aria-describedby`, a never-drawn `.roster-discord-description` of `discordTitle(username)`,
+  "Discord: <username>"), which skip what is drawn (`aria-hidden`). `useShownAccount(names)`, the
+  row's `discord.shown`, shows one row's account at a time per roster, each call naming the row
+  and passing its element (`show`, `leave`, `pin`, `close`): a mouse or a pen over the row shows it
+  until the pointer has left the row (and its pill) for `DISCORD_CLOSE_DELAY_MS` (200 ms), unless
+  the focus is inside the row, and then it goes back to the row whose name has the focus, if one
+  does; a tap or a click pins it until a press outside the row, a tap on another row moving it
+  there; the name's focus shows it until the focus leaves the row; Escape closes it. On desktop and
+  in tall windows the account takes the detail line's place under the name while it shows
+  (`.roster-detail.roster-discord-line`), the HOST, office or role line covered meanwhile
+  (`.roster-detail-covered`: never drawn, still read) and back when it closes: `DiscordPicture`
+  (`src/discord/DiscordPill`), one line tall and round, then the username in Montserrat 600 in the
+  detail line's colour, ending in an ellipsis where it does not fit, with "Discord: <username>" as
+  the line's title. The line adds no width of its own (`contain: inline-size`), so no row changes
+  size, not even in the lobby's roster column, which takes its content's width at 1920x1080. The
+  phones' compact rows, which have no detail line (`usePhoneLayout()`, `src/game/phoneLayout.ts`,
+  which follows `PHONE_LAYOUT_QUERY` as the window changes), get `RosterPill` instead:
+  `src/discord/DiscordPill` with `link={false}` (a `span.player-discord` with its title), drawn in
+  the row and fixed to the window at z-index 40 (above the table, under the prompts), with a caret
+  pointing at the row and the game's flat shadow, its text three quarters of the roster's (never
+  below 13px), at most 260px wide, so a 32-character username wraps. It measures before each
+  paint and on scroll and resize, keeping its place unless the new one is half a pixel or more
+  away (Firefox lays out in sixtieths of a pixel, and a pill's height there changes by a hair with
+  the step it lands on, so placing it again would flip between two steps until React gave up:
+  `RosterPill.test.tsx`), and stands where `pillPlacement.ts`' `placePill` says: below the row, or
   above it with no room below, centred on the row as far as the window allows, `PILL_MARGIN` (8px)
-  inside the window and `PILL_GAP` (8px) from the row. It places the drawn pill, not its 44px
-  link. A transparent bridge, `.roster-discord-bridge`, part of the pill, covers the gap to the
-  row (`pillBridge`: as long as the row and the pill together), so a mouse crossing it stays in
-  the row and never comes over another (a tall window's next column is 6px away). `src/discord/`
+  inside the window and `PILL_GAP` (8px) from the row, its caret at the row's middle but never on
+  its rounded end. A transparent bridge, `.roster-discord-bridge`, part of the pill, covers the
+  gap to the row (`pillBridge`: as wide as the row and the pill together), so a mouse crossing it
+  (a short window's compact rows) stays in the row and never comes over the next. `src/discord/`
   is a leaf module the game and the stats both import: `discord.ts` (`DiscordAccount`,
-  `discordProfileUrl(id)`, `https://discord.com/users/<id>`, `discordAccountsOf`, and
-  `isJsonObject`, `DISCORD_ACCOUNT_KEYS` and `accountOf`, which the stats' `parseDiscordPlayers`
-  checks with too) and `DiscordPill` (its `children`, such as the caret, drawn inside the drawn
-  pill).
+  `discordProfileUrl(id)`, `https://discord.com/users/<id>`, `discordTitle`, `discordAccountsOf`,
+  and `isJsonObject`, `DISCORD_ACCOUNT_KEYS` and `accountOf`, which the stats' `parseDiscordPlayers`
+  checks with too) and `DiscordPill` (a link to the profile unless `link={false}`, its
+  `children`, such as the caret, drawn inside the drawn pill) and `DiscordPicture` (a picture
+  that fails gives way to the default, and that one to none), which the pill and the roster's line
+  share.
   `usePlayerRows` (`src/player/`) is the per-player state the roster rows and the prompts' card
   tiles share. Desktops get the roster as a column at the left, the tracker over the boards, and
   END TERM, the counts box, the draw pile and the discard pile in a column beside them, on one
@@ -1496,8 +1509,8 @@ keeps credit to upstream and to the board game's creators.
   no tall block). That block holds only what differs from desktop, and no longer undoes the phone
   block, which never reaches those windows. On desktop and in tall windows a twelve-character name
   fits whole, and only a name too wide for its row ends in an ellipsis, with the full name in the
-  row's title on hover (none on a row with a Discord pill); the phones' compact rows end any name
-  that does not fit in an ellipsis.
+  row's title on hover (none on a row that can show a Discord account); the phones' compact rows end
+  any name that does not fit in an ellipsis.
   The lobby is `src/lobby/`, built like the game page and on the same three layouts: `LobbyScreen`
   (markup and `LobbyScreen.css`: the header, the roster column, then a code card with the invite
   link and COPY, a status card kept two lines tall, the buttons by viewer, the note, and a footer
@@ -1699,9 +1712,9 @@ keeps credit to upstream and to the board game's creators.
   page and over the lobby, after which PLAY INSTEAD takes a seat at once, and for CHANGE NAME on the
   login page and in the lobby: 44px targets, 16px field text, unwrapped labels, both buttons on one
   row and twelve characters at most); a phone held sideways gets the phone layout; and a tap
-  opens each roster row's Discord pill under or over its row, whole inside the window
-  (`rosterPillProblems`), in the lobby and the game, a tap on another row moves it and a tap
-  elsewhere closes it, at 320x568 too in `phone-360`).
+  opens each roster row's Discord pill, with no link, under or over its row, whole inside the
+  window (`rosterPillProblems`), in the lobby and the game, with no line under any name, a tap on
+  another row moves it and a tap elsewhere closes it, at 320x568 too in `phone-360`).
   `no-scroll.spec.ts` also has a lobby test, for the same seven viewers, each one's buttons checked
   by label (`actionLabels`, an icon-only button by its accessible name), a spectator's note by its
   text, its roster rows and bot rows (`botRowMismatches`), the buttons 44px targets at every
@@ -1712,13 +1725,16 @@ keeps credit to upstream and to the board game's creators.
   rows of two), and a login page test per state (the header, the cards and the footer in order, 44px
   targets, the header's links among them, and 16px field text, and Sign out's box clear of CHANGE
   NAME's, `accountTargets`), both at
-  `DESKTOP_SIZES`, `SQUARE_DESKTOPS` and the `NARROW_WINDOWS`, and so is its roster pill test
-  (#141): from scripted packets whose `discord` (`e2e/fakeGame.ts`' `discordAccounts`) gives every
-  player `LONGEST_DISCORD_NAME` and a `data:` picture, every row's pill opened by the mouse, in the
-  lobby and the game, is whole inside the window, its username inside it, off its own row and its
-  caret pointing at the row (`e2e/layout.ts`' `rosterPillProblems`), at the right of the row at
-  every desktop size, and still that row's once the mouse has crossed onto it 2px at a time
-  (`crossOntoPill`). The viewers are the host (the bot
+  `DESKTOP_SIZES`, `SQUARE_DESKTOPS` and the `NARROW_WINDOWS`, and so is its roster Discord
+  test (#141): from scripted packets whose `discord` (`e2e/fakeGame.ts`' `discordAccounts`) gives
+  every player `LONGEST_DISCORD_NAME` and a `data:` picture, every row the mouse is over, in the
+  lobby and the game, shows that username and its title under its name, its picture drawn, the
+  line, picture and username inside the name's column and the row, the username whole or cut at
+  the column's end, never squeezed, no pill open (`e2e/layout.ts`' `rosterDiscordLineProblems`), no
+  row nor the boards moved once the new size has settled, and its own detail line back after
+  Escape; and in short windows with a mouse (1280x480 and 900x480, the phones' compact rows), every
+  row's pill opens under or over it (`rosterPillProblems`) and is still that row's once the mouse
+  has crossed the gap onto it 2px at a time (`crossOntoPill`). The viewers are the host (the bot
   stepper, both off at ten people, START GAME and the BOT SKILL row's three, `HOST_BUTTONS`) and a
   guest (the four player buttons), a
   signed-in spectator (PLAY INSTEAD, off in the full lobby) and two signed-out ones, on a server
@@ -2205,7 +2221,7 @@ no trailing period, at most 72 characters. Scopes in use: `frontend`, `backend`,
   recording games only adds `gameId` to every game packet, and the host's bot count only adds
   `bots` to every lobby packet and the host's `set-bot-count` command, the host's bot skill
   only adds `botSkill` to every lobby packet and the host's `set-bot-skill` command, and the
-  roster's Discord pills only add `discord` to the packets of players and signed-in spectators.
+  roster's Discord accounts only add `discord` to the packets of players and signed-in spectators.
 - Never set `TEST_SIGN_IN` in the `Dockerfile` or CI's image job (the backup test sets it only on
   its own `docker run`), and never log a session token,
   an OAuth code, an access token or the Discord client secret, or put one in a URL or a file.
