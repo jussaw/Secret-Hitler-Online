@@ -151,6 +151,11 @@ export const PARAM_USERNAMES = "usernames";
 export const PARAM_BOTS = "bots";
 /** The lobby packet's botSkill: the level of the bots a game started now seats (#72). */
 export const PARAM_BOT_SKILL = "botSkill";
+/**
+ * Every lobby and game packet to a player or a signed-in spectator (#141): each person's Discord
+ * account by the name the packet shows them by (`src/discord/discord.ts`' `discordAccountsOf`).
+ */
+export const PARAM_DISCORD = "discord";
 
 // Peek
 export const PARAM_PEEK = "peek";

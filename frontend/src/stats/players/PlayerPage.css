@@ -14,7 +14,7 @@
     min-width: 0;
 }
 
-/* The header: the name and, for a signed-in visitor, their Discord pill (DiscordPill.css), which
+/* The header: the name and, for a signed-in visitor, their Discord pill (src/discord/DiscordPill.css), which
    wraps under the name where it does not fit beside it; then the line, always on a line of its
    own; then the trophies. */
 .player-title {

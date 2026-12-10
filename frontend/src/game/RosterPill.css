@@ -1,0 +1,66 @@
+/* A roster row's Discord pill on a phone's compact rows (#141): the player page's pill
+   (src/discord/DiscordPill.css), no link here, fixed to the window below or above its row, with
+   the game's flat shadow and a caret pointing at the row. RosterPill.tsx sets its place, its side
+   (is-below, is-above) and --caret, the caret's middle along the drawn pill's edge that faces the
+   row. Above the boards, the tracker and END TERM (z-index 1), and under the prompts' overlay
+   (#alert, 75). A 32-character username wraps inside it, which never takes more than 260px or the
+   window less its margins. */
+.roster-discord {
+  position: fixed;
+  z-index: 40;
+  display: block;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(260px, calc(100vw - 16px));
+  line-height: normal;
+  text-align: left;
+  white-space: normal;
+}
+
+/* The gap between the row and the pill, covered so the pointer crossing it stays in the row,
+   which holds the pill (pillPlacement.ts' pillBridge, placed in the window by RosterPill.tsx). It
+   draws nothing. */
+.roster-discord-bridge {
+  position: fixed;
+}
+
+/* Its text follows the roster's (three quarters of a name's), never below the player page's 13px,
+   and its picture with it, never below the player page's 20px. */
+.roster-discord .player-discord-pill {
+  position: relative;
+  font-size: max(13px, calc(var(--roster-font) * 0.75));
+  filter: drop-shadow(0 0.4vh 0 rgba(0, 0, 0, 0.25));
+}
+
+.roster-discord .player-discord-picture {
+  width: max(20px, 1.5em);
+  height: max(20px, 1.5em);
+}
+
+/* A square turned on its corner, its two outer sides in the pill's border, standing just outside
+   the drawn pill's edge so its fill covers that edge's border where they meet. Its middle sits
+   1.5px past the border, so its point ends at the row's side of the gap. */
+.roster-discord-caret {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  border: 0 solid #6d655c;
+  background-color: #2d261f;
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: none;
+}
+
+.roster-discord.is-below .roster-discord-caret {
+  top: -3px;
+  left: calc(var(--caret) - 1.5px);
+  border-top-width: 1.5px;
+  border-left-width: 1.5px;
+}
+
+.roster-discord.is-above .roster-discord-caret {
+  top: calc(100% + 3px);
+  left: calc(var(--caret) - 1.5px);
+  border-bottom-width: 1.5px;
+  border-right-width: 1.5px;
+}

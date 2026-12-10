@@ -22,6 +22,7 @@ import org.sqlite.SQLiteException;
 import server.accounts.Account;
 import server.accounts.AccountStore;
 import server.accounts.AuthRoutes;
+import server.accounts.DiscordAccount;
 import server.accounts.DiscordSignIn;
 import server.accounts.Usernames;
 import server.stats.DiscordPlayers;
@@ -86,6 +87,8 @@ public class SecretHitlerServer {
     public static final String PARAM_INVESTIGATION = "investigation";
     public static final String PARAM_SPECTATOR_COUNT = "spectatorCount"; // in every lobby and game packet
     public static final String PARAM_YOU = "you"; // in every player's packet: their name, or their seat's in a game
+    // In every packet to a player or a signed-in spectator (#141): each person's Discord account, by the name shown.
+    public static final String PARAM_DISCORD = "discord";
     public static final String PARAM_BOTS = "bots"; // in every lobby packet: the names of the bots a game started now seats
     public static final String PARAM_BOT_SKILL = "botSkill"; // in every lobby packet: the level of the bots a game started now seats
     public static final String PARAM_BOT_COUNT = "count"; // set-bot-count's number
@@ -1116,13 +1119,15 @@ public class SecretHitlerServer {
         WsContext replaced = null;
         String name;
         synchronized (ACCOUNTS_LOCK) {
-            name = currentName(accountId); // a database read, under no lobby's lock
+            Account current = accounts.find(accountId); // a database read, under no lobby's lock
+            name = nameOf(current);
+            DiscordAccount discord = DiscordAccount.of(current); // which the lobby's packets carry (#141)
             synchronized (lobby) {
                 // An account with no name has none to show, which addUser refuses. It cannot lose
                 // the one the lookup saw, but its name is read again here.
                 refusal = name == null ? Lobby.JoinRefusal.NO_ACCOUNT : lobby.joinRefusal(accountId, rejoinKey);
                 if (refusal == null) {
-                    replaced = lobby.addUser(ctx, accountId, name, rejoinKey);
+                    replaced = lobby.addUser(ctx, accountId, name, rejoinKey, discord);
                     userToLobby.put(ctx, lobby); // keep track of which lobby this connection is in.
                     if (replaced != null) {
                         // Forget the old connection first, so its close (whenever it comes) changes nothing.
@@ -1159,11 +1164,7 @@ public class SecretHitlerServer {
      *         with no name yet.
      */
     private static Account signedInPlayer(WsContext ctx) {
-        String token = ctx.cookie(AuthRoutes.SESSION_COOKIE);
-        if (token == null || token.isBlank()) {
-            return null;
-        }
-        AccountStore.SessionLookup session = accounts.lookup(token);
+        AccountStore.SessionLookup session = socketSession(ctx);
         if (session == null || session.account().username() == null) {
             return null;
         }
@@ -1171,12 +1172,46 @@ public class SecretHitlerServer {
     }
 
     /**
-     * The account's name in the store now, or null if it has none. A join calls it holding
-     * ACCOUNTS_LOCK, so no rename falls between the read and the join; the stats route reads names
-     * through it under no lock.
+     * Whether a spectator's socket is signed in, so the lobby sends it the Discord accounts (#141):
+     * its {@code session} cookie matches a live session, of an account with a name or with none yet
+     * (as {@code /api/stats/discord} counts it), and, outside debug mode, its {@code Origin} is the
+     * server's own ({@code sameOrigin}). A spectator needs neither to watch, so one from another
+     * site's page watches signed out, and that page never reads the Discord accounts. The lookup
+     * extends a session near its end, as a player's does ({@code signedInPlayer}). Watching never
+     * needed the account database: a lookup that fails is logged and watches signed out.
+     */
+    private static boolean signedInSpectator(WsContext ctx) {
+        if (!ApplicationConfig.DEBUG && !sameOrigin(ctx)) {
+            return false;
+        }
+        try {
+            return socketSession(ctx) != null;
+        } catch (IllegalStateException e) {
+            logger.error("Could not read a spectator's session, so they watch signed out.", e);
+            return false;
+        }
+    }
+
+    /**
+     * The live session a socket's {@code session} cookie signs in, which the lookup extends near
+     * its end, or null for no cookie or one that matches no live session.
+     */
+    private static AccountStore.SessionLookup socketSession(WsContext ctx) {
+        String token = ctx.cookie(AuthRoutes.SESSION_COOKIE);
+        return token == null || token.isBlank() ? null : accounts.lookup(token);
+    }
+
+    /**
+     * The account's name in the store now, or null if it has none, which the stats route reads
+     * under no lock. A join reads the whole account itself, holding ACCOUNTS_LOCK, so no rename
+     * falls between the read and the join.
      */
     private static String currentName(String accountId) {
-        Account account = accounts.find(accountId);
+        return nameOf(accounts.find(accountId));
+    }
+
+    /** The account's name, or null for no account or one with no name yet. */
+    private static String nameOf(Account account) {
         return account == null ? null : account.username();
     }
 
@@ -1331,9 +1366,11 @@ public class SecretHitlerServer {
     /**
      * Connects a spectator ({@code spectator=true}): a connection that watches a lobby and its
      * game without a seat, with no name. Closes the session with the same error as a player's
-     * join if the lobby does not exist or the sweep has closed it.
+     * join if the lobby does not exist or the sweep has closed it. A spectator signed in on the
+     * server's own pages ({@code signedInSpectator}) is sent the Discord accounts, as players are.
      */
     private static void connectSpectator(WsConnectContext ctx) {
+        boolean signedIn = signedInSpectator(ctx); // a database read, under no lobby's lock
         String code = ctx.queryParam(PARAM_LOBBY);
         if (code == null) {
             logger.debug("A spectator's websocket request had no lobby and was disconnected.");
@@ -1352,7 +1389,7 @@ public class SecretHitlerServer {
                 ctx.session.close(StatusCode.PROTOCOL, noSuchLobby(code));
                 return;
             }
-            lobby.addSpectator(ctx);
+            lobby.addSpectator(ctx, signedIn);
             userToLobby.put(ctx, lobby);
             lobby.sendStateToAll();
             logger.info("Spectator " + ctx.getSessionId() + " is watching lobby '" + code + "' ("

@@ -1,10 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
+import { LobbyState } from "../src/types";
+import { TEN, discordAccounts, gamePacket, lobbyPacket, openFakeGame } from "./fakeGame";
 import {
   LONG_STATUS,
   NARROW_PHONE,
   overflowX,
   overlaps,
   pageHeight,
+  rosterPillProblems,
   rowShift,
   smallFieldText,
   smallLinks,
@@ -568,4 +571,49 @@ test("a spectator's game keeps the phone layout at 320px", async ({ page, browse
     guests.forEach((ws) => ws.close());
     await host.close();
   }
+});
+
+test("a tap opens a row's Discord pill, with the longest username, under or over the row and inside the window, in the lobby and the game", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const sizes = [page.viewportSize()!, ...(test.info().project.name === "phone-360" ? [NARROW_PHONE] : [])];
+  const game = await openFakeGame(page);
+  game.send({ ...lobbyPacket(), discord: discordAccounts() });
+  await settle(page);
+  const pill = page.locator(".roster-discord");
+  const row = (name: string) => page.locator(`li.roster-row[data-player="${name}"]`);
+  // A tap on the header, outside every row and pill, closes it.
+  const tapAway = () => page.locator("header").first().tap({ position: { x: 4, y: 4 } });
+  const check = async (where: string) => {
+    for (const size of sizes) {
+      await page.setViewportSize(size);
+      for (const name of TEN) {
+        await row(name).tap();
+        await expect(pill).toBeVisible();
+        const { side, problems } = await rosterPillProblems(page, name);
+        const at = `${name}'s pill in the ${where} at ${size.width}x${size.height}`;
+        expect(problems, at).toEqual([]);
+        expect(["is-below", "is-above"], at).toContain(side);
+        await expect(pill, at).toHaveText(LONGEST_DISCORD_NAME);
+        // The compact rows have no line under the name: the pill stands for it.
+        await expect(page.locator(".roster-discord-line"), at).toHaveCount(0);
+        await tapAway();
+        await expect(pill, at).toHaveCount(0);
+      }
+      // A tap on another row (here the one beside it, which the pill below never covers) moves it.
+      await row(TEN[0]).tap();
+      await row(TEN[1]).tap();
+      expect((await rosterPillProblems(page, TEN[1])).problems).toEqual([]);
+      await tapAway();
+      await expect(pill).toHaveCount(0);
+    }
+  };
+  await check("lobby");
+  game.send({
+    ...gamePacket({ state: LobbyState.CHANCELLOR_NOMINATION, president: TEN[1] }),
+    discord: discordAccounts(),
+  });
+  await page.locator(".game-screen").waitFor();
+  await check("game");
 });

@@ -28,6 +28,7 @@ import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
+import server.accounts.DiscordAccount;
 import server.util.Lobby;
 
 /**
@@ -179,14 +180,15 @@ public class LobbyTimeoutServerTest {
         }
 
         @Override // not synchronized: the join's handler holds this lobby's lock around the add
-        public WsContext addUser(WsContext context, String accountId, String name, String rejoinKey) {
+        public WsContext addUser(WsContext context, String accountId, String name, String rejoinKey,
+                DiscordAccount discord) {
             if (armed) {
                 armed = false;
                 sweep = new Thread(SecretHitlerServer::removeInactiveLobbies, "sweep");
                 sweep.start();
                 sweepWaited = awaitBlockedOnThisLobby(sweep);
             }
-            return super.addUser(context, accountId, name, rejoinKey);
+            return super.addUser(context, accountId, name, rejoinKey, discord);
         }
 
         private boolean awaitBlockedOnThisLobby(Thread thread) {

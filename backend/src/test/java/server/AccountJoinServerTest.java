@@ -15,6 +15,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -699,6 +700,110 @@ public class AccountJoinServerTest {
         }
         assertTrue(bSocket.isOpen());
         assertTrue(cSocket.isOpen());
+        assertNoHandlerThrew();
+    }
+
+    ////// Discord accounts (#141)
+
+    /** Rowan's Discord account, whose default picture is Discord's sixth: (ID >> 22) % 6 is 5. */
+    private static final String ROWAN_ID = "80351110224678912";
+    private static final Map<String, Object> ROWAN_DISCORD = Map.of(
+            "id", ROWAN_ID,
+            "username", "rowan.d",
+            "avatarUrl", "https://cdn.discordapp.com/avatars/" + ROWAN_ID + "/a1b2c3.png?size=64",
+            "defaultAvatarUrl", "https://cdn.discordapp.com/embed/avatars/5.png");
+
+    /** Signs Rowan in with Discord, joins her to the lobby with the portrait p6 and returns her socket. */
+    private TestSocket joinRowan(String code) throws Exception {
+        String rowan = TestAccounts.signInWithDiscord(accounts.store(), ROWAN_ID, "rowan.d", "a1b2c3", "Rowan");
+        TestSocket socket = connectWith(rowan, "lobby=" + code);
+        socket.send(command(code, "Rowan", "select-icon").put("icon", "p6"));
+        socket.next("ok");
+        return socket;
+    }
+
+    /** The next lobby packet the socket gets that lists {@code count} people. */
+    private static JSONObject nextLobbyOf(TestSocket socket, int count) throws Exception {
+        while (true) {
+            JSONObject packet = socket.next("lobby");
+            if (usernames(packet).size() == count) {
+                return packet;
+            }
+        }
+    }
+
+    @Test
+    public void playersAreSentEachPersonsDiscordAccountByTheNameTheySee() throws Exception {
+        String code = newCode();
+        lobby(code);
+        TestSocket rowan = joinRowan(code);
+        List<TestSocket> others = players(code, "Ann", "Bob", "Cat", "Dan");
+
+        // Rowan's, under her name; none for the test accounts.
+        for (TestSocket socket : List.of(rowan, others.get(3))) {
+            JSONObject discord = nextLobbyOf(socket, 5).getJSONObject("discord");
+            assertEquals(Set.of("Rowan"), discord.keySet());
+            assertEquals(ROWAN_DISCORD, discord.getJSONObject("Rowan").toMap());
+        }
+
+        // In the game, under her seat.
+        rowan.send(command(code, "Rowan", "start-game"));
+        for (TestSocket socket : List.of(rowan, others.get(0))) {
+            JSONObject packet = socket.nextState("CHANCELLOR_NOMINATION");
+            assertEquals(Set.of("Rowan"), packet.getJSONObject("discord").keySet());
+            assertEquals(ROWAN_DISCORD, packet.getJSONObject("discord").getJSONObject("Rowan").toMap());
+        }
+        assertNoHandlerThrew();
+    }
+
+    /**
+     * A spectator signed in on the server's own pages is sent the Discord accounts, an account
+     * with no name yet too; a signed-out one, or one whose page is another site's, watches with
+     * none.
+     */
+    @Test
+    public void onlyASignedInSpectatorIsSentTheDiscordAccounts() throws Exception {
+        ApplicationConfig.DEBUG = false; // cleanUp puts it back
+        String code = newCode();
+        lobby(code);
+        joinRowan(code);
+        String watch = "lobby=" + code + "&spectator=true";
+
+        String signedOut = TestAccounts.signIn(accounts.store(), "gone", "Gone");
+        accounts.store().deleteSession(signedOut);
+        String[][] watchers = {{"no cookie", null}, {"a junk cookie", "junk"}, {"a signed-out session", signedOut}};
+        for (String[] watcher : watchers) {
+            JSONObject packet = connectWith(watcher[1], watch).next("lobby");
+            assertEquals(List.of("Rowan"), usernames(packet));
+            assertFalse(watcher[0], packet.has("discord"));
+        }
+        assertFalse(track(TestSocket.connect(port, watch)).next("lobby").has("discord")); // no Origin either
+
+        String nameless = TestAccounts.signIn(accounts.store(), "nameless", null);
+        for (String session : List.of(accounts.session("Watcher"), nameless)) {
+            JSONObject discord = connectWith(session, watch).next("lobby").getJSONObject("discord");
+            assertEquals(ROWAN_DISCORD, discord.getJSONObject("Rowan").toMap());
+        }
+
+        Map<String, String> anotherSite = Map.of("Cookie", "session=" + nameless, "Origin", "http://another.example.test");
+        JSONObject fromAnotherSite = track(TestSocket.connect(port, watch, anotherSite)).next("lobby");
+        assertEquals(List.of("Rowan"), usernames(fromAnotherSite));
+        assertFalse(fromAnotherSite.has("discord"));
+        assertNoHandlerThrew();
+    }
+
+    /** Watching needs no account: a spectator whose session cannot be read (the database is down) watches signed out. */
+    @Test
+    public void aSpectatorWatchesSignedOutWhenTheirSessionCannotBeRead() throws Exception {
+        String code = newCode();
+        lobby(code);
+        joinRowan(code);
+        String watcher = accounts.session("Watcher");
+        accounts.store().close(); // every read of it now fails
+
+        JSONObject packet = connectWith(watcher, "lobby=" + code + "&spectator=true").next("lobby");
+        assertEquals(List.of("Rowan"), usernames(packet));
+        assertFalse(packet.has("discord"));
         assertNoHandlerThrew();
     }
 }

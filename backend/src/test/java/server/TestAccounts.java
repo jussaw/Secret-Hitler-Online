@@ -28,4 +28,22 @@ public final class TestAccounts {
         }
         return store.createSession(accountId);
     }
+
+    /**
+     * Makes (or updates) the Discord account {@code discordId}, as a sign-in with Discord does,
+     * names it {@code name}, and starts a session for it.
+     *
+     * @param avatar the stored avatar hash, or null for none.
+     * @param name   the account's name, already normalized; null leaves the account as it is.
+     * @return the session's token: the value of the {@code session} cookie.
+     * @throws IllegalStateException if another account has the name.
+     */
+    public static String signInWithDiscord(AccountStore store, String discordId, String discordUsername,
+            String avatar, String name) {
+        store.upsertDiscordAccount(discordId, discordUsername, avatar);
+        if (name != null && store.setUsername(discordId, name) != AccountStore.NameResult.SAVED) {
+            throw new IllegalStateException("Another account is named " + name + ".");
+        }
+        return store.createSession(discordId);
+    }
 }

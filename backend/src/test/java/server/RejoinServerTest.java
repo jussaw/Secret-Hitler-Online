@@ -31,6 +31,7 @@ import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
+import server.accounts.DiscordAccount;
 import server.util.Lobby;
 
 /**
@@ -539,10 +540,11 @@ public class RejoinServerTest {
         }
 
         @Override // not synchronized: the wait holds this lobby's lock only if the caller does
-        public WsContext addUser(WsContext context, String accountId, String name, String rejoinKey) {
+        public WsContext addUser(WsContext context, String accountId, String name, String rejoinKey,
+                DiscordAccount discord) {
             CountDownLatch latch = adds;
             if (latch == null) {
-                return super.addUser(context, accountId, name, rejoinKey);
+                return super.addUser(context, accountId, name, rejoinKey, discord);
             }
             adding = Thread.currentThread();
             try {
@@ -550,7 +552,7 @@ public class RejoinServerTest {
                 if (awaitSecondConnection(latch)) {
                     raced = true;
                 }
-                return super.addUser(context, accountId, name, rejoinKey);
+                return super.addUser(context, accountId, name, rejoinKey, discord);
             } finally {
                 adding = null;
             }

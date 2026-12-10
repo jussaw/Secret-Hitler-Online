@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { makeGameState } from "../src/game/testGameState";
 import { LobbyState, type Role } from "../src/types";
-import { gamePacket, openFakeGame } from "./fakeGame";
+import { TEN, discordAccounts, gamePacket, lobbyPacket, openFakeGame } from "./fakeGame";
 import {
   BOARD_FLOOR,
   DESKTOP_SIZES,
@@ -11,6 +11,9 @@ import {
   overflowX,
   overlaps,
   pageHeight,
+  crossOntoPill,
+  rosterDiscordLineProblems,
+  rosterPillProblems,
   rowShift,
   smallFieldText,
   smallLinks,
@@ -37,6 +40,7 @@ import {
   watchLobby,
   type LobbyViewer,
 } from "./lobby";
+import { LONGEST_DISCORD_NAME } from "./accounts";
 
 type Size = { width: number; height: number };
 
@@ -639,3 +643,100 @@ for (const state of LOGIN_STATES) {
     }
   });
 }
+
+test("a short window's compact rows open the Discord pill under or over the row the mouse is over, which stays while the mouse crosses onto it", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const game = await openFakeGame(page);
+  game.send({ ...lobbyPacket(), discord: discordAccounts() });
+  await settle(page);
+  const pill = page.locator(".roster-discord");
+  const check = async (where: string) => {
+    // Under 500px tall: the phones' compact rows, here with a mouse.
+    for (const size of [
+      { width: 1280, height: 480 },
+      { width: 900, height: 480 },
+    ]) {
+      await page.setViewportSize(size);
+      for (const name of TEN) {
+        await page.locator(`li.roster-row[data-player="${name}"]`).hover();
+        await expect(pill).toBeVisible();
+        const at = `${name}'s pill in the ${where} at ${size.width}x${size.height}`;
+        const { side, problems } = await rosterPillProblems(page, name);
+        expect(problems, at).toEqual([]);
+        expect(["is-below", "is-above"], at).toContain(side);
+        await expect(page.locator(".roster-discord-line"), at).toHaveCount(0);
+        // The crossing never comes over the next row, which lies under the gap.
+        const back = await crossOntoPill(page, name, side);
+        expect((await rosterPillProblems(page, name)).problems, `${at}, the mouse on the pill`).toEqual([]);
+        await back();
+        await page.keyboard.press("Escape");
+        await expect(pill).toHaveCount(0);
+      }
+    }
+  };
+  await check("lobby");
+  game.send({
+    ...gamePacket({ state: LobbyState.CHANCELLOR_NOMINATION, president: TEN[1] }),
+    discord: discordAccounts(),
+  });
+  await page.locator(".game-screen").waitFor();
+  await check("game");
+});
+
+test("every roster row's Discord account, with the longest username, takes the line under its name at every size, moving nothing, in the lobby and the game", async ({
+  page,
+}) => {
+  test.setTimeout(360_000);
+  const game = await openFakeGame(page);
+  game.send({ ...lobbyPacket(), discord: discordAccounts() });
+  await settle(page);
+  const line = page.locator(".roster-discord-line");
+  // Every row's box, and the boards' in the game.
+  const boxes = () =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll(".roster-row, #board-container")).map((el) => {
+        const b = el.getBoundingClientRect();
+        return [b.left, b.top, b.right, b.bottom];
+      })
+    );
+  // The boxes once a new window size has settled: the same two frames apart.
+  const settledBoxes = async () => {
+    for (let last = await boxes(); ; ) {
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const next = await boxes();
+      if (JSON.stringify(next) === JSON.stringify(last)) return next;
+      last = next;
+    }
+  };
+  const check = async (where: string) => {
+    for (const size of [...DESKTOP_SIZES, ...SQUARE_DESKTOPS, ...NARROW_WINDOWS]) {
+      await page.setViewportSize(size);
+      for (const name of TEN) {
+        const row = page.locator(`li.roster-row[data-player="${name}"]`);
+        const detail = await row.locator(".roster-detail").textContent();
+        const before = await settledBoxes();
+        await row.hover();
+        await expect(line).toBeVisible();
+        const at = `${name}'s Discord account in the ${where} at ${size.width}x${size.height}`;
+        await expect(line, at).toHaveText(LONGEST_DISCORD_NAME);
+        await expect(line, at).toHaveAttribute("title", `Discord: ${LONGEST_DISCORD_NAME}`);
+        expect(await rosterDiscordLineProblems(page, name), at).toEqual([]);
+        const after = await boxes();
+        const moved = Math.max(0, ...after.flatMap((b, i) => b.map((edge, j) => Math.abs(edge - before[i][j]))));
+        expect(moved, `${at}: how far a row or the boards moved`).toBeLessThan(0.5);
+        await page.keyboard.press("Escape");
+        await expect(line).toHaveCount(0);
+        await expect(row.locator(".roster-detail"), at).toHaveText(detail ?? "");
+      }
+    }
+  };
+  await check("lobby");
+  game.send({
+    ...gamePacket({ state: LobbyState.CHANCELLOR_NOMINATION, president: TEN[1] }),
+    discord: discordAccounts(),
+  });
+  await page.locator(".game-screen").waitFor();
+  await check("game");
+});

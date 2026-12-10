@@ -105,7 +105,8 @@ keeps credit to upstream and to the board game's creators.
   replaced (`AccountJoinServerTest.aJoinNeverRecordsAStaleName`). `Lobby` keys everything on the
   account ID and keeps names only to show them. `userToAccount` (connection to account),
   `activeAccounts` (join order, the host first), `accountToName` (each account's current name, which
-  packets show), `accountToRejoinKey` and `pendingRemovals` are transient; `accountToIcon`,
+  packets show), `accountToDiscord` (#141, each account's `DiscordAccount`, below),
+  `signedInSpectators`, `accountToRejoinKey` and `pendingRemovals` are transient; `accountToIcon`,
   `accountToPreferredIcon` and `gameSeats` (the running game's human seats, account ID to seat name,
   which `seatAccounts()` turns round for game records, #31) are backed up. `updateAllUsers` clears
   `gameSeats` once it has sent a finished game's last packet, so `seatAccounts()` is empty from
@@ -123,6 +124,29 @@ keeps credit to upstream and to the board game's creators.
   name, gameId)` and `convertForSpectator(game, gameId)` put it in (org.json leaves a null out),
   and `Lobby.updatePlayer` and `updateSpectator` pass it (`LobbyGameIdTest`; `SpectatorStateTest`
   counts it among the keys every packet has).
+  Every lobby and game packet to a player or a signed-in spectator adds `discord` (#141,
+  `PARAM_DISCORD`), for the roster's Discord accounts: each person it names who has a Discord
+  account, keyed by the name the packet shows (the seat's in a game), as `{"id", "username",
+  "avatarUrl", "defaultAvatarUrl"}` (`Lobby.discordByName`), `{}` when nobody has one; a
+  signed-out spectator's packets never carry it. `server.accounts.DiscordAccount` (a record of
+  those four) is the one rule for them: `of(account)` is null for no account, an ID that is not all
+  digits (a test account) or no Discord username; `avatarUrl(id, hash)` and `defaultAvatarUrl(id)`
+  are below, under `/api/stats/discord`, which builds its rows with it too. A join reads the whole
+  account under `ACCOUNTS_LOCK` (`accounts.find`, before the lobby's lock) and hands its name and
+  `DiscordAccount.of` to `Lobby.addUser(context, accountId, name, rejoinKey, discord)`, which keeps
+  it for the account (a takeover by rejoin key brings new details) beside `accountToName`; the
+  shorter overloads, which only tests call, read no details and keep the account's; a rename
+  moves nothing, as the map is by account. A seat keeps its entry for the whole game, an
+  executed one's too: the grace window's removal drops it only for an account with no seat, and a
+  start or `dropGame` drops those of accounts no longer in the lobby. A spectator's handshake reads
+  the `session` cookie (`signedInSpectator`: a live session, an account with no name yet
+  included, and outside debug mode only on the server's own `Origin`, as a player's is; a lookup
+  that fails is logged and watches signed out, as watching never needed the database; both
+  handshakes read the cookie through `socketSession`) and joins with `addSpectator(ctx,
+  signedIn)` (`addSpectator(ctx)`, signed out); `signedInSpectators` holds those to send `discord`
+  (`LobbyDiscordTest`, `DiscordAccountTest`, `AccountJoinServerTest`'s Discord section, its
+  `aSpectatorWatchesSignedOutWhenTheirSessionCannotBeRead` too, and
+  `RenameServerTest.theDiscordAccountsFollowARename`).
   Spectators connect with `/game?lobby=CODE&spectator=true`, with no `name` and no session (checked
   first with `/check-login?lobby=CODE&spectator=true`). In `Lobby` they are a set
   of connections with no seat, name or icon: never counted as users, never backed up, and they do
@@ -593,7 +617,8 @@ keeps credit to upstream and to the board game's creators.
   "defaultAvatarUrl"}…]}`, every numbered player (`GameStore.players()`) whose account ID is all
   digits, a Discord ID (so no test account), and who has a Discord username, by number; a
   signed-out one (no cookie, or one matching no live session) gets `DiscordPlayers.SIGNED_OUT`,
-  `{"players":[]}`, a 200 so a signed-out page logs no failed request. `defaultAvatarUrl` is
+  `{"players":[]}`, a 200 so a signed-out page logs no failed request. Each row is `number` and a
+  `DiscordAccount`'s four (#141 moved the rule there from `DiscordPlayers`): `defaultAvatarUrl` is
   Discord's default picture, `https://cdn.discordapp.com/embed/avatars/<(id >> 22) % 6>.png` (0 for
   an ID too long for 64 bits), the one rule for it, which the page falls back to; `avatarUrl` is
   `…/avatars/<id>/<hash>.png?size=64`, or the default with no stored hash or one that is not
@@ -633,7 +658,8 @@ keeps credit to upstream and to the board game's creators.
   preload, or the stats pages, `React.lazy`'s `src/stats/StatsApp` in `Suspense`, with neither.
   The stats are a chunk of their own: nothing outside `src/stats/` imports from it but that
   `import()`, and nothing in it imports `App`, the game, lobby or login pages or `SoundManager`
-  (leaf modules such as `src/constants` and `src/header/SiteHeader` are fine), so the game's first
+  (leaf modules such as `src/constants`, `src/header/SiteHeader` and `src/discord/` are fine), so
+  the game's first
   download holds none of it
   (`npm run first-download` gives its gzipped size). The web fonts are the app's own (#99):
   `src/fonts.css`, which `App.tsx` imports, so the stats pages have them too, declares Germania
@@ -693,9 +719,9 @@ keeps credit to upstream and to the board game's creators.
   `api.ts` (`fetchStatsData`, which rejects a non-2xx status, a network error, a body that is not
   JSON and a response `parseStatsData` refuses; `useStatsData`, one shared request per page load,
   forgotten when it fails so the next mount asks again; `STATS_LOAD_ERROR`;
-  `resetStatsDataForTests`), `discord.ts` (Phase 28: `STATS_DISCORD_PATH`, `DiscordPlayer`,
-  `parseDiscordPlayers`, which throws naming the first bad field, `discordProfileUrl(id)`,
-  `https://discord.com/users/<id>`, and `useDiscordPlayer(number)`, a player's account or null,
+  `resetStatsDataForTests`), `discord.ts` (Phase 28: `STATS_DISCORD_PATH`, `DiscordPlayer`, a
+  `DiscordAccount` (`src/discord/`, below) with its `number`, `parseDiscordPlayers`, which throws
+  naming the first bad field, and `useDiscordPlayer(number)`, a player's account or null,
   from one shared request per page load, on `api.ts`' pattern, first asked for by a player's page;
   a network error, a non-2xx status, a body that is not JSON or a malformed one warns once, gives
   null and is forgotten, so the next player shown asks again (a link from one player's page to
@@ -1248,7 +1274,8 @@ keeps credit to upstream and to the board game's creators.
   `computePlayer`'s numbers (memoized, with `now` from the page's mount): a header card with the
   name (an `h1`, not a link) and, for a signed-in visitor (`PlayerView`'s `discord`, which
   `KnownPlayer` reads with `useDiscordPlayer`; none by default), the player's Discord account
-  beside it in `.player-title` (Phase 28: `players/DiscordPill`, an `a.player-discord` to their
+  beside it in `.player-title` (Phase 28: `src/discord/DiscordPill`, which a phone's roster pill
+  shares without its link (#141, below), an `a.player-discord` to their
   profile in a new tab, named "<username> on Discord" with the title "Discord: <username>", since
   it shows no Discord logo, holding a grey pill of the trophies' shape, a 1.5px `#6d655c` border on
   `#2d261f`, with their 20px round picture, `alt=""`, and the username in white Montserrat 600
@@ -1353,8 +1380,8 @@ keeps credit to upstream and to the board game's creators.
   `/me` says no `discord`, the button is off and the line reads "Sign-in is not set up on this
   server.". Signed in it is YOUR NAME: the name, a grey CHANGE NAME and "Signed in with Discord as
   rowan.d · Sign out", with the account's Discord username ("Signed in with a test account
-  (test-…)" for a test account), the only place outside a player's stats page (shown there to
-  signed-in visitors only, Phase 28) the Discord username shows. Sign out is a button
+  (test-…)" for a test account). Elsewhere the Discord username shows only to signed-in viewers:
+  on a player's stats page (Phase 28) and in the roster's rows (#141). Sign out is a button
   drawn as a link, with a 44px target at every size whose margins take back all but its line's
   height (`lh`). After `/?signin=failed`, which `App` takes out of the address (keeping `?lobby=`),
   the card says "Signing in with Discord failed. Please try again.". JOIN needs a signed-in account
@@ -1412,7 +1439,52 @@ keeps credit to upstream and to the board game's creators.
   TERM on desktop and in tall windows, in the room the table keeps there beside the tracker, and
   at its right on phones, so it moves nothing.
   `RosterRow` (`src/game/`) draws one row and is shared by `PlayerRoster` and `LobbyRoster`
-  (whose bots take its `bot` option).
+  (whose bots take its `bot` option). A person the packet's `discord` names can show their
+  Discord account, picture and username with no link (#141, the user's choice; `App`'s
+  `discordAccounts`, from `src/discord/discord.ts`' `discordAccountsOf`, which drops a malformed
+  entry and gives `{}` for a packet without one, handed through `LobbyScreen` and `GameScreen` to
+  the rosters' `discordAccounts`, and as each row's `discord`, a `RowDiscord`, from
+  `useRowDiscord(names, accounts)`, in `src/game/useRosterDiscord.ts`): a bot's row and a test
+  account's never, an executed player's still (on desktop dimmed with the row; a phone's pill keeps
+  its look). A row that can show one has no `title`, whose tooltip would cover it, and its name
+  (`.roster-name-text`) takes the focus and is described with the account for screen readers
+  (`aria-describedby`, a never-drawn `.roster-discord-description` of `discordTitle(username)`,
+  "Discord: <username>"), which skip what is drawn (`aria-hidden`). `useShownAccount(names)`, the
+  row's `discord.shown`, shows one row's account at a time per roster, each call naming the row
+  and passing its element (`show`, `leave`, `pin`, `close`): a mouse or a pen over the row shows it
+  until the pointer has left the row (and its pill) for `DISCORD_CLOSE_DELAY_MS` (200 ms), unless
+  the focus is inside the row, and then it goes back to the row whose name has the focus, if one
+  does; a tap or a click pins it until a press outside the row, a tap on another row moving it
+  there; the name's focus shows it until the focus leaves the row; Escape closes it. On desktop and
+  in tall windows the account takes the detail line's place under the name while it shows
+  (`.roster-detail.roster-discord-line`), the HOST, office or role line covered meanwhile
+  (`.roster-detail-covered`: never drawn, still read) and back when it closes: `DiscordPicture`
+  (`src/discord/DiscordPill`), one line tall and round, then the username in Montserrat 600 in the
+  detail line's colour, ending in an ellipsis where it does not fit, with "Discord: <username>" as
+  the line's title. The line adds no width of its own (`contain: inline-size`), so no row changes
+  size, not even in the lobby's roster column, which takes its content's width at 1920x1080. The
+  phones' compact rows, which have no detail line (`usePhoneLayout()`, `src/game/phoneLayout.ts`,
+  which follows `PHONE_LAYOUT_QUERY` as the window changes), get `RosterPill` instead:
+  `src/discord/DiscordPill` with `link={false}` (a `span.player-discord` with its title), drawn in
+  the row and fixed to the window at z-index 40 (above the table, under the prompts), with a caret
+  pointing at the row and the game's flat shadow, its text three quarters of the roster's (never
+  below 13px), at most 260px wide, so a 32-character username wraps. It measures before each
+  paint and on scroll and resize, keeping its place unless the new one is half a pixel or more
+  away (Firefox lays out in sixtieths of a pixel, and a pill's height there changes by a hair with
+  the step it lands on, so placing it again would flip between two steps until React gave up:
+  `RosterPill.test.tsx`), and stands where `pillPlacement.ts`' `placePill` says: below the row, or
+  above it with no room below, centred on the row as far as the window allows, `PILL_MARGIN` (8px)
+  inside the window and `PILL_GAP` (8px) from the row, its caret at the row's middle but never on
+  its rounded end. A transparent bridge, `.roster-discord-bridge`, part of the pill, covers the
+  gap to the row (`pillBridge`: as wide as the row and the pill together), so a mouse crossing it
+  (a short window's compact rows) stays in the row and never comes over the next. `src/discord/`
+  is a leaf module the game and the stats both import: `discord.ts` (`DiscordAccount`,
+  `discordProfileUrl(id)`, `https://discord.com/users/<id>`, `discordTitle`, `discordAccountsOf`,
+  and `isJsonObject`, `DISCORD_ACCOUNT_KEYS` and `accountOf`, which the stats' `parseDiscordPlayers`
+  checks with too) and `DiscordPill` (a link to the profile unless `link={false}`, its
+  `children`, such as the caret, drawn inside the drawn pill) and `DiscordPicture` (a picture
+  that fails gives way to the default, and that one to none), which the pill and the roster's line
+  share.
   `usePlayerRows` (`src/player/`) is the per-player state the roster rows and the prompts' card
   tiles share. Desktops get the roster as a column at the left, the tracker over the boards, and
   END TERM, the counts box, the draw pile and the discard pile in a column beside them, on one
@@ -1437,7 +1509,8 @@ keeps credit to upstream and to the board game's creators.
   no tall block). That block holds only what differs from desktop, and no longer undoes the phone
   block, which never reaches those windows. On desktop and in tall windows a twelve-character name
   fits whole, and only a name too wide for its row ends in an ellipsis, with the full name in the
-  row's title on hover; the phones' compact rows end any name that does not fit in an ellipsis.
+  row's title on hover (none on a row that can show a Discord account); the phones' compact rows end
+  any name that does not fit in an ellipsis.
   The lobby is `src/lobby/`, built like the game page and on the same three layouts: `LobbyScreen`
   (markup and `LobbyScreen.css`: the header, the roster column, then a code card with the invite
   link and COPY, a status card kept two lines tall, the buttons by viewer, the note, and a footer
@@ -1638,7 +1711,10 @@ keeps credit to upstream and to the board game's creators.
   the roster first, the busy bubble at 320px, and `checkNamePrompt` for CHOOSE A NAME on the login
   page and over the lobby, after which PLAY INSTEAD takes a seat at once, and for CHANGE NAME on the
   login page and in the lobby: 44px targets, 16px field text, unwrapped labels, both buttons on one
-  row and twelve characters at most); and a phone held sideways gets the phone layout).
+  row and twelve characters at most); a phone held sideways gets the phone layout; and a tap
+  opens each roster row's Discord pill, with no link, under or over its row, whole inside the
+  window (`rosterPillProblems`), in the lobby and the game, with no line under any name, a tap on
+  another row moves it and a tap elsewhere closes it, at 320x568 too in `phone-360`).
   `no-scroll.spec.ts` also has a lobby test, for the same seven viewers, each one's buttons checked
   by label (`actionLabels`, an icon-only button by its accessible name), a spectator's note by its
   text, its roster rows and bot rows (`botRowMismatches`), the buttons 44px targets at every
@@ -1649,7 +1725,16 @@ keeps credit to upstream and to the board game's creators.
   rows of two), and a login page test per state (the header, the cards and the footer in order, 44px
   targets, the header's links among them, and 16px field text, and Sign out's box clear of CHANGE
   NAME's, `accountTargets`), both at
-  `DESKTOP_SIZES`, `SQUARE_DESKTOPS` and the `NARROW_WINDOWS`. The viewers are the host (the bot
+  `DESKTOP_SIZES`, `SQUARE_DESKTOPS` and the `NARROW_WINDOWS`, and so is its roster Discord
+  test (#141): from scripted packets whose `discord` (`e2e/fakeGame.ts`' `discordAccounts`) gives
+  every player `LONGEST_DISCORD_NAME` and a `data:` picture, every row the mouse is over, in the
+  lobby and the game, shows that username and its title under its name, its picture drawn, the
+  line, picture and username inside the name's column and the row, the username whole or cut at
+  the column's end, never squeezed, no pill open (`e2e/layout.ts`' `rosterDiscordLineProblems`), no
+  row nor the boards moved once the new size has settled, and its own detail line back after
+  Escape; and in short windows with a mouse (1280x480 and 900x480, the phones' compact rows), every
+  row's pill opens under or over it (`rosterPillProblems`) and is still that row's once the mouse
+  has crossed the gap onto it 2px at a time (`crossOntoPill`). The viewers are the host (the bot
   stepper, both off at ten people, START GAME and the BOT SKILL row's three, `HOST_BUTTONS`) and a
   guest (the four player buttons), a
   signed-in spectator (PLAY INSTEAD, off in the full lobby) and two signed-out ones, on a server
@@ -2134,8 +2219,9 @@ no trailing period, at most 72 characters. Scopes in use: `frontend`, `backend`,
   session (accounts), and their packets only add fields (`you`); spectator support only adds
   fields and a query parameter, the END TERM countdown only adds `termTimer` and two commands,
   recording games only adds `gameId` to every game packet, and the host's bot count only adds
-  `bots` to every lobby packet and the host's `set-bot-count` command, and the host's bot skill
-  only adds `botSkill` to every lobby packet and the host's `set-bot-skill` command.
+  `bots` to every lobby packet and the host's `set-bot-count` command, the host's bot skill
+  only adds `botSkill` to every lobby packet and the host's `set-bot-skill` command, and the
+  roster's Discord accounts only add `discord` to the packets of players and signed-in spectators.
 - Never set `TEST_SIGN_IN` in the `Dockerfile` or CI's image job (the backup test sets it only on
   its own `docker run`), and never log a session token,
   an OAuth code, an access token or the Discord client secret, or put one in a URL or a file.

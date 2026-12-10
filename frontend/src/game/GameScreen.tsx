@@ -3,6 +3,7 @@ import Deck from "../board/Deck";
 import { GameState, LobbyState } from "../types";
 import PlayerPolicyStatus from "../util/PlayerPolicyStatus";
 import "./GameScreen.css";
+import type { DiscordAccount } from "../discord/discord";
 import PlayerRoster from "./PlayerRoster";
 import RoundTracker from "./RoundTracker";
 import { RoundStep } from "./roundStep";
@@ -28,6 +29,8 @@ export type GameScreenProps = {
   spectator?: boolean;
   /** How many spectators are watching, shown in the header when above zero. */
   spectatorCount: number;
+  /** Each seat's Discord account, by seat name, for the roster's pills (#141); none signed out. */
+  discordAccounts?: Record<string, DiscordAccount>;
   onEndTerm: () => void;
   /** The president pauses or resumes the END TERM countdown. */
   onPauseTerm: () => void;
@@ -61,6 +64,7 @@ export default function GameScreen(props: GameScreenProps) {
           user={user}
           showVotes={props.showVotes}
           showBusy={props.showBusy}
+          discordAccounts={props.discordAccounts}
         />
 
         <div className="game-table">

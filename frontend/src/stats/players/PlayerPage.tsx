@@ -20,7 +20,7 @@ import { NO_VALUE, rateText } from "../tabs/cellText";
 import { DECISIONS, formatAverageTime, type Decision } from "../timing";
 import { useStats } from "../useStats";
 import { formatLastPlayed, formatPoints, formatRate, formatShortDate } from "./playerText";
-import { DiscordPill } from "./DiscordPill";
+import { DiscordPill } from "../../discord/DiscordPill";
 import { TrophyBadge } from "./TrophyBadge";
 import "./PlayerPage.css";
 
@@ -128,7 +128,7 @@ function PlayerHeader(props: {
     <div className="stats-card player-header">
       <div className="player-title">
         <h1>{player.name}</h1>
-        {discord && <DiscordPill key={discord.id} player={discord} />}
+        {discord && <DiscordPill key={discord.id} account={discord} />}
       </div>
       <p className="player-summary">{summary(player, cpu, now, timeZone)}</p>
       {player.trophies.length > 0 && (
