@@ -76,12 +76,19 @@
 
 /* The layouts size the text so any realistic twelve-character name fits. A name too wide even so
    is cut short with an ellipsis inside its own box, never under the vote slot, and the role icon
-   after it stays; the row's title holds the full name. */
+   after it stays; the row's title holds the full name (a row with a Discord pill has none). */
 .roster-name-text {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* A name with a Discord pill takes the focus, which shows the pill (#141). */
+.roster-name-text:focus-visible {
+  outline: 2px solid var(--selectionHover);
+  outline-offset: 1px;
+  border-radius: 3px;
 }
 
 .roster-role-icon {
@@ -134,7 +141,8 @@
   max-height: 100%;
 }
 
-.roster-row.is-disabled img {
+/* The row's own pictures; its Discord pill's (RosterPill.css) keeps its look. */
+.roster-row.is-disabled img:not(.player-discord-picture) {
   filter: brightness(35%);
 }
 

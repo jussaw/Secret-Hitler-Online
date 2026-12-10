@@ -20,6 +20,7 @@ import {
   PARAM_USERNAMES,
   PARAM_BOTS,
   PARAM_BOT_SKILL,
+  PARAM_DISCORD,
   PARAM_STATE,
   STATE_CHANCELLOR_NOMINATION,
   STATE_CHANCELLOR_VOTING,
@@ -84,6 +85,7 @@ import VictoryLiberalHeader from "./assets/victory-liberal-header.png";
 import IconSelection from "./custom-alert/IconSelection";
 import { defaultPortrait } from "./assets";
 import LobbyScreen from "./lobby/LobbyScreen";
+import { discordAccountsOf, type DiscordAccount } from "./discord/discord";
 import Cookies from "js-cookie";
 import {
   botSkillOf,
@@ -206,6 +208,11 @@ type AppState = {
   /** The lobby packet's botSkill: how well those bots will play (#72). */
   botSkill: BotSkill;
   icons: { [key: string]: string };
+  /**
+   * The last lobby or game packet's Discord accounts (#141), by the name it shows each person by,
+   * for the roster's pills: none in a signed-out spectator's packets.
+   */
+  discordAccounts: Record<string, DiscordAccount>;
   gameState: GameState;
   /* Stores the last gameState[PARAM_STATE] value to check for changes. */
   lastState: any;
@@ -248,6 +255,7 @@ const defaultAppState: AppState = {
   bots: [],
   botSkill: "NORMAL",
   icons: {},
+  discordAccounts: {},
   gameState: DEFAULT_GAME_STATE,
   lastState: {},
   liberalPolicies: 0,
@@ -586,7 +594,7 @@ class App extends Component<{}, AppState> {
       this.setState({ page: PAGE.LOBBY });
     }
     if (!sameLobby) {
-      this.setState({ usernames: [], bots: [], botSkill: "NORMAL" });
+      this.setState({ usernames: [], bots: [], botSkill: "NORMAL", discordAccounts: {} });
     }
     this.setState({
       name: name,
@@ -841,6 +849,7 @@ class App extends Component<{}, AppState> {
             // And how well they will play: NORMAL for a packet without a level it knows.
             botSkill: botSkillOf(message[PARAM_BOT_SKILL]),
             icons: message[PARAM_ICON],
+            discordAccounts: discordAccountsOf(message[PARAM_DISCORD]),
             spectatorCount: message[PARAM_SPECTATOR_COUNT] ?? 0,
             page: PAGE.LOBBY,
             name: you ?? state.name,
@@ -882,6 +891,7 @@ class App extends Component<{}, AppState> {
         }
         this.setState((state) => ({
           gameState: message,
+          discordAccounts: discordAccountsOf(message[PARAM_DISCORD]),
           spectatorCount: message[PARAM_SPECTATOR_COUNT] ?? 0,
           page: PAGE.GAME,
           name: you ?? state.name,
@@ -1488,6 +1498,7 @@ class App extends Component<{}, AppState> {
           bots={this.state.bots}
           botSkill={this.state.botSkill}
           icons={this.state.icons}
+          discordAccounts={this.state.discordAccounts}
           user={this.state.name}
           spectator={this.state.spectator}
           spectatorCount={this.state.spectatorCount}
@@ -2338,6 +2349,7 @@ class App extends Component<{}, AppState> {
           electionTracker={this.state.electionTracker}
           spectator={this.state.spectator}
           spectatorCount={this.state.spectatorCount}
+          discordAccounts={this.state.discordAccounts}
           onEndTerm={() => {
             this.sendWSCommand({ command: WSCommandType.END_TERM });
           }}

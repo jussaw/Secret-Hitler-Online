@@ -6,7 +6,9 @@ import YesVote from "../assets/player-icon-ja.png";
 import NoVote from "../assets/player-icon-nein.png";
 import { GameState, Role } from "../types";
 import { DISABLE_EXECUTED_PLAYERS, PlayerRow, usePlayerRows } from "../player/usePlayerRows";
+import type { DiscordAccount } from "../discord/discord";
 import RosterRow, { RosterRowProps } from "./RosterRow";
+import { useDiscordPills } from "./useRosterPills";
 import "./PlayerRoster.css";
 
 const ROLE_WORDS: Record<string, string> = {
@@ -60,12 +62,17 @@ function toRowProps(row: PlayerRow): RosterRowProps {
   };
 }
 
-/** One row per player in playerOrder: portrait, name, office or role, and the vote or busy bubble. */
+/**
+ * One row per player in playerOrder: portrait, name, office or role, and the vote or busy bubble,
+ * and for a person in `discordAccounts` (each seat's Discord account, sent to signed-in viewers)
+ * their Discord pill (#141), which an executed player keeps.
+ */
 export default function PlayerRoster(props: {
   gameState: GameState;
   user: string;
   showVotes: boolean;
   showBusy: boolean;
+  discordAccounts?: Record<string, DiscordAccount>;
 }) {
   const rows = usePlayerRows({
     user: props.user,
@@ -74,10 +81,14 @@ export default function PlayerRoster(props: {
     showBusy: props.showBusy,
     playerDisabledFilter: DISABLE_EXECUTED_PLAYERS,
   });
+  const discordPill = useDiscordPills(
+    rows.map((row) => row.name),
+    props.discordAccounts
+  );
   return (
     <ol className="roster" aria-label="Players">
       {rows.map((row) => (
-        <RosterRow key={row.name} {...toRowProps(row)} />
+        <RosterRow key={row.name} {...toRowProps(row)} discordPill={discordPill(row.name)} />
       ))}
     </ol>
   );

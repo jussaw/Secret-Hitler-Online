@@ -1,6 +1,6 @@
 import type { Page, WebSocketRoute } from "@playwright/test";
 import { makeGameState } from "../src/game/testGameState";
-import { signedInMe, stubMe } from "./accounts";
+import { LONGEST_DISCORD_NAME, signedInMe, stubMe } from "./accounts";
 import { codeField, waitForPlayers } from "./lobby";
 import { LobbyState, type GameState, type PolicyType, type Role } from "../src/types";
 
@@ -378,3 +378,28 @@ export function spectatorPacket(
 
 /** Every role, as everyone sees them at the end of a game. */
 export const EVERY_ROLE = ALL_ROLES;
+
+/** A Discord picture that needs no network: a filled circle. */
+const DISCORD_PICTURE =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="32" fill="#8f7fd6"/></svg>'
+  );
+
+/**
+ * A lobby or game packet's `discord` (#141), as a player or a signed-in spectator gets it: every
+ * one of `names` with a Discord account of the longest username, LONGEST_DISCORD_NAME.
+ */
+export function discordAccounts(names: string[] = TEN): Record<string, object> {
+  return Object.fromEntries(
+    names.map((name, i) => [
+      name,
+      {
+        id: String(80351110224678912n + BigInt(i)),
+        username: LONGEST_DISCORD_NAME,
+        avatarUrl: DISCORD_PICTURE,
+        defaultAvatarUrl: DISCORD_PICTURE,
+      },
+    ])
+  );
+}

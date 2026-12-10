@@ -1,7 +1,6 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  discordProfileUrl,
   parseDiscordPlayers,
   resetDiscordPlayersForTests,
   STATS_DISCORD_PATH,
@@ -51,12 +50,6 @@ describe("parseDiscordPlayers", () => {
     expect(() => parseDiscordPlayers({ players: [{ ...ROWAN, defaultAvatarUrl: undefined }] })).toThrow(
       "players[0].defaultAvatarUrl"
     );
-  });
-});
-
-describe("discordProfileUrl", () => {
-  it("is the user's profile", () => {
-    expect(discordProfileUrl("80351110224678912")).toBe("https://discord.com/users/80351110224678912");
   });
 });
 

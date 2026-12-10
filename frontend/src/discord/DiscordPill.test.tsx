@@ -1,10 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { type DiscordPlayer } from "../discord";
+import { type DiscordAccount } from "./discord";
 import { DiscordPill } from "./DiscordPill";
 
-const ROWAN: DiscordPlayer = {
-  number: 1,
+const ROWAN: DiscordAccount = {
   id: "80351110224678912",
   username: "rowan.d",
   avatarUrl: "https://cdn.discordapp.com/avatars/80351110224678912/a1b2c3.png?size=64",
@@ -15,7 +14,7 @@ const picture = (container: HTMLElement) => container.querySelector("img");
 
 describe("DiscordPill", () => {
   it("links to the player's Discord profile in a new tab, saying it is Discord", () => {
-    render(<DiscordPill player={ROWAN} />);
+    render(<DiscordPill account={ROWAN} />);
     const link = screen.getByRole("link", { name: "rowan.d on Discord" });
     expect(link).toHaveAttribute("href", "https://discord.com/users/80351110224678912");
     expect(link).toHaveAttribute("target", "_blank");
@@ -26,13 +25,13 @@ describe("DiscordPill", () => {
   });
 
   it("shows their picture, which is not read out", () => {
-    const { container } = render(<DiscordPill player={ROWAN} />);
+    const { container } = render(<DiscordPill account={ROWAN} />);
     expect(picture(container)).toHaveAttribute("src", ROWAN.avatarUrl);
     expect(picture(container)).toHaveAttribute("alt", "");
   });
 
   it("falls back to Discord's default picture, then to none", () => {
-    const { container } = render(<DiscordPill player={ROWAN} />);
+    const { container } = render(<DiscordPill account={ROWAN} />);
     fireEvent.error(picture(container)!);
     expect(picture(container)).toHaveAttribute("src", ROWAN.defaultAvatarUrl);
     fireEvent.error(picture(container)!);
@@ -41,7 +40,7 @@ describe("DiscordPill", () => {
   });
 
   it("drops a default picture that fails at once", () => {
-    const { container } = render(<DiscordPill player={{ ...ROWAN, avatarUrl: ROWAN.defaultAvatarUrl }} />);
+    const { container } = render(<DiscordPill account={{ ...ROWAN, avatarUrl: ROWAN.defaultAvatarUrl }} />);
     fireEvent.error(picture(container)!);
     expect(picture(container)).toBeNull();
   });

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { makeGameState } from "../src/game/testGameState";
 import { LobbyState, type Role } from "../src/types";
-import { gamePacket, openFakeGame } from "./fakeGame";
+import { TEN, discordAccounts, gamePacket, lobbyPacket, openFakeGame } from "./fakeGame";
 import {
   BOARD_FLOOR,
   DESKTOP_SIZES,
@@ -11,6 +11,8 @@ import {
   overflowX,
   overlaps,
   pageHeight,
+  crossOntoPill,
+  rosterPillProblems,
   rowShift,
   smallFieldText,
   smallLinks,
@@ -639,3 +641,49 @@ for (const state of LOGIN_STATES) {
     }
   });
 }
+
+test("every roster row's Discord pill, with the longest username, opens whole inside the window by its row at every size, in the lobby and the game", async ({
+  page,
+}) => {
+  test.setTimeout(360_000);
+  const game = await openFakeGame(page);
+  game.send({ ...lobbyPacket(), discord: discordAccounts() });
+  await settle(page);
+  const pill = page.locator(".roster-discord");
+  const check = async (where: string) => {
+    for (const [sizes, desktop] of [
+      [DESKTOP_SIZES, true],
+      [SQUARE_DESKTOPS, true],
+      [NARROW_WINDOWS, false],
+    ] as const) {
+      for (const size of sizes) {
+        await page.setViewportSize(size);
+        for (const name of TEN) {
+          await page.locator(`li.roster-row[data-player="${name}"]`).hover();
+          await expect(pill).toBeVisible();
+          const { side, problems } = await rosterPillProblems(page, name);
+          const at = `${name}'s pill in the ${where} at ${size.width}x${size.height}`;
+          expect(problems, at).toEqual([]);
+          // At the right of the desktops' roster column. Tall windows' columns leave it whichever side
+          // has room, or below the row where neither has, as a longest username's 260px may not.
+          if (desktop) expect(side, at).toBe("is-right");
+          // The mouse crosses the gap onto the pill 2px at a time, as a hand does, and the pill
+          // stays: the crossing never comes over another row (a tall window's next column is nearer
+          // than the gap), which would open that row's pill in its place.
+          const back = await crossOntoPill(page, name, side);
+          expect((await rosterPillProblems(page, name)).problems, `${at}, the mouse on the pill`).toEqual([]);
+          await back();
+          await page.keyboard.press("Escape");
+          await expect(pill).toHaveCount(0);
+        }
+      }
+    }
+  };
+  await check("lobby");
+  game.send({
+    ...gamePacket({ state: LobbyState.CHANCELLOR_NOMINATION, president: TEN[1] }),
+    discord: discordAccounts(),
+  });
+  await page.locator(".game-screen").waitFor();
+  await check("game");
+});

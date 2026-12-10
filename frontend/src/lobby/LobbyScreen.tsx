@@ -6,6 +6,7 @@ import SpectatorCount from "../spectator/SpectatorCount";
 import { BOT_SKILLS, type BotSkill } from "../types";
 import OutLink from "../util/OutLink";
 import { copyText } from "./copyText";
+import type { DiscordAccount } from "../discord/discord";
 import LobbyRoster from "./LobbyRoster";
 import { isPicking, lobbyStatus } from "./lobbyStatus";
 // The page, its header and the roster column are the game's (GameScreen.css lists the lobby's
@@ -31,6 +32,8 @@ export type LobbyScreenProps = {
   signedIn: boolean;
   /** Whether the server has Discord sign-in: without it, SIGN IN TO PLAY is off. */
   discord: boolean;
+  /** Each player's Discord account, by name, for the roster's pills (#141); none signed out. */
+  discordAccounts?: Record<string, DiscordAccount>;
   /** SIGN IN TO PLAY's link: signing in with Discord, which comes back to watching this lobby. */
   signInHref: string;
   /**
@@ -216,7 +219,13 @@ export default function LobbyScreen(props: LobbyScreenProps) {
             <span>PLAYERS</span>
             <span className="lobby-player-count">{`${usernames.length + bots.length} / ${MAX_PLAYERS}`}</span>
           </div>
-          <LobbyRoster usernames={usernames} bots={bots} icons={icons} user={spectator ? "" : user} />
+          <LobbyRoster
+            usernames={usernames}
+            bots={bots}
+            icons={icons}
+            user={spectator ? "" : user}
+            discordAccounts={props.discordAccounts}
+          />
         </div>
 
         <main className="lobby-main">

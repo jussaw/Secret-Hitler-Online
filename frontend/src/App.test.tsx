@@ -9,6 +9,7 @@ import {
   PACKET_LOBBY,
   PARAM_BOTS,
   PARAM_BOT_SKILL,
+  PARAM_DISCORD,
   PARAM_ICON,
   PARAM_PACKET_TYPE,
   PARAM_USERNAMES,
@@ -252,6 +253,41 @@ test("a lobby packet without a known bot skill shows NORMAL", async () => {
     await deliver(app.current!, packet);
     expect(container.querySelector(".lobby-skill-level")).toHaveTextContent(/^NORMAL$/);
   }
+});
+
+test("the lobby and the game show the Discord account each packet gives a person, and none without", async () => {
+  const app = createRef<App>();
+  const { container } = render(<App ref={app} />);
+  const ann = {
+    id: "111",
+    username: "ann.d",
+    avatarUrl: "https://cdn.discordapp.com/embed/avatars/1.png",
+    defaultAvatarUrl: "https://cdn.discordapp.com/embed/avatars/1.png",
+  };
+  const row = (name: string) => container.querySelector<HTMLElement>(`li.roster-row[data-player="${name}"]`)!;
+  const pill = () => screen.queryByRole("link", { name: "ann.d on Discord" });
+  const hover = (name: string) => fireEvent.pointerEnter(row(name), { pointerType: "mouse" });
+  // Watching, a signed-in spectator, so the game packet asks nothing of the page.
+  act(() => {
+    app.current!.tryOpenWebSocket("", "KQMX", true);
+  });
+
+  await deliver(app.current!, { ...lobbyPacket, [PARAM_DISCORD]: { Ann: ann } });
+  hover("Ann");
+  expect(pill()).toHaveAttribute("href", "https://discord.com/users/111");
+  expect(row("Ben")).toHaveAttribute("title", "Ben"); // a test account: no pill
+
+  // A signed-out spectator's packet carries none.
+  await deliver(app.current!, lobbyPacket);
+  expect(pill()).toBeNull();
+  hover("Ann");
+  expect(pill()).toBeNull();
+  expect(row("Ann")).toHaveAttribute("title", "Ann");
+
+  await deliver(app.current!, { ...gamePacket(), [PARAM_DISCORD]: { Ann: ann } });
+  expect(container.querySelector(".game-screen")).not.toBeNull();
+  hover("Ann");
+  expect(pill()).toHaveAttribute("href", "https://discord.com/users/111");
 });
 
 test("a lobby packet without bots shows none", async () => {

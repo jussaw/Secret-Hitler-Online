@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { SERVER_ADDRESS_HTTP } from "../constants";
+import { DISCORD_ACCOUNT_KEYS, accountOf, isJsonObject, type DiscordAccount } from "../discord/discord";
 
 /**
  * Players' Discord accounts (Phase 28), which a player's page shows beside the name to a signed-in
@@ -9,50 +10,31 @@ import { SERVER_ADDRESS_HTTP } from "../constants";
 export const STATS_DISCORD_PATH = "/api/stats/discord";
 
 /** One player's Discord account, as `GET /api/stats/discord` gives it. */
-export interface DiscordPlayer {
+export interface DiscordPlayer extends DiscordAccount {
   /** The player's number, as in the games. */
   number: number;
-  /** Their Discord user ID, which their profile's address holds. */
-  id: string;
-  username: string;
-  /** Their picture, or Discord's default one. */
-  avatarUrl: string;
-  /** Discord's default picture for them, which the page shows when `avatarUrl` fails to load. */
-  defaultAvatarUrl: string;
 }
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
  * Checks the route's answer and gives its players.
  * @throws Error naming the first field that is not what it should be.
  */
 export function parseDiscordPlayers(json: unknown): DiscordPlayer[] {
-  if (!isObject(json) || !Array.isArray(json.players)) {
+  if (!isJsonObject(json) || !Array.isArray(json.players)) {
     throw new Error("Malformed Discord players: players");
   }
   return json.players.map((player: unknown, i) => {
     const at = `players[${i}]`;
-    if (!isObject(player)) throw new Error(`Malformed Discord players: ${at}`);
+    if (!isJsonObject(player)) throw new Error(`Malformed Discord players: ${at}`);
     if (typeof player.number !== "number" || !Number.isInteger(player.number)) {
       throw new Error(`Malformed Discord players: ${at}.number`);
     }
-    for (const key of ["id", "username", "avatarUrl", "defaultAvatarUrl"] as const) {
+    for (const key of DISCORD_ACCOUNT_KEYS) {
       if (typeof player[key] !== "string") throw new Error(`Malformed Discord players: ${at}.${key}`);
     }
-    return {
-      number: player.number,
-      id: player.id as string,
-      username: player.username as string,
-      avatarUrl: player.avatarUrl as string,
-      defaultAvatarUrl: player.defaultAvatarUrl as string,
-    };
+    return { number: player.number, ...accountOf(player) };
   });
 }
-
-/** A Discord user's profile, which opens in Discord for anyone who shares a server with them. */
-export const discordProfileUrl = (id: string): string => `https://discord.com/users/${id}`;
 
 /** The page load's one request, shared by every player page; forgotten when it fails. */
 let request: Promise<Map<number, DiscordPlayer> | null> | null = null;

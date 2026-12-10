@@ -1,7 +1,8 @@
-/* A player's Discord account beside their name (Phase 28): the picture and the username in a grey
-   pill of the trophies' shape. App.css styles every a, so the link sets its own font and colour. A
-   32-character username wraps inside the pill, which never grows past its line. */
-.stats-screen a.player-discord {
+/* A person's Discord account (Phase 28, #141), beside their name on their stats page and beside
+   their roster row in the lobby and the game (RosterPill.css): the picture and the username in a
+   grey pill of the trophies' shape. App.css styles every a, so the link sets its own font and
+   colour. A 32-character username wraps inside the pill, which never grows past its line. */
+a.player-discord {
     display: inline-flex;
     align-items: center;
     max-width: 100%;
@@ -30,11 +31,11 @@
     color: var(--headerTextColor);
 }
 
-.stats-screen a.player-discord:hover .player-discord-pill {
+a.player-discord:hover .player-discord-pill {
     border-color: #a39a8f;
 }
 
-.stats-screen a.player-discord:focus-visible {
+a.player-discord:focus-visible {
     outline: 2px solid var(--selectionHover);
     outline-offset: 2px;
 }
@@ -56,7 +57,7 @@
    centred in it. No margin takes the room back: a username that wraps makes the pill as tall as the
    link, and a take-back would then draw the pill over the name above it or the line below. */
 @media (max-width: 768px), (aspect-ratio < 5/4), (max-height: 500px) {
-    .stats-screen a.player-discord {
+    a.player-discord {
         box-sizing: border-box;
         min-height: 44px;
         min-width: 44px;

@@ -1,6 +1,8 @@
 import IconBusy from "../assets/player-icon-busy.png";
 import { defaultPortrait } from "../assets";
+import type { DiscordAccount } from "../discord/discord";
 import RosterRow from "../game/RosterRow";
+import { useDiscordPills } from "../game/useRosterPills";
 import { isPicking } from "./lobbyStatus";
 
 /**
@@ -8,15 +10,18 @@ import { isPicking } from "./lobbyStatus";
  * will seat. The first player is the host (`HOST` under the name, or after it in the phones'
  * compact rows); a player still on the default portrait gets `Picking a look…` and the busy
  * bubble. The host keeps `HOST` while picking. A bot's row is dashed, with Lucide's robot in place
- * of a portrait and the name the game will give it.
+ * of a portrait and the name the game will give it. A person in `discordAccounts` (each player's
+ * Discord account, sent to signed-in viewers) gets their Discord pill (#141); a bot never does.
  */
 export default function LobbyRoster(props: {
   usernames: string[];
   bots: string[];
   icons: Record<string, string>;
   user: string;
+  discordAccounts?: Record<string, DiscordAccount>;
 }) {
   const { usernames, bots, icons, user } = props;
+  const discordPill = useDiscordPills(usernames, props.discordAccounts);
   return (
     <ol className="roster" aria-label="Players">
       {usernames.map((name, i) => {
@@ -33,6 +38,7 @@ export default function LobbyRoster(props: {
             detailClass={host ? "office" : ""}
             tag={host ? "HOST" : ""}
             status={picking ? <img className="roster-busy" src={IconBusy} alt="busy" /> : null}
+            discordPill={discordPill(name)}
           />
         );
       })}
