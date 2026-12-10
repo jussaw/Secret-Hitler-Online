@@ -10,8 +10,8 @@ import server.accounts.Account;
 
 /**
  * {@code DiscordPlayers}: every numbered player whose account is a Discord account, by number, with
- * their Discord ID, username and picture, and Discord's default picture, which also stands for an
- * account with no avatar or one whose stored hash is not a hash; nothing for a test account.
+ * their Discord ID, username and picture, and Discord's default picture
+ * ({@code DiscordAccount}, whose own test holds the pictures' rules); nothing for a test account.
  */
 public class DiscordPlayersTest {
     private static final String ID = "80351110224678912";
@@ -28,34 +28,6 @@ public class DiscordPlayersTest {
     @After
     public void closeStore() {
         store.close();
-    }
-
-    @Test
-    public void aStoredAvatarIsItsPicture() {
-        assertEquals("https://cdn.discordapp.com/avatars/" + ID + "/a1b2c3.png?size=64",
-                DiscordPlayers.avatarUrl(ID, "a1b2c3"));
-        assertEquals("https://cdn.discordapp.com/avatars/" + ID + "/a_f00d.png?size=64",
-                DiscordPlayers.avatarUrl(ID, "a_f00d"));
-    }
-
-    @Test
-    public void noAvatarIsDiscordsDefaultPicture() {
-        assertEquals(ID_DEFAULT, DiscordPlayers.defaultAvatarUrl(ID));
-        assertEquals(ID_DEFAULT, DiscordPlayers.avatarUrl(ID, null));
-        assertEquals("https://cdn.discordapp.com/embed/avatars/0.png", DiscordPlayers.avatarUrl("1", null));
-    }
-
-    @Test
-    public void aHashThatIsNoHashIsTheDefaultPicture() {
-        for (String hash : new String[] { "", "../x", "a1?b", "a.png", "a b", "a1/b2" }) {
-            assertEquals(hash, ID_DEFAULT, DiscordPlayers.avatarUrl(ID, hash));
-        }
-    }
-
-    @Test
-    public void anIdTooLongForANumberIsTheFirstDefaultPicture() {
-        assertEquals("https://cdn.discordapp.com/embed/avatars/0.png",
-                DiscordPlayers.defaultAvatarUrl("123456789012345678901234567890"));
     }
 
     @Test

@@ -23,7 +23,9 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import server.SecretHitlerServer.RenameResult;
+import server.accounts.Account;
 import server.accounts.AccountStore;
+import server.accounts.DiscordAccount;
 import server.util.FakeSocket;
 import server.util.Lobby;
 
@@ -133,6 +135,28 @@ public class RenameServerTest {
         assertEquals("Bea", bea.last().getString("you"));
         assertFalse(spectator.last().has("you"));
         assertEquals(sentToOther, dot.sent.size()); // a lobby without the account is sent nothing
+    }
+
+    /** #141: the Discord accounts every packet carries are keyed by the name it shows, the new one after a rename. */
+    @Test
+    public void theDiscordAccountsFollowARename() {
+        TestAccounts.signInWithDiscord(store, "80351110224678912", "rowan.d", null, "Rowan");
+        TestAccounts.signIn(store, "2", "Bea");
+        Lobby lobby = register("RNMD");
+        FakeSocket rowan = FakeSocket.open();
+        Account account = store.find("80351110224678912");
+        lobby.addUser(rowan.ctx, account.id(), account.username(), null, DiscordAccount.of(account));
+        FakeSocket bea = join(lobby, "2", "p2");
+        FakeSocket spectator = FakeSocket.open();
+        lobby.addSpectator(spectator.ctx, true);
+
+        assertEquals(RenameResult.SAVED, SecretHitlerServer.renameAccount("80351110224678912", "Zed"));
+
+        for (FakeSocket socket : List.of(rowan, bea, spectator)) {
+            JSONObject discord = socket.last().getJSONObject("discord");
+            assertEquals(List.of("Zed"), List.copyOf(discord.keySet()));
+            assertEquals("rowan.d", discord.getJSONObject("Zed").getString("username"));
+        }
     }
 
     @Test

@@ -10,6 +10,7 @@ import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import server.SecretHitlerServer;
+import server.accounts.DiscordAccount;
 import server.stats.GameRecord;
 import server.stats.GameRecordSink;
 import server.stats.GameSnapshot;
@@ -59,6 +60,14 @@ public class Lobby implements Serializable {
     // Connections watching the lobby without a seat. They have no name, icon or vote, are never
     // counted as users, and are not backed up.
     transient private Set<WsContext> spectators;
+    // The spectators whose handshake was signed in, on the server's own pages: they are sent the
+    // Discord accounts, as players are (#141). Each is in spectators too.
+    transient private Set<WsContext> signedInSpectators;
+    // The Discord account of each person in the lobby who has one (DiscordAccount.of), as their
+    // latest connection read it: of each account in activeAccounts, and of each seat of the running
+    // game for the whole game, as it keeps the seat (#141). A test account has none. Not backed up:
+    // a restored lobby has no one in it, and each person brings theirs back with their connection.
+    transient private ConcurrentHashMap<String, DiscordAccount> accountToDiscord;
     // The rejoin key each account's latest connection was opened with (hasLiveConnectionWithKey).
     // Never sent to any client. Not backed up: after a restart no connection is live to be replaced.
     transient private ConcurrentHashMap<String, String> accountToRejoinKey;
@@ -164,6 +173,8 @@ public class Lobby implements Serializable {
         activeAccounts = new ConcurrentLinkedQueue<>();
         accountToName = new ConcurrentHashMap<>();
         spectators = ConcurrentHashMap.newKeySet();
+        signedInSpectators = ConcurrentHashMap.newKeySet();
+        accountToDiscord = new ConcurrentHashMap<>();
         accountToRejoinKey = new ConcurrentHashMap<>();
         pendingRemovals = new ConcurrentHashMap<>();
         gameSeats = new ConcurrentHashMap<>();
@@ -499,8 +510,25 @@ public class Lobby implements Serializable {
      * @effects adds the given user to the lobby.
      *          If the game has already started, the player can only join if their
      *          account holds a seat in it.
+     *          The connection read no Discord details, so the account keeps those the lobby has
+     *          (none for a new one): only the server's join reads them, through the overload that
+     *          takes them.
      */
     synchronized public WsContext addUser(WsContext context, String accountId, String name, String rejoinKey) {
+        DiscordAccount kept = accountId == null ? null : accountToDiscord.get(accountId); // a null ID is refused below
+        return addUser(context, accountId, name, rejoinKey, kept);
+    }
+
+    /**
+     * Adds a user as {@code addUser(context, accountId, name, rejoinKey)} does, and records the
+     * account's Discord account, which packets to players and signed-in spectators carry
+     * ({@code discord}, #141), in place of any it had: the new connection read it. The server's
+     * join adds every player this way.
+     *
+     * @param discord the account's Discord details ({@code DiscordAccount.of}), or null for none.
+     */
+    synchronized public WsContext addUser(WsContext context, String accountId, String name, String rejoinKey,
+            DiscordAccount discord) {
         if (userToAccount.containsKey(context)) {
             throw new IllegalArgumentException("Duplicate websockets cannot be added to a lobby.");
         }
@@ -516,9 +544,11 @@ public class Lobby implements Serializable {
             userToAccount.remove(replaced);
             userToAccount.put(context, accountId);
             accountToName.put(accountId, name);
+            setDiscord(accountId, discord);
             return replaced;
         }
         addNewConnection(context, accountId, name);
+        setDiscord(accountId, discord);
         cancelPendingRemoval(accountId); // back inside the window: the account keeps its place
         if (isSeated(accountId) && "disconnect".equals(lastDropOrReturn(gameSeats.get(accountId)))) {
             addSeatEvent("reconnect", gameSeats.get(accountId));
@@ -529,6 +559,15 @@ public class Lobby implements Serializable {
             accountToRejoinKey.put(accountId, rejoinKey);
         }
         return null;
+    }
+
+    /** Records the account's Discord details, or forgets any it had for null. */
+    private void setDiscord(String accountId, DiscordAccount discord) {
+        if (discord == null) {
+            accountToDiscord.remove(accountId);
+        } else {
+            accountToDiscord.put(accountId, discord);
+        }
     }
 
     /**
@@ -636,6 +675,9 @@ public class Lobby implements Serializable {
                     accountToName.remove(accountId);
                     accountToRejoinKey.remove(accountId);
                     accountToIcon.remove(accountId); // possible for users to disconnect before choosing icon
+                    if (!isSeated(accountId)) {
+                        accountToDiscord.remove(accountId); // a seat keeps it for the whole game
+                    }
                     updateAllUsers();
                 }
             }
@@ -651,6 +693,17 @@ public class Lobby implements Serializable {
      *                                  {@code addUser} throws for a connection it refuses.
      */
     synchronized public void addSpectator(WsContext context) {
+        addSpectator(context, false);
+    }
+
+    /**
+     * Adds a spectator, as {@code addSpectator(context)} does.
+     *
+     * @param signedIn whether the spectator's handshake was signed in, on the server's own pages:
+     *                 a signed-in spectator is sent the Discord accounts ({@code discord}), as
+     *                 players are, and a signed-out one never is.
+     */
+    synchronized public void addSpectator(WsContext context, boolean signedIn) {
         if (closed) {
             throw new IllegalArgumentException("Cannot add a spectator to the lobby: " + JoinRefusal.CLOSED + ".");
         }
@@ -658,6 +711,9 @@ public class Lobby implements Serializable {
             throw new IllegalArgumentException("This websocket is already in the Lobby.");
         }
         spectators.add(context);
+        if (signedIn) {
+            signedInSpectators.add(context);
+        }
     }
 
     /**
@@ -670,6 +726,7 @@ public class Lobby implements Serializable {
         if (!spectators.remove(context)) {
             throw new IllegalArgumentException("Cannot remove a websocket that is not a spectator.");
         }
+        signedInSpectators.remove(context);
     }
 
     /** Returns whether the connection is a spectator of this Lobby. */
@@ -878,7 +935,7 @@ public class Lobby implements Serializable {
         } else {
             message = lobbyPacket();
         }
-        send(ctx, message);
+        send(ctx, message, signedInSpectators.contains(ctx));
     }
 
     /**
@@ -912,12 +969,38 @@ public class Lobby implements Serializable {
         return icons;
     }
 
-    /** Adds the icons and the spectator count, which every packet has, and sends the packet. */
-    private void send(WsContext ctx, JSONObject message) {
+    /**
+     * The Discord accounts of the people packets name (#141), keyed by the names they show, as the
+     * portraits are ({@code iconsByName}): in a game by seat name, so a seat keeps its account for
+     * the whole game, and otherwise by each account's current name. A CPU seat, a bot and a test
+     * account have none.
+     */
+    private Map<String, Map<String, Object>> discordByName() {
+        Map<String, String> names = isInGame() ? gameSeats : accountToName;
+        Map<String, Map<String, Object>> discord = new HashMap<>();
+        for (Entry<String, String> entry : names.entrySet()) {
+            DiscordAccount account = accountToDiscord.get(entry.getKey());
+            if (account != null) {
+                discord.put(entry.getValue(), account.toJson());
+            }
+        }
+        return discord;
+    }
+
+    /**
+     * Adds the icons and the spectator count, which every packet has, and for a signed-in viewer
+     * (a player, or a signed-in spectator) the Discord accounts, and sends the packet.
+     *
+     * @param signedIn whether the viewer is signed in: a signed-out spectator gets no Discord detail.
+     */
+    private void send(WsContext ctx, JSONObject message, boolean signedIn) {
         // Add user icons to the update message
         JSONObject icons = new JSONObject(iconsByName());
         message.put("icon", icons);
         message.put(SecretHitlerServer.PARAM_SPECTATOR_COUNT, spectators.size());
+        if (signedIn) {
+            message.put(SecretHitlerServer.PARAM_DISCORD, new JSONObject(discordByName()));
+        }
 
         try {
             ctx.send(message.toString());
@@ -960,7 +1043,7 @@ public class Lobby implements Serializable {
         }
         String you = isInGame() ? gameSeats.get(accountId) : accountToName.get(accountId);
         message.put(SecretHitlerServer.PARAM_YOU, you);
-        send(ctx, message);
+        send(ctx, message, true);
     }
 
     /**
@@ -1000,6 +1083,8 @@ public class Lobby implements Serializable {
         activeAccounts = new ConcurrentLinkedQueue<>();
         accountToName = new ConcurrentHashMap<>();
         spectators = ConcurrentHashMap.newKeySet();
+        signedInSpectators = ConcurrentHashMap.newKeySet();
+        accountToDiscord = new ConcurrentHashMap<>();
         accountToRejoinKey = new ConcurrentHashMap<>();
         pendingRemovals = new ConcurrentHashMap<>();
         chosenBots = null; // the fewest bots again, as in a new lobby
@@ -1135,6 +1220,7 @@ public class Lobby implements Serializable {
                 activeAccounts.remove(accountId);
                 accountToName.remove(accountId);
                 accountToIcon.remove(accountId);
+                accountToDiscord.remove(accountId);
             }
         }
 
@@ -1219,6 +1305,8 @@ public class Lobby implements Serializable {
     synchronized public void dropGame() {
         game = null;
         gameSeats.clear();
+        // The seats have gone: so have the Discord accounts of those who left during the game.
+        accountToDiscord.keySet().retainAll(activeAccounts);
         cpuPlayers.clear();
         stopTermTimer();
         expiredTermTimer = null;
