@@ -171,8 +171,9 @@ const CHARTS_CSS = fileURLToPath(new URL("../src/stats/charts/charts.css", impor
 const VARIABLES_CSS = fileURLToPath(new URL("../src/variables.css", import.meta.url));
 
 test("a chart's tooltip keeps its width at either edge", async ({ page }) => {
-  // Review Focus 5: the rightmost point's details stay whole and inside the chart, as LineChart
-  // and StackedBarChart place them (left at the point's share, moved back by as much).
+  // Review Focus 5: the rightmost point's details stay whole and inside the chart, as
+  // StackedBarChart places them (left at the point's share, moved back by as much), and LineChart
+  // where its crosshair has no room beside it.
   const tooltip = (id: string, share: number) =>
     `<div class="chart-tooltip" id="${id}" style="left: ${share}%; top: 100px; transform: translateX(-${share}%)">` +
     "<div>WWWWWWWWWW01</div><div>+19 \u00b7 1612</div></div>";

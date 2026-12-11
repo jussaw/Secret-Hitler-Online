@@ -9,8 +9,9 @@ import { bigStatsData, checkStatsPage, statsSizesFor, stubStats } from "./stats"
  * PLAYERS and a player's page (Phase 22B): both fit every stats size, both have the CPU switch
  * alone (PLAYERS ignores a player filter in its address, and has its search box left of the
  * switch, #100), PLAYERS' search narrows its rows and its heads sort them, a name in GAMES opens its
- * player's page, "All N games" opens GAMES filtered to the player, and the player page's CPU
- * switch counts the CPU games its header said were left out.
+ * player's page, "All N games" opens GAMES filtered to the player, the player page's CPU switch
+ * counts the CPU games its header said were left out, and its rating history's crosshair names a
+ * game and the rating after it.
  */
 
 const data = bigStatsData();
@@ -145,6 +146,38 @@ test("a player page fits every stats size", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(busiestName);
   expect(await page.locator(".player-trophies .trophy-badge").count(), "trophies shown").toBeGreaterThan(0);
   await checkEverySize(page);
+});
+
+test("a player page's rating history shows a game and the rating after it on hover or tap", async ({ page }) => {
+  test.slow();
+  const phone = test.info().project.name.startsWith("phone");
+  await open(page, routePath({ page: "player", number: busiest }));
+  const elo = page.getByRole("region", { name: "Elo", exact: true });
+  const chart = elo.getByRole("img", { name: "Rating history" });
+  const tooltip = elo.locator(".line-chart-tooltip");
+  // One line, which the card names: no legend. The 1500 line, and the days of their first, middle
+  // and last games under the plot.
+  await expect(elo.getByRole("list", { name: "Rating history legend" })).toHaveCount(0);
+  await expect(chart.locator(".chart-baseline")).toHaveCount(1);
+  await expect(chart.locator(".chart-day")).toHaveCount(3);
+  for (const size of statsSizesFor(test.info().project.name, page.viewportSize()!)) {
+    const at = `at ${size.width}x${size.height}`;
+    await checkStatsPage(page, size);
+    await chart.scrollIntoViewIfNeeded();
+    const box = (await chart.boundingBox())!;
+    const position = { x: box.width / 2, y: box.height / 2 };
+    if (phone) await chart.tap({ position });
+    else await chart.hover({ position });
+    await expect(tooltip, at).toBeVisible();
+    await expect(chart.locator(".chart-crosshair"), at).toHaveCount(1);
+    await expect(tooltip.locator(".line-chart-tooltip-title"), at).toHaveText(/ · (Liberals|Fascists) win · /);
+    const rows = await tooltip.locator(".line-chart-row").evaluateAll((all) =>
+      all.map((row) => [row.querySelector(".line-chart-row-name")?.textContent, row.querySelector(".line-chart-row-value")?.textContent])
+    );
+    expect(rows, at).toEqual([[busiestName, expect.stringMatching(/^\d+$/)]]);
+    // The tooltip stays inside the page.
+    await checkStatsPage(page, size);
+  }
 });
 
 /** A picture that needs no network: a filled circle. */

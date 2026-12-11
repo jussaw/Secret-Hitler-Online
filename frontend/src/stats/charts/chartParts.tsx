@@ -91,6 +91,11 @@ export interface ChartFrameProps {
   onPoint: (at: { x: number; y: number }) => void;
   /** A mouse left the chart. */
   onLeave: () => void;
+  /**
+   * A touch's moves point too, so a sideways drag slides the details along (the line chart's
+   * crosshair). An up-and-down drag still scrolls the page (pan-y), which ends the touch.
+   */
+  touchDrag?: boolean;
   legend: LegendItem[];
   tooltip: TooltipPlace | null;
   children: ReactNode;
@@ -99,7 +104,8 @@ export interface ChartFrameProps {
 /**
  * A chart's frame: an svg image `width` px wide in its own coordinates (drawn at 100% of its box),
  * described in words, with the legend below it and the tooltip over it. A sideways drag on a phone
- * scrolls nothing, so a tap can read the chart; a vertical one still scrolls the page.
+ * scrolls nothing, so a tap can read the chart (and with `touchDrag` the drag moves the details);
+ * a vertical one still scrolls the page.
  */
 export function ChartFrame({
   className,
@@ -110,6 +116,7 @@ export function ChartFrame({
   height,
   onPoint,
   onLeave,
+  touchDrag = false,
   legend,
   tooltip,
   children,
@@ -127,7 +134,7 @@ export function ChartFrame({
         viewBox={`0 0 ${width} ${height}`}
         style={{ touchAction: "pan-y" }}
         onPointerMove={(event) => {
-          if (event.pointerType !== "touch") onPoint(pointerAt(event, width, height));
+          if (touchDrag || event.pointerType !== "touch") onPoint(pointerAt(event, width, height));
         }}
         onPointerDown={(event) => onPoint(pointerAt(event, width, height))}
         onPointerLeave={(event) => {

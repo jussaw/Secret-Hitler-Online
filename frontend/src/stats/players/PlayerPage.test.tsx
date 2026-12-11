@@ -6,6 +6,7 @@ import { resetDiscordPlayersForTests, STATS_DISCORD_PATH, type DiscordPlayer } f
 import { formatLocalDate } from "../format";
 import { filterGames, parseGamesFilter } from "../games/gamesFilter";
 import { formatRating } from "../numbers";
+import { ratingGameLine } from "../overview";
 import { computePlayer } from "../player";
 import { navigate } from "../routes";
 import StatsApp from "../StatsApp";
@@ -14,6 +15,7 @@ import { buildStats } from "../useStats";
 import PlayerPage, { PlayerView } from "./PlayerPage";
 import type { StatsData } from "../record";
 import { asFormatTwo } from "../testRecords";
+import { formatShortDate } from "./playerText";
 import { played, SAMPLE_NOW, sampleData, TZ } from "./testStats";
 
 const data = sampleData();
@@ -106,6 +108,35 @@ describe("PlayerView", () => {
     expect(elo).toHaveTextContent(`peak ${formatRating(ann.elo!.peak)}`);
     expect(within(elo).getByRole("img", { name: "Rating history" })).toBeInTheDocument();
     expect(elo.querySelector(".player-big")).not.toHaveTextContent("provisional");
+  });
+
+  it("theEloChartHasTheCrosshairThe1500LineAndTheDaysButNoLegend", () => {
+    const ann = computePlayer(buildStats(data, DEFAULT_FILTER), 1, SAMPLE_NOW, TZ);
+    const games = ann.elo!.history.slice(1).map((point) => point.game!);
+    view();
+    const elo = card("Elo");
+    const chart = within(elo).getByRole("img", { name: "Rating history" });
+    expect(within(elo).getByRole("group", { name: "Rating history" })).toHaveAttribute("tabindex", "0");
+    expect(within(elo).queryByRole("list", { name: "Rating history legend" })).toBeNull();
+    expect(within(elo).queryAllByRole("button")).toHaveLength(0);
+    expect(chart.querySelectorAll(".chart-baseline")).toHaveLength(1);
+    // The days of the first, middle and last games under the plot: the start before them has none.
+    const day = (i: number) => formatShortDate(games[i].startedAt, SAMPLE_NOW, TZ);
+    expect(Array.from(chart.querySelectorAll(".chart-day"), (text) => text.textContent)).toEqual([day(0), day(2), day(5)]);
+    const title = () => elo.querySelector(".line-chart-tooltip-title")?.textContent;
+    const rows = () =>
+      Array.from(elo.querySelectorAll(".line-chart-row"), (row) => [
+        row.querySelector(".line-chart-row-name")?.textContent,
+        row.querySelector(".line-chart-row-value")?.textContent,
+      ]);
+    // A tap at the right edge: the last game and the rating after it.
+    fireEvent.pointerDown(chart, { clientX: 312, clientY: 2, pointerType: "touch" });
+    expect(title()).toBe(ratingGameLine(games[5], TZ));
+    expect(rows()).toEqual([["Ann", formatRating(ann.elo!.rating)]]);
+    // The keys: Home is the start.
+    fireEvent.keyDown(within(elo).getByRole("group", { name: "Rating history" }), { key: "Home" });
+    expect(title()).toBe("Start");
+    expect(rows()).toEqual([["Ann", "1500"]]);
   });
 
   it("aProvisionalPlayersEloSaysSo", () => {

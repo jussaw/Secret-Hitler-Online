@@ -72,8 +72,11 @@ export interface PlayerStats {
     /** Their rank in OVERVIEW's power ranking; null while provisional. */
     rank: number | null;
     peak: number;
-    /** From 1500 at x 0, a point per counted game; dashed while provisional. */
-    history: { x: number; y: number; dashed: boolean }[];
+    /**
+     * From 1500 at x 0, the start (`game` null), then a point per counted game, `game` the game;
+     * dashed while provisional.
+     */
+    history: { x: number; y: number; dashed: boolean; game: GameRecord | null }[];
   } | null;
   winRate: { overall: Rate; liberal: Rate; fascist: Rate; hitler: Rate; bySeats: { seats: number; rate: Rate }[] };
   roles: { liberal: number; fascist: number; hitler: number; expectedLiberal: number | null; luck: number | null };
@@ -211,12 +214,12 @@ export function computePlayer(stats: StatsContext, player: number, now: number, 
   const rating = ctx.elo.ratings.get(player);
   let elo: PlayerStats["elo"] = null;
   if (games > 0 && rating) {
-    const history = [{ x: 0, y: ELO_START, dashed: true }];
+    const history: NonNullable<PlayerStats["elo"]>["history"] = [{ x: 0, y: ELO_START, dashed: true, game: null }];
     let y = ELO_START;
     theirs.forEach(({ record, seat }, i) => {
       const change = ctx.elo.games.get(record.id)?.liberalChange ?? 0;
       y += sideOf(record.seats[seat].role) === "LIBERAL" ? change : -change;
-      history.push({ x: i + 1, y, dashed: i + 1 < PROVISIONAL_GAMES });
+      history.push({ x: i + 1, y, dashed: i + 1 < PROVISIONAL_GAMES, game: record });
     });
     const rank = powerRanking(ctx.elo, names).find((row) => row.player === player)?.rank ?? null;
     elo = { rating: rating.rating, provisional: rating.provisional, rank, peak: rating.peak, history };

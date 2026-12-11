@@ -12,7 +12,6 @@ import {
 } from "./counting";
 import { ELO_START, PROVISIONAL_GAMES } from "./elo";
 import { formatLocalDateTime, localDayKey, outcomeLabel } from "./format";
-import { formatRating, formatSigned } from "./numbers";
 import type { GameRecord } from "./record";
 import type { StatsContext } from "./useStats";
 
@@ -231,18 +230,11 @@ export function playerOfTheMonth(counted: GameRecord[], now: number, timeZone?: 
 }
 
 /**
- * The lines a rating point's tooltip shows: the player's name, the game's start (as every date on
- * the stats pages) and result, then the change and the rating after it, or "Did not play" and the
- * rating carried through the game.
+ * A game as the rating history's crosshair names it, on OVERVIEW and a player's page: its start
+ * (as every date on the stats pages) and result.
  */
-export function ratingPointDetail(game: GameRecord, name: string, point: RatingLinePoint, timeZone?: string): string[] {
-  return [
-    name,
-    `${formatLocalDateTime(game.startedAt, timeZone)} · ${outcomeLabel(game)}`,
-    point.change === null
-      ? `Did not play · ${formatRating(point.rating)}`
-      : `${formatSigned(point.change)} → ${formatRating(point.rating)}`,
-  ];
+export function ratingGameLine(game: GameRecord, timeZone?: string): string {
+  return `${formatLocalDateTime(game.startedAt, timeZone)} · ${outcomeLabel(game)}`;
 }
 
 /** Every OVERVIEW number for the counted games in `stats`, seen at `now` in `timeZone`. */
