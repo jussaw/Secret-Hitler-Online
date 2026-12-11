@@ -95,18 +95,19 @@ keeps credit to upstream and to the board game's creators.
   still carries `name`, which the server never reads: it acts as the connection's account
   (`Lobby.accountOf`), under its seat's name in a game (`Lobby.seatName`), and a connection that is
   not a player's in the message's lobby is closed (`AccountJoinServerTest`).
-  `SecretHitlerServer.ACCOUNTS_LOCK` is taken by every join, every rename (`renameAccount`) and
-  every game start (`startGame`, the start-game command's only path), always before any lobby's
-  lock, and no database call runs under a lobby's lock. A rename is refused if the account is seated
-  in a running game in any lobby; otherwise it saves the name, then renames the account in every
-  lobby it is in and sends each lobby its state. So either a game seats the new name or the rename
+  `SecretHitlerServer.ACCOUNTS_LOCK` is taken by every join (a player's, and a signed-in
+  spectator's, #142), every rename (`renameAccount`) and every game start (`startGame`, the
+  start-game command's only path), always before any lobby's lock, and no database call runs under
+  a lobby's lock. A rename is refused if the account is seated in a running game in any lobby;
+  otherwise it saves the name, then renames the account in every lobby it is in or watches and
+  sends each lobby its state. So either a game seats the new name or the rename
   finds the seat and is refused (`RenameServerTest.renameAgainstGameStart`), and a join, which reads
   the account's name again under the lock (`currentName`), never records a name a rename has just
   replaced (`AccountJoinServerTest.aJoinNeverRecordsAStaleName`). `Lobby` keys everything on the
   account ID and keeps names only to show them. `userToAccount` (connection to account),
   `activeAccounts` (join order, the host first), `accountToName` (each account's current name, which
   packets show), `accountToDiscord` (#141, each account's `DiscordAccount`, below),
-  `signedInSpectators`, `accountToRejoinKey` and `pendingRemovals` are transient; `accountToIcon`,
+  `watchers` (#142, below), `accountToRejoinKey` and `pendingRemovals` are transient; `accountToIcon`,
   `accountToPreferredIcon` and `gameSeats` (the running game's human seats, account ID to seat name,
   which `seatAccounts()` turns round for game records, #31) are backed up. `updateAllUsers` clears
   `gameSeats` once it has sent a finished game's last packet, so `seatAccounts()` is empty from
@@ -126,9 +127,11 @@ keeps credit to upstream and to the board game's creators.
   counts it among the keys every packet has).
   Every lobby and game packet to a player or a signed-in spectator adds `discord` (#141,
   `PARAM_DISCORD`), for the roster's Discord accounts: each person it names who has a Discord
-  account, keyed by the name the packet shows (the seat's in a game), as `{"id", "username",
-  "avatarUrl", "defaultAvatarUrl"}` (`Lobby.discordByName`), `{}` when nobody has one; a
-  signed-out spectator's packets never carry it. `server.accounts.DiscordAccount` (a record of
+  account, keyed by the name the packet shows (the seat's in a game), and each watcher its
+  `watchers` names who has one (#142, by that name; names are unique, so a player who also
+  watches is one entry), as `{"id", "username", "avatarUrl", "defaultAvatarUrl"}`
+  (`Lobby.discordByName`), `{}` when nobody has one; a signed-out spectator's packets never carry
+  it. `server.accounts.DiscordAccount` (a record of
   those four) is the one rule for them: `of(account)` is null for no account, an ID that is not all
   digits (a test account) or no Discord username; `avatarUrl(id, hash)` and `defaultAvatarUrl(id)`
   are below, under `/api/stats/discord`, which builds its rows with it too. A join reads the whole
@@ -139,23 +142,37 @@ keeps credit to upstream and to the board game's creators.
   moves nothing, as the map is by account. A seat keeps its entry for the whole game, an
   executed one's too: the grace window's removal drops it only for an account with no seat, and a
   start or `dropGame` drops those of accounts no longer in the lobby. A spectator's handshake reads
-  the `session` cookie (`signedInSpectator`: a live session, an account with no name yet
-  included, and outside debug mode only on the server's own `Origin`, as a player's is; a lookup
-  that fails is logged and watches signed out, as watching never needed the database; both
-  handshakes read the cookie through `socketSession`) and joins with `addSpectator(ctx,
-  signedIn)` (`addSpectator(ctx)`, signed out); `signedInSpectators` holds those to send `discord`
-  (`LobbyDiscordTest`, `DiscordAccountTest`, `AccountJoinServerTest`'s Discord section, its
-  `aSpectatorWatchesSignedOutWhenTheirSessionCannotBeRead` too, and
+  the `session` cookie (`signedInSpectator`, the session's account ID: a live session, an account
+  with no name yet included, and outside debug mode only on the server's own `Origin`, checked
+  before the cookie is read, as a player's is, so another site's page cannot list anyone as
+  watching; a lookup that fails is logged and watches signed out, as watching never needed the
+  database; both handshakes read the cookie through `socketSession`). A signed-in one then reads
+  its account again under `ACCOUNTS_LOCK` (`watcherOf`: `accounts.find`, before the lobby's lock,
+  as a player's join does, so a rename either comes first or finds it watching; a read that fails
+  or finds no account watches signed out) and joins with `addSpectator(ctx, watcher)`, a
+  `Lobby.Watcher` (#142: the account ID, its name, null until chosen, and `DiscordAccount.of`);
+  a signed-out one with `addSpectator(ctx)`, under the lobby's lock alone. `watchers` (transient,
+  each signed-in spectator connection's `Watcher`, in the order it began watching) is who gets
+  `discord` (`LobbyDiscordTest`, `DiscordAccountTest`, `AccountJoinServerTest`'s Discord section,
+  its `aSpectatorWatchesSignedOutWhenTheirSessionCannotBeRead` too, and
   `RenameServerTest.theDiscordAccountsFollowARename`).
-  Spectators connect with `/game?lobby=CODE&spectator=true`, with no `name` and no session (checked
-  first with `/check-login?lobby=CODE&spectator=true`). In `Lobby` they are a set
+  Spectators connect with `/game?lobby=CODE&spectator=true`, with no `name` and a session only if
+  they have one (checked first with `/check-login?lobby=CODE&spectator=true`). In `Lobby` they are a set
   of connections with no seat, name or icon: never counted as users, never backed up, and they do
   not keep a lobby from timing out. Secrets are filtered on the server only:
   `GameToJSONConverter.convertForSpectator` sends no role, hand or peek until the game is over,
   and `convert` puts the president's hand and the peek only in the president's packet and the
   chancellor's hand only in the chancellor's (upstream's #208; `SpectatorStateTest`).
   Every command from a spectator except `ping` and `get-state` is logged and dropped, and every
-  packet, lobby or game, carries `spectatorCount`. `Lobby` pins its `serialVersionUID`, so backups
+  packet, lobby or game, a player's or a spectator's, carries `spectatorCount` (the spectator
+  connections) and `watchers` (#142, `PARAM_WATCHERS`, `Lobby.watchersPacket`): `names`, the
+  signed-in watchers' names, each account once however many tabs it watches from, in the order it
+  began watching; `unnamed`, the spectators it does not name (signed out, or an account with no
+  name yet); and `you`, the viewer's own name among them, left out when the viewer's account is not
+  watching (a player watching from another tab is their own `you`). `Lobby.rename` renames a
+  watcher in place, keeping its place in the order, and a nameless one that chooses a name joins
+  `names` (`LobbyWatchersTest`, `SpectatorServerTest`,
+  `RenameServerTest.aWatcherIsRenamedInEveryLobbyItWatches`). `Lobby` pins its `serialVersionUID`, so backups
   written by earlier releases still load (`DatabaseBackupTest`). A backup from before accounts
   loads its name-keyed maps into no field, as `Lobby` no longer has those, and `readObject` makes
   the account maps that come back null and marks the lobby (`wasBackedUpBeforeAccounts`):
@@ -1443,7 +1460,7 @@ keeps credit to upstream and to the board game's creators.
   Discord account, picture and username with no link (#141, the user's choice; `App`'s
   `discordAccounts`, from `src/discord/discord.ts`' `discordAccountsOf`, which drops a malformed
   entry and gives `{}` for a packet without one, handed through `LobbyScreen` and `GameScreen` to
-  the rosters' `discordAccounts`, and as each row's `discord`, a `RowDiscord`, from
+  the rosters' `discordAccounts` and the header's `SpectatorCount` (#142), and as each row's `discord`, a `RowDiscord`, from
   `useRowDiscord(names, accounts)`, in `src/game/useRosterDiscord.ts`): a bot's row and a test
   account's never, an executed player's still (on desktop dimmed with the row; a phone's pill keeps
   its look). A row that can show one has no `title`, whose tooltip would cover it, and its name
@@ -1499,7 +1516,7 @@ keeps credit to upstream and to the board game's creators.
   page, the lobby, every prompt and the game are tested at 320x568 (narrower phones are out of
   scope); the longest status keeps to two lines at every width from 320 to 412px, with Linux-drawn
   fonts too (before #99 it took a third at 335 and 363–364px there; `docs/PLAN.md`, Phase 9).
-  `SoundControl.css` (44px header targets) and
+  `SoundControl.css` (44px header targets), `SpectatorCount.css` (the eye's, #142) and
   `RoundTracker.css` (the smaller step line) keep the stacked query itself, so tall windows get
   those too, on purpose. Among the stacked windows, those at least 700px wide and narrower than 5:4
   (half-screen desktop windows, upright monitors, tablets held upright) fit one screen instead, with
@@ -1687,8 +1704,25 @@ keeps credit to upstream and to the board game's creators.
   the prompt overlay, with Lucide icons from `lucide-react`; the login page's site header has none).
   The clips are in `src/assets/sounds/`, an Ogg Opus and an MP3 per sound, each credited in `docs/SOUND-CREDITS.md`. Spectators are in
   `src/spectator/`: `spectatorStatus` (the status lines a spectator gets in place of prompts, naming
-  the players) and `SpectatorCount` (Lucide's eye and the number, at the left of the lobby and game
-  headers). A spectator's name is `""`, and the `spectator` cookie takes a reload straight back to
+  the players), `watchers.ts` (#142: `Watchers`, `NO_WATCHERS`, `watchersOf(watchers,
+  spectatorCount)`, which reads a packet's `watchers` as far as it is well formed and one without
+  them, an older server's, as `spectatorCount` unnamed, `watcherCount`, the names and the unnamed
+  together, and `unnamedLine`, "and 1 more, not signed in", or "2 not signed in" with no name;
+  `App` keeps each lobby and game packet's as `watchers` and hands them with `discordAccounts`
+  through `LobbyScreen` and `GameScreen`) and `SpectatorCount` (Lucide's eye and `watcherCount`,
+  at the left of the lobby and game headers, nothing while nobody watches; `SpectatorCount.css`).
+  The eye and the number (`.spectator-face`, never pressed itself) are drawn where they always
+  were, with `button.spectator-toggle` over them: the header's height, and a 44px target in the
+  stacked query that hangs below a shorter header, as the speaker does; named "3 spectators
+  watching", with `aria-expanded`. A press opens `WatchingList` under it, over the page
+  (`.watching-list`, a region "Watching", z-index 50: above the roster's pill, under the prompts'
+  overlay, so nothing else moves): WATCHING and the count, a row per name, the viewer's own
+  marked "(you)", each with its watcher's `DiscordPill`, a link to their profile, where the
+  packet's `discord` has one (so never for a signed-out viewer), then `unnamedLine`. It is inside
+  the window at every tested size, no wider than 400px, and scrolls inside itself when it is
+  longer than the room under the header. The eye again, a press outside, or Escape (which gives
+  the focus back to the eye) closes it, and the next watcher after nobody finds it closed. A
+  spectator's name is `""`, and the `spectator` cookie takes a reload straight back to
   watching. Playwright tests live in `frontend/e2e/`, in four projects: `desktop`
   (`no-scroll.spec.ts`: at `DESKTOP_SIZES` and in the `NARROW_WINDOWS` no scroll, every board at
   least its `BOARD_FLOOR`, the tracker exactly its reserved height and the boards unmoved by the
@@ -1714,7 +1748,11 @@ keeps credit to upstream and to the board game's creators.
   row and twelve characters at most); a phone held sideways gets the phone layout; and a tap
   opens each roster row's Discord pill, with no link, under or over its row, whole inside the
   window (`rosterPillProblems`), in the lobby and the game, with no line under any name, a tap on
-  another row moves it and a tap elsewhere closes it, at 320x568 too in `phone-360`).
+  another row moves it and a tap elsewhere closes it, at 320x568 too in `phone-360`; and a tap on
+  the eye opens the watching list (#142), ten twelve-character watchers with
+  `LONGEST_DISCORD_NAME`, `e2e/fakeGame.ts`' `watching()`, inside the window
+  (`watchingListProblems`), scrolling inside itself, with 44px targets and no sideways scroll, and
+  a tap on the header's title closes it, at 320x568 too in `phone-360`).
   `no-scroll.spec.ts` also has a lobby test, for the same seven viewers, each one's buttons checked
   by label (`actionLabels`, an icon-only button by its accessible name), a spectator's note by its
   text, its roster rows and bot rows (`botRowMismatches`), the buttons 44px targets at every
@@ -1734,7 +1772,11 @@ keeps credit to upstream and to the board game's creators.
   row nor the boards moved once the new size has settled, and its own detail line back after
   Escape; and in short windows with a mouse (1280x480 and 900x480, the phones' compact rows), every
   row's pill opens under or over it (`rosterPillProblems`) and is still that row's once the mouse
-  has crossed the gap onto it 2px at a time (`crossOntoPill`). The viewers are the host (the bot
+  has crossed the gap onto it 2px at a time (`crossOntoPill`). Its watching list test (#142) opens
+  the header's eye at every one of those sizes in the lobby and the game, with `watching()`'s ten
+  watchers: the list inside the window and over the page (`watchingListProblems`), every row,
+  pill and username inside it, 44px targets where the stacked query matches, and nothing moved
+  (`settledPageBoxes`), then Escape closes it. The viewers are the host (the bot
   stepper, both off at ten people, START GAME and the BOT SKILL row's three, `HOST_BUTTONS`) and a
   guest (the four player buttons), a
   signed-in spectator (PLAY INSTEAD, off in the full lobby) and two signed-out ones, on a server
@@ -1815,7 +1857,12 @@ keeps credit to upstream and to the board game's creators.
   `spectator.spec.ts` plays a scripted game to a spectator (no prompt before the victory screen, the
   status lines, the sounds), plays a real game whose spectator frames it scans for secrets
   (`e2e/driveGame.ts` seats raw-socket players; `e2e/secrets.ts` mirrors the backend's list), and
-  checks the count fits every header. `startGame` (`e2e/lobby.ts`) joins one raw spectator by
+  checks the count and its button fit every header. Since #142 it also checks, in every project,
+  that a press on the eye opens the list of who is watching (the heading and count, the names, the
+  last line and the pills' links), moving nothing, and that the eye again, a press outside and
+  Escape (focus back on the eye) close it, in the lobby and the game; a spectator's own list, its
+  name marked "(you)", and one with no `discord`, which shows no pill; and (`desktop`) a real
+  lobby's list naming a signed-in spectator and counting a raw signed-out one. `startGame` (`e2e/lobby.ts`) joins one raw spectator by
   default, and the no-scroll and phone tests also measure a spectator's view. `settle`
   (`e2e/lobby.ts`) fails when the web fonts do not load; the app serves them (`src/fonts.css`),
   so the browser tests need no network access. They serve on port 4545, or on
@@ -2032,7 +2079,9 @@ keeps credit to upstream and to the board game's creators.
   `codeField`, the login page's one field), `e2e/accounts.ts`, `e2e/layout.ts` (`wrappedLabels` and
   `smallTargets`, which measure links drawn as buttons, `.button-link`, too, `smallLinks` for plain
   links such as the site header's, `smallFieldText`,
-  `MIN_FIELD_TEXT`, and `addPngDecoder` for page functions that read screenshots),
+  `MIN_FIELD_TEXT`, `addPngDecoder` for page functions that read screenshots, and #142's
+  `watchingListProblems` and `settledPageBoxes`, the header's, rows', boards' and lobby's main
+  column's boxes once two frames agree),
   `e2e/soundLog.ts` and `e2e/measureUntil.ts` (`measureUntil` and `Timed`, a measurement's value
   and when it began). `App.css` hides
   `overflow-x` on `html` and `body`, so horizontal overflow shows only in `body.scrollWidth`, and
@@ -2262,7 +2311,8 @@ documents the file's name (`readme`, `development`, `claude`).
   recording games only adds `gameId` to every game packet, and the host's bot count only adds
   `bots` to every lobby packet and the host's `set-bot-count` command, the host's bot skill
   only adds `botSkill` to every lobby packet and the host's `set-bot-skill` command, and the
-  roster's Discord accounts only add `discord` to the packets of players and signed-in spectators.
+  roster's Discord accounts only add `discord` to the packets of players and signed-in spectators,
+  and the list of who is watching only adds `watchers` to every lobby and game packet.
 - Never set `TEST_SIGN_IN` in the `Dockerfile` or CI's image job (the backup test sets it only on
   its own `docker run`), and never log a session token,
   an OAuth code, an access token or the Discord client secret, or put one in a URL or a file.
