@@ -108,6 +108,29 @@ test("Escape closes the list and gives the focus back to the eye", () => {
   expect(eye(3)).toHaveFocus();
 });
 
+test("the count is a live region a screen reader hears, and the eye's title while the list is closed", () => {
+  render(<SpectatorCount watchers={WATCHED} />);
+  expect(screen.getByRole("status")).toHaveTextContent("3 spectators watching");
+  expect(eye(3)).toHaveAttribute("title", "3 watching");
+  press(eye(3));
+  expect(eye(3)).not.toHaveAttribute("title");
+});
+
+test("Escape with the focus in something else, such as a prompt, closes the list and leaves the focus there", () => {
+  render(
+    <>
+      <button type="button">In a prompt</button>
+      <SpectatorCount watchers={WATCHED} />
+    </>
+  );
+  press(eye(3));
+  const other = screen.getByRole("button", { name: "In a prompt" });
+  other.focus();
+  fireEvent.keyDown(other, { key: "Escape" });
+  expect(screen.queryByRole("region", { name: "Watching" })).toBeNull();
+  expect(other).toHaveFocus();
+});
+
 test("the list follows the packets while open, and closes when the last watcher leaves", () => {
   const { rerender } = render(<SpectatorCount watchers={WATCHED} />);
   press(eye(3));

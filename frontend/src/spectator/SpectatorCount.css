@@ -50,6 +50,16 @@
     background-color: var(--buttonShadowFill);
 }
 
+/* The count for screen readers, a live region never drawn. */
+.spectator-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 /* Undo App.css's button look: this is the eye in the header, not a game button. It covers the
    eye and the number, as wide as they are and as tall as the header. */
 .spectator-count .spectator-toggle,

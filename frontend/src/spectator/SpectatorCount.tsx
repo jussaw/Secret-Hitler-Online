@@ -19,12 +19,13 @@ type Props = {
  */
 export default function SpectatorCount({ watchers, discordAccounts }: Props) {
   const count = watcherCount(watchers);
-  // Mounted afresh each time someone starts watching, so the list starts closed.
+  // Mounted afresh whenever the count rises from nobody, so the list starts closed then.
   return count > 0 ? <WatchingEye watchers={watchers} discordAccounts={discordAccounts ?? {}} /> : null;
 }
 
 function WatchingEye({ watchers, discordAccounts }: Required<Props>) {
   const count = watcherCount(watchers);
+  const label = `${count} ${count === 1 ? "spectator" : "spectators"} watching`;
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -39,7 +40,9 @@ function WatchingEye({ watchers, discordAccounts }: Required<Props>) {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       setOpen(false);
-      button.current?.focus();
+      // The focus goes back to the eye from the list, or from nowhere; never out of a prompt.
+      const focused = document.activeElement;
+      if (!focused || focused === document.body || root.current?.contains(focused)) button.current?.focus();
     };
     document.addEventListener("pointerdown", closeOutside);
     document.addEventListener("keydown", closeOnEscape);
@@ -55,13 +58,18 @@ function WatchingEye({ watchers, discordAccounts }: Required<Props>) {
         <Eye className="spectator-icon" />
         <span>{count}</span>
       </span>
+      {/* Never drawn: a screen reader hears the count change, as it did before the eye was a button. */}
+      <span className="spectator-status" role="status">
+        {label}
+      </span>
       {/* Drawn over the eye and the number, and a 44px target in the stacked query, where it
           hangs below a header shorter than that while they stay centred on the header. */}
       <button
         ref={button}
         type="button"
         className="spectator-toggle"
-        aria-label={`${count} ${count === 1 ? "spectator" : "spectators"} watching`}
+        aria-label={label}
+        title={open ? undefined : `${count} watching`}
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         onClick={() => setOpen((shown) => !shown)}
