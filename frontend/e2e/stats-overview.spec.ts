@@ -2,7 +2,16 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { game, seatsOf } from "../src/stats/testGames";
 import { NARROW_PHONE } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, checkStatsPage, statsSizesFor, stubStats } from "./stats";
+import {
+  bigStatsData,
+  checkStatsPage,
+  CROSSHAIR_GAME,
+  crosshairTooltip,
+  expectTooltipInsideChart,
+  pointAt,
+  statsSizesFor,
+  stubStats,
+} from "./stats";
 
 /**
  * OVERVIEW in the browser: it fits every stats size, follows the filter, and its rating history has
@@ -127,20 +136,6 @@ test("the numbers follow the filter and the toggle", async ({ page }) => {
   }
 });
 
-/** A game as the crosshair names it: its start, then its result. */
-const GAME_TITLE = / · (Liberals|Fascists) win · /;
-
-/** The crosshair's tooltip: the game's title, then a row per shown player, their name and rating. */
-function crosshairTooltip(tooltip: Locator): Promise<{ title: string; rows: string[][] }> {
-  return tooltip.evaluate((el) => ({
-    title: el.querySelector(".line-chart-tooltip-title")?.textContent ?? "",
-    rows: Array.from(el.querySelectorAll(".line-chart-row"), (row) => [
-      row.querySelector(".line-chart-row-name")?.textContent ?? "",
-      row.querySelector(".line-chart-row-value")?.textContent ?? "",
-    ]),
-  }));
-}
-
 /** Expects the crosshair's rows to name players with whole ratings, highest first. */
 function expectRatingRows(rows: string[][], at: string): void {
   expect(rows.length, at).toBeGreaterThan(0);
@@ -168,13 +163,6 @@ function ratingHistory(page: Page) {
 
 const isPhone = () => test.info().project.name.startsWith("phone");
 
-/** Points at `x`, `y` in `chart`: a tap on a phone, a hover (or a click at the edge) on a desktop. */
-async function pointAt(chart: Locator, x: number, y: number, press = false): Promise<void> {
-  if (isPhone()) await chart.tap({ position: { x, y } });
-  else if (press) await chart.click({ position: { x, y } });
-  else await chart.hover({ position: { x, y } });
-}
-
 test("the rating history's crosshair shows every shown player's rating at a game on hover or tap", async ({ page }) => {
   test.slow();
   const data = bigStatsData();
@@ -196,8 +184,11 @@ test("the rating history's crosshair shows every shown player's rating at a game
     await expect(tooltip, at).toBeVisible();
     await expect(crosshair, at).toHaveCount(1);
     const { title, rows } = await crosshairTooltip(tooltip);
-    expect(title, at).toMatch(GAME_TITLE);
+    expect(title, at).toMatch(CROSSHAIR_GAME);
     expectRatingRows(rows, at);
+    // Ten players' rows, whole inside the chart's image: the image is tall enough for them.
+    expect(rows, at).toHaveLength(data.players.length);
+    await expectTooltipInsideChart(tooltip, chart, at);
     // A dot on every shown line at that game.
     await expect(chart.locator(".chart-marker"), at).toHaveCount(rows.length);
     // The tooltip stays inside the page.
@@ -212,6 +203,7 @@ test("the rating history's crosshair shows every shown player's rating at a game
   await pointAt(chart, narrow.width - 2, narrow.height / 2, true);
   await expect(tooltip).toBeVisible();
   expectRatingRows((await crosshairTooltip(tooltip)).rows, "at the right edge");
+  await expectTooltipInsideChart(tooltip, chart, "at the right edge");
   await checkStatsPage(page, NARROW_PHONE);
 });
 
@@ -255,7 +247,7 @@ test("the keys move the rating history's crosshair a game at a time", async ({ p
   await page.keyboard.press("ArrowRight");
   await expect(tooltip).toBeVisible();
   const first = await title();
-  expect(first).toMatch(GAME_TITLE);
+  expect(first).toMatch(CROSSHAIR_GAME);
   // A screen reader hears the game and each rating.
   const heard = (await status.textContent()) ?? "";
   expect(heard.startsWith(`${first}: `), heard).toBe(true);

@@ -79,7 +79,8 @@
 /* The details of the point or part under the pointer. Its left edge slides with the point's share
    of the plot and it moves left by as much of its own width, so it never leaves the chart. Its
    width is its text's (up to the cap), never the room left of `left`, which is none at the right
-   edge. */
+   edge. LineChart's TOOLTIP_MAX repeats the cap, and its TOOLTIP_ROW_PX this text's line, to
+   place its own tooltip: change them together. */
 .chart-tooltip {
     position: absolute;
     z-index: 2;

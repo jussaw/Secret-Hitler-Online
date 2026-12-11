@@ -96,8 +96,10 @@ export interface ChartFrameProps {
    * crosshair). An up-and-down drag still scrolls the page (pan-y), which ends the touch.
    */
   touchDrag?: boolean;
-  legend: LegendItem[];
-  tooltip: TooltipPlace | null;
+  /** The legend's entries; none (the line chart draws its own, the ACTIVITY charts' cards explain theirs). */
+  legend?: LegendItem[];
+  /** The details shown; none (the line chart draws its own tooltip). */
+  tooltip?: TooltipPlace | null;
   children: ReactNode;
 }
 
@@ -117,8 +119,8 @@ export function ChartFrame({
   onPoint,
   onLeave,
   touchDrag = false,
-  legend,
-  tooltip,
+  legend = [],
+  tooltip = null,
   children,
 }: ChartFrameProps): JSX.Element {
   const descriptionId = useId();

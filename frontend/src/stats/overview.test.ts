@@ -146,16 +146,16 @@ describe("computeOverview", () => {
     const { ratingHistory } = overview();
     expect(ratingHistory.map((line) => line.player)).toEqual([1, 2, 3, 9]);
     const ann = ratingHistory[0].points;
-    expect(ann.map((p) => [p.game, p.provisional, p.change === null])).toEqual([
-      [1, true, false],
-      [2, true, false],
-      [3, true, false],
-      [4, true, false],
-      [5, false, false],
-      [6, false, true],
+    expect(ann.map((p) => [p.game, p.provisional])).toEqual([
+      [1, true],
+      [2, true],
+      [3, true],
+      [4, true],
+      [5, false],
+      [6, false],
     ]);
-    expect(ann[0].change).toBeCloseTo(ann[0].rating - 1500);
-    expect(ann[1].change).toBeCloseTo(ann[1].rating - ann[0].rating);
+    expect(ann[0].rating).not.toBe(1500);
+    expect(ann[1].rating).not.toBe(ann[0].rating);
     // Carried flat through the game she missed.
     expect(ann[5].rating).toBe(ann[4].rating);
     // Cy starts at the first game; Bo at the fifth.

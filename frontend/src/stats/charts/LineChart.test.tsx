@@ -9,9 +9,12 @@ import {
   LINE_PADDING,
   LineChart,
   lineChartGeometry,
+  lineChartHeight,
   SERIES_COLORS,
   STAND_OUT_PX,
+  TOOLTIP_CHROME_PX,
   TOOLTIP_GAP,
+  TOOLTIP_ROW_PX,
   type LineSeries,
 } from "./LineChart";
 
@@ -96,6 +99,16 @@ const lineOpacities = () =>
 /** Each crosshair dot's key and radius. */
 const markers = () =>
   Array.from(document.querySelectorAll("circle.chart-marker"), (c) => [c.getAttribute("data-series"), Number(c.getAttribute("r"))]);
+/**
+ * Whether a focused element is focused as the keyboard focuses it (`:focus-visible`), which a
+ * click or a tap is not: jsdom works it out from the events before, so a test says.
+ */
+function focusVisible(visible: boolean) {
+  const matches = Element.prototype.matches;
+  vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector: string) {
+    return selector === ":focus-visible" ? visible : matches.call(this, selector);
+  });
+}
 const legend = () => screen.getByRole("list", { name: "Rating history legend" });
 const toggle = (name: string) => within(legend()).getByRole("button", { name });
 
@@ -371,6 +384,7 @@ describe("LineChart", () => {
   });
 
   it("hoveringOrFocusingANameMakesItsLineStandOut", () => {
+    focusVisible(true);
     draw();
     fireEvent.pointerEnter(toggle("Ann"), { pointerType: "mouse" });
     expect(lineOpacities()).toEqual([
@@ -392,6 +406,18 @@ describe("LineChart", () => {
     expect(lineOpacities()).toEqual([["1", "1"]]);
     act(() => toggle("Bo").blur());
     expect(lineOpacities()).toEqual([["1", "1"]]);
+  });
+
+  it("aNameFocusedByAPressMakesNoLineStandOut", () => {
+    // A click or a tap focuses the button too, but not as the keyboard does: its line would
+    // otherwise go on standing out after the pointer had left.
+    focusVisible(false);
+    draw();
+    act(() => toggle("Bo").focus());
+    expect(lineOpacities()).toEqual([
+      ["1", "1"],
+      ["2", "1"],
+    ]);
   });
 
   it("noLegendWhenAsked", () => {
@@ -474,6 +500,28 @@ describe("LineChart", () => {
     expect(tooltip()).toBeNull();
   });
 
+  it("escapeOnALegendButtonClearsItToo", () => {
+    draw();
+    act(() => group().focus());
+    fireEvent.keyDown(group(), { key: "ArrowRight" });
+    act(() => toggle("Ann").focus());
+    fireEvent.keyDown(toggle("Ann"), { key: "Escape" });
+    expect(tooltip()).toBeNull();
+    expect(status()).toBe("");
+    expect(toggle("Ann")).toHaveFocus();
+  });
+
+  it("theFocusLeavingTheLegendForAnotherPartOfThePageClearsIt", () => {
+    draw();
+    act(() => group().focus());
+    fireEvent.keyDown(group(), { key: "End" });
+    act(() => toggle("Ann").focus());
+    act(() => toggle("Bo").focus());
+    expect(tooltipTitle()).toBe("Game 2");
+    act(() => screen.getByRole("button", { name: "Outside" }).focus());
+    expect(tooltip()).toBeNull();
+  });
+
   it("theFocusLeavingForAnotherPartOfThePageClearsIt", () => {
     draw();
     act(() => group().focus());
@@ -487,6 +535,7 @@ describe("LineChart", () => {
   });
 
   it("theTooltipStaysInsideTheChartBesideTheCrosshairWhereItFits", () => {
+    // Until it has been measured (jsdom measures nothing) it counts as its widest, 240px.
     draw();
     const g = drawn();
     // At the left edge it stands to the crosshair's right, at the right edge to its left.
@@ -494,28 +543,38 @@ describe("LineChart", () => {
     expect(tooltip()!.style.left).toBe(`${g.xScale(0) + TOOLTIP_GAP}px`);
     expect(tooltip()!.style.transform).toBe("");
     expect(tooltip()!.style.top).toBe(`${g.top}px`);
-    expect(tooltip()!.style.maxWidth).toBe("240px");
     fireEvent.pointerMove(chart(), { clientX: g.xScale(2), clientY: 2, pointerType: "mouse" });
     expect(tooltip()!.style.left).toBe(`${g.xScale(2) - TOOLTIP_GAP}px`);
     expect(tooltip()!.style.transform).toBe("translateX(-100%)");
-    expect(tooltip()!.style.maxWidth).toBe("240px");
-    // In the middle, on the side with more room (166px on the left, 134px on the right), as wide
-    // as that room at most.
+    // In the middle of a narrow chart it fits on neither side: it slides along, as the others' do.
     fireEvent.pointerMove(chart(), { clientX: g.xScale(1), clientY: 2, pointerType: "mouse" });
-    expect(g.xScale(1)).toBe(176);
+    expect(tooltip()!.style.left).toBe("50%");
+    expect(tooltip()!.style.transform).toBe("translateX(-50%)");
+    expect(tooltip()).toHaveAttribute("aria-hidden", "true");
+    // It never takes a width of the room's: its own, so no name wraps for want of room.
+    expect(tooltip()!.style.maxWidth).toBe("");
+  });
+
+  it("withoutRoomForItWholeItStandsOnTheRoomierSideWhereEveryRowFitsOnALine", () => {
+    // Game 1 at 176 of 320px: 166px on its left and 134px on its right, neither 240px. Each row's
+    // parts: a 10px swatch, the name and a 34px rating, so a 100px name needs 144px.
+    let name = 100;
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("chart-swatch")) return 10;
+      if (this.classList.contains("line-chart-row-name")) return name;
+      if (this.classList.contains("line-chart-row-value")) return 34;
+      return 0;
+    });
+    draw();
+    fireEvent.pointerMove(chart(), { clientX: 176, clientY: 2, pointerType: "mouse" });
     expect(tooltip()!.style.left).toBe(`${176 - TOOLTIP_GAP}px`);
     expect(tooltip()!.style.transform).toBe("translateX(-100%)");
     expect(tooltip()!.style.maxWidth).toBe("166px");
-    expect(tooltip()).toHaveAttribute("aria-hidden", "true");
-  });
-
-  it("whereNeitherSideHasRoomTheTooltipSlidesAlongAsTheOthersDo", () => {
-    // 220px wide: game 1 at 126, with 116px on its left and 84px on its right.
-    widthIs(220);
-    draw();
-    fireEvent.pointerMove(chart(), { clientX: 126, clientY: 2, pointerType: "mouse" });
+    // Another game's rows, measured again: a 130px name needs 174px, which neither side has.
+    name = 130;
+    fireEvent.pointerMove(chart(), { clientX: 40, clientY: 2, pointerType: "mouse" });
+    fireEvent.pointerMove(chart(), { clientX: 176, clientY: 2, pointerType: "mouse" });
     expect(tooltip()!.style.left).toBe("50%");
-    expect(tooltip()!.style.transform).toBe("translateX(-50%)");
     expect(tooltip()!.style.maxWidth).toBe("");
   });
 
@@ -525,17 +584,39 @@ describe("LineChart", () => {
     const g = lineChartGeometry([ann, bo], 600, 236);
     fireEvent.pointerMove(chart(), { clientX: g.xScale(1), clientY: 2, pointerType: "mouse" });
     expect(tooltip()!.style.left).toBe(`${g.xScale(1) + TOOLTIP_GAP}px`);
-    expect(tooltip()!.style.maxWidth).toBe("240px");
+    expect(tooltip()!.style.transform).toBe("");
   });
 
-  it("besideTheCrosshairItIsNoWiderThanTheRoomThere", () => {
-    // 420px wide: game 1 at 226, with 216px on its left and 184px on its right.
-    widthIs(420);
+  it("theImageGrowsToHoldATooltipOfEveryLine", () => {
+    const players = (n: number): LineSeries[] =>
+      Array.from({ length: n }, (_, i) => ({ key: String(i + 1), label: `P${i + 1}`, points: [{ x: 0, y: 1500 + i }] }));
+    expect(lineChartHeight(236, 2)).toBe(236);
+    expect(lineChartHeight(236, 12)).toBe(LINE_PADDING.top + TOOLTIP_CHROME_PX + 12 * TOOLTIP_ROW_PX);
+    expect(lineChartHeight(236, 12)).toBeGreaterThan(236);
+    draw(players(12));
+    expect(chart()).toHaveAttribute("height", String(lineChartHeight(236, 12)));
+    // Hiding a line keeps the height, as it keeps the axes.
+    fireEvent.click(toggle("P1"));
+    expect(chart()).toHaveAttribute("height", String(lineChartHeight(236, 12)));
+  });
+
+  it("aTooltipTooTallForTheRoomUnderThePlotsTopMovesUp", () => {
+    let tall = 0;
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("line-chart-tooltip") ? tall : 0;
+    });
+    tall = 200;
     draw();
-    fireEvent.pointerMove(chart(), { clientX: 226, clientY: 2, pointerType: "mouse" });
-    expect(tooltip()!.style.left).toBe(`${226 - TOOLTIP_GAP}px`);
-    expect(tooltip()!.style.transform).toBe("translateX(-100%)");
-    expect(tooltip()!.style.maxWidth).toBe("216px");
+    fireEvent.pointerMove(chart(), { clientX: 40, clientY: 2, pointerType: "mouse" });
+    expect(tooltip()!.style.top).toBe(`${LINE_PADDING.top}px`);
+    // 232px tall in a 236px image: 4px from its top, so it ends at the image's foot.
+    tall = 232;
+    fireEvent.pointerMove(chart(), { clientX: 176, clientY: 2, pointerType: "mouse" });
+    expect(tooltip()!.style.top).toBe("4px");
+    // Taller than the image: from its top.
+    tall = 300;
+    fireEvent.pointerMove(chart(), { clientX: 312, clientY: 2, pointerType: "mouse" });
+    expect(tooltip()!.style.top).toBe("0px");
   });
 
   it("aFilterThatDropsTheGameDropsTheCrosshair", () => {

@@ -3,7 +3,16 @@ import type { StatsData } from "../src/stats/record";
 import { routePath } from "../src/stats/routes";
 import { LONGEST_DISCORD_NAME } from "./accounts";
 import { settle } from "./lobby";
-import { bigStatsData, checkStatsPage, statsSizesFor, stubStats } from "./stats";
+import {
+  bigStatsData,
+  checkStatsPage,
+  CROSSHAIR_GAME,
+  crosshairTooltip,
+  expectTooltipInsideChart,
+  pointAt,
+  statsSizesFor,
+  stubStats,
+} from "./stats";
 
 /**
  * PLAYERS and a player's page (Phase 22B): both fit every stats size, both have the CPU switch
@@ -150,7 +159,6 @@ test("a player page fits every stats size", async ({ page }) => {
 
 test("a player page's rating history shows a game and the rating after it on hover or tap", async ({ page }) => {
   test.slow();
-  const phone = test.info().project.name.startsWith("phone");
   await open(page, routePath({ page: "player", number: busiest }));
   const elo = page.getByRole("region", { name: "Elo", exact: true });
   const chart = elo.getByRole("img", { name: "Rating history" });
@@ -165,17 +173,14 @@ test("a player page's rating history shows a game and the rating after it on hov
     await checkStatsPage(page, size);
     await chart.scrollIntoViewIfNeeded();
     const box = (await chart.boundingBox())!;
-    const position = { x: box.width / 2, y: box.height / 2 };
-    if (phone) await chart.tap({ position });
-    else await chart.hover({ position });
+    await pointAt(chart, box.width / 2, box.height / 2);
     await expect(tooltip, at).toBeVisible();
     await expect(chart.locator(".chart-crosshair"), at).toHaveCount(1);
-    await expect(tooltip.locator(".line-chart-tooltip-title"), at).toHaveText(/ · (Liberals|Fascists) win · /);
-    const rows = await tooltip.locator(".line-chart-row").evaluateAll((all) =>
-      all.map((row) => [row.querySelector(".line-chart-row-name")?.textContent, row.querySelector(".line-chart-row-value")?.textContent])
-    );
+    const { title, rows } = await crosshairTooltip(tooltip);
+    expect(title, at).toMatch(CROSSHAIR_GAME);
     expect(rows, at).toEqual([[busiestName, expect.stringMatching(/^\d+$/)]]);
-    // The tooltip stays inside the page.
+    // The tooltip stays inside the chart, and the page.
+    await expectTooltipInsideChart(tooltip, chart, at);
     await checkStatsPage(page, size);
   }
 });

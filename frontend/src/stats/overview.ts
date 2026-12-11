@@ -66,14 +66,13 @@ export interface PowerRow {
 }
 
 /**
- * A player's rating after a counted game: `game` is the game's index in the counted games,
- * `change` null for a game they did not play (the rating carried flat), and `provisional` while
- * they have fewer than `PROVISIONAL_GAMES` counted games after it.
+ * A player's rating after a counted game: `game` is the game's index in the counted games (a game
+ * they did not play carries the rating flat), and `provisional` while they have fewer than
+ * `PROVISIONAL_GAMES` counted games after it.
  */
 export interface RatingLinePoint {
   game: number;
   rating: number;
-  change: number | null;
   provisional: boolean;
 }
 
@@ -296,9 +295,8 @@ export function computeOverview(stats: StatsContext, now: number, timeZone?: str
       let games = 0;
       for (let i = list[0].index; i < elo.history.length; i++) {
         const rating = elo.history[i].ratings.get(player) ?? before;
-        const plays = played.has(i);
-        if (plays) games++;
-        points.push({ game: i, rating, change: plays ? rating - before : null, provisional: games < PROVISIONAL_GAMES });
+        if (played.has(i)) games++;
+        points.push({ game: i, rating, provisional: games < PROVISIONAL_GAMES });
         before = rating;
       }
       return { player, points };

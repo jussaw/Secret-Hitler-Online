@@ -43,13 +43,17 @@
     font-weight: 700;
 }
 
+/* A row's parts never wrap or shrink, so LineChart reads the least width that holds every row
+   from them; the rating stands at the right. */
 .line-chart-row-name {
-    flex: 1 1 auto;
+    flex: none;
     min-width: 0;
+    white-space: nowrap;
 }
 
 .line-chart-row-value {
     flex: none;
+    margin-left: auto;
     font-variant-numeric: tabular-nums;
 }
 
