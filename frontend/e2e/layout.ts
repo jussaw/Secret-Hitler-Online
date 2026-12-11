@@ -456,3 +456,75 @@ export async function crossOntoPill(page: Page, name: string, side: string): Pro
   await page.mouse.move(to.x, to.y, { steps: Math.ceil(Math.abs(to.y - from.y) / 2) });
   return () => page.mouse.move(from.x, from.y);
 }
+
+/**
+ * What is wrong with the open watching list (#142) at the current size, as lines: the list not
+ * wholly inside the window or not over the page (the element at its middle is not its own), a row
+ * or the last line past the list's sides, a username past its pill or a pill past its row; and,
+ * scrolled to its end, its last part not in view inside it. Leaves it scrolled back to its top.
+ */
+export function watchingListProblems(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const list = document.querySelector<HTMLElement>(".watching-list");
+    if (!list) return ["no list open"];
+    const problems: string[] = [];
+    const show = (b: DOMRect) =>
+      `[${Math.round(b.left)}, ${Math.round(b.top)}, ${Math.round(b.right)}, ${Math.round(b.bottom)}]`;
+    const width = document.documentElement.clientWidth;
+    const height = document.documentElement.clientHeight;
+    const box = list.getBoundingClientRect();
+    if (box.left < 0 || box.top < 0 || box.right > width + 0.5 || box.bottom > height + 0.5) {
+      problems.push(`the list ${show(box)} is not inside the window ${width}x${height}`);
+    }
+    const middle = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+    if (!middle || !list.contains(middle)) problems.push(`the list's middle shows ${middle?.className ?? "nothing"}`);
+    const inside = (outer: DOMRect, inner: DOMRect) =>
+      inner.left >= outer.left - 0.5 && inner.right <= outer.right + 0.5;
+    for (const part of list.querySelectorAll<HTMLElement>(".watching-row, .watching-more, .watching-head")) {
+      if (!inside(box, part.getBoundingClientRect())) {
+        problems.push(`"${part.textContent?.slice(0, 20)}" ${show(part.getBoundingClientRect())} runs past the list ${show(box)}`);
+      }
+    }
+    for (const row of list.querySelectorAll<HTMLElement>(".watching-row")) {
+      const r = row.getBoundingClientRect();
+      const pill = row.querySelector(".player-discord-pill")?.getBoundingClientRect();
+      const name = row.querySelector(".player-discord-name")?.getBoundingClientRect();
+      if (!pill || !name) continue;
+      if (!inside(r, pill) || pill.top < r.top - 0.5 || pill.bottom > r.bottom + 0.5) {
+        problems.push(`${row.dataset.watcher}'s pill ${show(pill)} runs past its row ${show(r)}`);
+      }
+      if (!inside(pill, name) || name.top < pill.top - 0.5 || name.bottom > pill.bottom + 0.5) {
+        problems.push(`${row.dataset.watcher}'s username ${show(name)} runs past its pill ${show(pill)}`);
+      }
+    }
+    list.scrollTop = list.scrollHeight;
+    const last = list.lastElementChild!.getBoundingClientRect();
+    const view = list.getBoundingClientRect();
+    if (last.bottom > view.bottom + 0.5 || last.top < view.top - 0.5) {
+      problems.push(`scrolled to its end, the list ${show(view)} does not show its last part ${show(last)}`);
+    }
+    list.scrollTop = 0;
+    return problems;
+  });
+}
+
+/**
+ * The header's box, every roster row's, the boards' and the lobby's main column's, once the page
+ * has settled (after a new window size or a new page): the same two frames apart. Opening the
+ * watching list (#142) changes none of them.
+ */
+export async function settledPageBoxes(page: Page): Promise<string[]> {
+  const boxes = () =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll("header, .roster-row, #board-container, .lobby-main")).map((el) => {
+        const b = el.getBoundingClientRect();
+        return [b.left, b.top, b.right, b.bottom].map((edge) => edge.toFixed(1)).join(",");
+      })
+    );
+  for (let last = await boxes(); ; ) {
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const next = await boxes();
+    if (JSON.stringify(next) === JSON.stringify(last)) return next;
+    last = next;
+  }
+}

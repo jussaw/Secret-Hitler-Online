@@ -31,6 +31,11 @@ export const PARAM_YOU = "you";
 export const PARAM_SPECTATOR = "spectator";
 export const PARAM_SPECTATOR_COUNT = "spectatorCount";
 /**
+ * Every lobby and game packet (#142): who is watching, the signed-in watchers' names and how many
+ * it does not name (`src/spectator/watchers.ts`' `watchersOf`).
+ */
+export const PARAM_WATCHERS = "watchers";
+/**
  * In a player's /game query: a random key this page keeps for its lifetime. A reconnect that brings
  * it takes the player's name back from the page's old socket, which the server may still think is
  * live after the network dropped (it notices only at its 30 s idle timeout).
@@ -153,7 +158,8 @@ export const PARAM_BOTS = "bots";
 export const PARAM_BOT_SKILL = "botSkill";
 /**
  * Every lobby and game packet to a player or a signed-in spectator (#141): each person's Discord
- * account by the name the packet shows them by (`src/discord/discord.ts`' `discordAccountsOf`).
+ * account by the name the packet shows them by, the named watchers' too (#142)
+ * (`src/discord/discord.ts`' `discordAccountsOf`).
  */
 export const PARAM_DISCORD = "discord";
 

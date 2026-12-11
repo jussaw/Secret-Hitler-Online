@@ -10,6 +10,7 @@ import { RoundStep } from "./roundStep";
 import TermTimer from "./TermTimer";
 import SoundControl from "../sound/SoundControl";
 import SpectatorCount from "../spectator/SpectatorCount";
+import type { Watchers } from "../spectator/watchers";
 
 export type GameScreenProps = {
   gameState: GameState;
@@ -27,9 +28,12 @@ export type GameScreenProps = {
   electionTracker: number;
   /** A spectator watches: END TERM keeps its place but is hidden. */
   spectator?: boolean;
-  /** How many spectators are watching, shown in the header when above zero. */
-  spectatorCount: number;
-  /** Each seat's Discord account, by seat name, for the roster's pills (#141); none signed out. */
+  /** Who is watching: the header's eye while anyone is, which opens the list of them (#142). */
+  watchers: Watchers;
+  /**
+   * Each seat's Discord account, by seat name, for the roster's pills (#141), and each named
+   * watcher's, for the list's (#142); none signed out.
+   */
   discordAccounts?: Record<string, DiscordAccount>;
   onEndTerm: () => void;
   /** The president pauses or resumes the END TERM countdown. */
@@ -54,7 +58,7 @@ export default function GameScreen(props: GameScreenProps) {
     <div className="game-screen">
       <header className="App-header">
         SECRET-HITLER
-        <SpectatorCount count={props.spectatorCount} />
+        <SpectatorCount watchers={props.watchers} discordAccounts={props.discordAccounts} />
         <SoundControl />
       </header>
 
