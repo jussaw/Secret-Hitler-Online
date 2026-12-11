@@ -131,10 +131,12 @@ public class LobbyWatchersTest {
     }
 
     @Test
-    public void anAccountWithNoNameYetIsCountedUntilItChoosesOne() {
+    public void anAccountWithNoNameYetIsCountedOnceUntilItChoosesOne() {
         Lobby lobby = new Lobby();
         FakeSocket player = join(lobby, "Ann", 1);
         FakeSocket nameless = watch(lobby, new Lobby.Watcher(account("New"), null, ROWAN));
+        // The same account in a second tab is the same person: counted once.
+        watch(lobby, new Lobby.Watcher(account("New"), null, ROWAN));
 
         JSONObject packet = read(lobby, player);
         assertEquals(List.of(), names(packet));

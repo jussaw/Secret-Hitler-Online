@@ -1034,36 +1034,34 @@ public class Lobby implements Serializable {
     /**
      * Who is watching (#142), which every packet carries beside the spectator count: {@code names},
      * the signed-in watchers' names, each account once however many tabs it watches from, in the
-     * order it began watching; {@code unnamed}, how many spectators it does not name (signed out,
-     * or signed in as an account with no name yet); and {@code you}, the viewer's own name among
-     * them, left out when the viewer's account is not watching.
+     * order it began watching; {@code unnamed}, how many it does not name: each signed-out
+     * spectator connection, and each signed-in account with no name yet, once however many tabs;
+     * and {@code you}, the viewer's own name among them, left out when the viewer's account is not
+     * watching.
      *
-     * @param viewer the account the packet goes to, or null for a signed-out spectator.
+     * @param viewerAccount the account the packet goes to, or null for a signed-out spectator.
      */
-    private JSONObject watchersPacket(String viewer) {
+    private JSONObject watchersFor(String viewerAccount) {
         List<String> names = new ArrayList<>();
         Set<String> listed = new HashSet<>();
+        Set<String> nameless = new HashSet<>();
         String you = null;
         for (Watcher watcher : watchers.values()) {
-            if (watcher.name() != null && listed.add(watcher.accountId())) {
+            if (watcher.name() == null) {
+                nameless.add(watcher.accountId());
+            } else if (listed.add(watcher.accountId())) {
                 names.add(watcher.name());
-                if (watcher.accountId().equals(viewer)) {
+                if (watcher.accountId().equals(viewerAccount)) {
                     you = watcher.name();
                 }
             }
         }
-        int unnamed = 0;
-        for (WsContext spectator : spectators) {
-            Watcher watcher = watchers.get(spectator);
-            if (watcher == null || watcher.name() == null) {
-                unnamed++;
-            }
-        }
-        JSONObject packet = new JSONObject();
-        packet.put("names", names);
-        packet.put("unnamed", unnamed);
-        packet.put(SecretHitlerServer.PARAM_YOU, you); // org.json leaves a null out
-        return packet;
+        int signedOut = spectators.size() - watchers.size(); // every watcher is one of the spectators
+        JSONObject field = new JSONObject();
+        field.put("names", names);
+        field.put("unnamed", signedOut + nameless.size());
+        field.put(SecretHitlerServer.PARAM_YOU, you); // org.json leaves a null out
+        return field;
     }
 
     /**
@@ -1071,16 +1069,16 @@ public class Lobby implements Serializable {
      * signed-in viewer (a player, or a signed-in spectator) the Discord accounts, and sends the
      * packet.
      *
-     * @param viewer the account the packet goes to (a player's, or a signed-in spectator's), or
-     *               null for a signed-out spectator, who gets no Discord detail.
+     * @param viewerAccount the account the packet goes to (a player's, or a signed-in spectator's),
+     *                      or null for a signed-out spectator, who gets no Discord detail.
      */
-    private void send(WsContext ctx, JSONObject message, String viewer) {
+    private void send(WsContext ctx, JSONObject message, String viewerAccount) {
         // Add user icons to the update message
         JSONObject icons = new JSONObject(iconsByName());
         message.put("icon", icons);
         message.put(SecretHitlerServer.PARAM_SPECTATOR_COUNT, spectators.size());
-        message.put(SecretHitlerServer.PARAM_WATCHERS, watchersPacket(viewer));
-        if (viewer != null) {
+        message.put(SecretHitlerServer.PARAM_WATCHERS, watchersFor(viewerAccount));
+        if (viewerAccount != null) {
             message.put(SecretHitlerServer.PARAM_DISCORD, new JSONObject(discordByName()));
         }
 

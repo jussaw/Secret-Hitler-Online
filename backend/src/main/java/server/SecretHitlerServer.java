@@ -1418,17 +1418,21 @@ public class SecretHitlerServer {
             return;
         }
         if (accountId == null) {
-            watch(ctx, lobby, code, null);
+            addSpectatorTo(lobby, ctx, code, null);
             return;
         }
         // ACCOUNTS_LOCK and then the lobby's lock, as a player's join takes them.
         synchronized (ACCOUNTS_LOCK) {
-            watch(ctx, lobby, code, watcherOf(accountId)); // a database read, under no lobby's lock
+            addSpectatorTo(lobby, ctx, code, watcherOf(accountId)); // a database read, under no lobby's lock
         }
     }
 
-    /** Adds the spectator to the lobby as {@code watcher} (null for signed out), unless the sweep has closed it. */
-    private static void watch(WsConnectContext ctx, Lobby lobby, String code, Lobby.Watcher watcher) {
+    /**
+     * Adds a spectator's connection to the lobby under its lock, watching as {@code watcher} (null
+     * for signed out), and sends everyone the state; closes the connection instead if the sweep has
+     * closed the lobby.
+     */
+    private static void addSpectatorTo(Lobby lobby, WsConnectContext ctx, String code, Lobby.Watcher watcher) {
         synchronized (lobby) {
             if (lobby.isClosed()) { // the sweep took it after the lookup (#64)
                 logger.debug("Spectator " + ctx.getSessionId() + " FAILED to watch '" + code + "' (timed out)");
