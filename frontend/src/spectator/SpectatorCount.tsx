@@ -53,29 +53,32 @@ function WatchingEye({ watchers, discordAccounts }: Required<Props>) {
   }, [open]);
 
   return (
-    <div ref={root} className={"spectator-count" + (open ? " open" : "")}>
-      <span className="spectator-face" aria-hidden="true">
-        <Eye className="spectator-icon" />
-        <span>{count}</span>
-      </span>
-      {/* Never drawn: a screen reader hears the count change, as it did before the eye was a button. */}
+    <>
+      {/* Never drawn, and outside the eye, whose text stays the number: a screen reader hears the
+          count change, as it did before the eye was a button. */}
       <span className="spectator-status" role="status">
         {label}
       </span>
-      {/* Drawn over the eye and the number, and a 44px target in the stacked query, where it
-          hangs below a header shorter than that while they stay centred on the header. */}
-      <button
-        ref={button}
-        type="button"
-        className="spectator-toggle"
-        aria-label={label}
-        title={open ? undefined : `${count} watching`}
-        aria-expanded={open}
-        aria-controls={open ? listId : undefined}
-        onClick={() => setOpen((shown) => !shown)}
-      />
-      {open && <WatchingList id={listId} watchers={watchers} discordAccounts={discordAccounts} />}
-    </div>
+      <div ref={root} className={"spectator-count" + (open ? " open" : "")}>
+        <span className="spectator-face" aria-hidden="true">
+          <Eye className="spectator-icon" />
+          <span>{count}</span>
+        </span>
+        {/* Drawn over the eye and the number, and a 44px target in the stacked query, where it
+            hangs below a header shorter than that while they stay centred on the header. */}
+        <button
+          ref={button}
+          type="button"
+          className="spectator-toggle"
+          aria-label={label}
+          title={open ? undefined : `${count} watching`}
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          onClick={() => setOpen((shown) => !shown)}
+        />
+        {open && <WatchingList id={listId} watchers={watchers} discordAccounts={discordAccounts} />}
+      </div>
+    </>
   );
 }
 
