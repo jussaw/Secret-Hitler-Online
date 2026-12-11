@@ -2081,23 +2081,6 @@ keeps credit to upstream and to the board game's creators.
   taken from a scripted seven-player game at 1600x900 and at 412x915 on a phone), `pr/` (each pull
   request's before-and-after screenshots, in a folder named for its branch;
   `pr/phase-25d-ladder-balance/` holds Phase 25D's tuning log instead).
-- `.claude/skills/`: project skills. `implement-issue` (`/implement-issue N`) takes one GitHub issue
-  through the Workflow below to a pull request with green CI, which it merges for an issue labelled
-  `bug`, then checks the published image. An issue that needs design gets a pushed spec and plan and
-  a prompt for a new session instead. `implement-issues` (`/implement-issues 43 51 60`) manages a
-  batch: one subagent per issue, each running `implement-issue` on its own issue, up to three at
-  once, each with a block of ten browser-test ports the manager hands out. Issues that need design
-  are left out and offered as sessions of their own, and the issues that wait on them are left out
-  with them. A subagent merges its PR only
-  for a `bug`; any other PR the manager merges itself on the user's yes, since that yes comes to the
-  manager, and a subagent may refuse one an agent passes on.
-  `write-issue` (`/write-issue <what you saw or want>`)
-  writes one or more issues in the house style (`formats.md`), tries every bug on `development`
-  first, and posts each only once the user has read its draft and said yes. `sync-upstream`
-  (`/sync-upstream`) catches up with `upstream`: it sorts each upstream change the fork lacks
-  (port, already in the fork, or skip) for the user to approve, ports each in its own squashed PR
-  as `implement-issue` builds a fix, then records them all with a `git merge -s ours` PR merged
-  with a merge commit (Workflow), so GitHub stops counting the fork as behind.
 
 ## Commands
 
@@ -2148,10 +2131,10 @@ between games.
 - One branch per phase off an up-to-date `development` (`phase-1-housekeeping`, `phase-2-vite`, …),
   merged into `development` by pull request on the fork once every box in the phase is ticked.
 - A single issue outside a phase gets its own branch and pull request through the `implement-issue`
-  skill. Once CI is green it merges the pull request itself for an issue labelled `bug`, and any
-  other once the user says yes in chat. Several issues at once go through `implement-issues`, which
-  runs `implement-issue` for each in a subagent of its own, so each still gets its own branch and
-  pull request.
+  skill (Issue work, below). Once CI is green it merges the pull request itself for an issue
+  labelled `bug`, and any other once the user says yes in chat. Several issues at once go through
+  `implement-issues`, which runs `implement-issue` for each in a subagent of its own, so each still
+  gets its own branch and pull request.
 - Every pull request, a phase's or an issue's, is squashed into one commit on `development`: never
   a merge commit or a rebase. `development` asks for an approving review, so every merge is
   `gh pr merge --squash --admin`.
@@ -2185,15 +2168,73 @@ between games.
 - In a fork `gh` defaults to `upstream`, so pass `--repo jussaw/Secret-Hitler-Online` on every `gh`
   command. Never push to `upstream` or open pull requests against it.
 
+## Issue work
+
+The issue skills (`/implement-issue N`, `/implement-issues 43 51 60`, `/write-issue <what you saw
+or want>` and `/sync-upstream`) are user-level skills, kept outside this repo, that work in any
+repository. They take this repo's rules from this file (Commands, Deploy, Workflow, Commits and
+Constraints) and from this section, which holds what is this repo's own.
+
+- **Setup.** A new worktree runs `cd frontend && npm ci` (each worktree has its own
+  `node_modules`). Every Gradle and `npm run e2e` run has `JAVA_HOME` at an installed Java 17
+  (`ls ~/.sdkman/candidates/java`), since the Gradle wrapper fails on newer JDKs.
+- **Test port.** Browser runs serve on a port of their own: every `npx playwright` and
+  `npm run e2e` command, the Linux image's too, takes `E2E_PORT=<port>`, one from 4546 to 4999 that
+  `lsof -nP -iTCP:<port> -sTCP:LISTEN` shows free, and a batch gives each subagent a block of ten
+  from 4600. A run waits for any server on its port to answer `/ping` while it builds, so two runs
+  on one port can test each other's code without an error; one that stops at once with
+  `http://localhost:<port>/ping is already used` has found another server there.
+- **Verify.** `cd backend && ./gradlew test`, then `cd frontend && npm test -- --run && npm run
+  build`, then the browser tests: `npm run e2e -- --project=desktop` for a backend-only change; for
+  a frontend change every project whose specs cover what changed (`playwright.config.ts` lists what
+  each runs), and all four when CSS or layout changes. Playwright's Linux image (`DEVELOPMENT.md`,
+  "Browser tests on Linux") runs the `firefox` project when Firefox will not launch on the machine,
+  and the phone projects when text must fit a phone's width: CI's Linux sets each letter at a whole
+  pixel's width, so a line with little room to spare can pass on a Mac and wrap on CI. A suspected
+  flake runs with `--repeat-each=20`, on the branch and on `development`.
+- **Screenshots** (Workflow). A temporary spec, `frontend/e2e/pr-shots.spec.ts`, never committed,
+  starts with `test.skip(!process.env.PR_SHOTS)`, reaches the state (`e2e/fakeGame.ts` scripts a
+  game socket, `e2e/lobby.ts` drives a real lobby), sets each viewport itself (1600x900 in
+  `desktop` and 412x915 in `phone-412`, by `testInfo.project.name`, plus any size the issue is
+  about) and saves `docs/pr/<branch>/before-<state>-<W>x<H>.png`, then `after-…`. It runs for both
+  projects at once, so the app is built once: `PR_SHOTS=1 E2E_PORT=<port> npx playwright test
+  e2e/pr-shots.spec.ts --project=desktop --project=phone-412`. A change to no markup, CSS or text
+  the page shows, or a backend fix whose symptom cannot be staged on purpose, has none.
+- **Ask first** about stored data, the players' WebSocket protocol, or removing something players
+  use.
+- **CI and merging.** `mergeStateStatus` reads `BLOCKED` on every PR, since the review the
+  ruleset asks for never comes, and merges use `--admin` (Workflow), so the green checks are the
+  merger's to confirm. A PR for an issue labelled `bug` is merged once green without asking, any
+  other on the user's yes in chat. CI retries a failed browser test once, so a red `e2e` has failed
+  twice; `gh run download <run> --repo jussaw/Secret-Hitler-Online -n playwright-report` fetches
+  its report and traces.
+- **After a merge.** The push run on `development` runs `test` and `e2e`, then `image` and
+  `deploy (prod)`; a newer merge's run cancels one still waiting. `gh api
+  "/users/jussaw/packages/container/secret-hitler-online/versions?per_page=3"` confirms the image:
+  the version tagged `latest` carries `sha-<short>` of the merge, or of a later one.
+- **Needs design.** The spec goes in `docs/superpowers/specs/`, the plan in
+  `docs/superpowers/plans/` and a new phase in `docs/PLAN.md`, on a `phase-<n>-<topic>` branch.
+- **Issues.** Titles' areas are `frontend`, `backend`, `e2e`, `ci`, `docker` and `docs`, joined in
+  that order (`frontend, backend`), and the labels are `bug` and `enhancement`. A repro is a
+  throwaway JUnit class (`./gradlew test --tests <Class>` from `backend/`), a throwaway Vitest file
+  (`npx vitest run <file>`) or a throwaway `e2e/repro.spec.ts`. A bug seen in production was "seen
+  on the home server" (Constraints), which may run an older image than `development`.
+- **Upstream** (`ShrimpCryptid/Secret-Hitler-Online`). The fork replaced most of what upstream has
+  (Vite for Create React App, accounts, stats, the bots' levels, CI and the image, rewritten
+  pages), so a sync ports and records (Workflow) and never merges plainly. A ported bug fix gets a
+  line in the README's "Fixes for bugs carried over from upstream". The fork's own tests may lean
+  on upstream's old behaviour: when upstream stopped sending every hand to every player,
+  `SpectatorStateTest` checked that every player got the hand, and `e2e/driveGame.ts` read each
+  hand from the first seat's packets.
+
 ## Commits
 
 Conventional Commits, always with a scope: `type(scope): summary`, lowercase imperative summary,
 no trailing period, at most 72 characters. Scopes in use: `frontend`, `backend`, `docker`, `devops`
 (`devops/`), `ci`
 (CI, `.github/workflows/`), `github` (the rest of `.github/`, such as the issue templates), `plan`
-(`docs/PLAN.md` and its breakdowns), `docs` (other files under `docs/`), `skills`
-(`.claude/skills/`), and for top-level documents the file's name (`readme`, `development`,
-`claude`).
+(`docs/PLAN.md` and its breakdowns), `docs` (other files under `docs/`), and for top-level
+documents the file's name (`readme`, `development`, `claude`).
 
 ## Pointers
 
