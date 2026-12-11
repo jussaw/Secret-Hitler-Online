@@ -158,17 +158,20 @@ keeps credit to upstream and to the board game's creators.
   `RenameServerTest.theDiscordAccountsFollowARename`).
   Spectators connect with `/game?lobby=CODE&spectator=true`, with no `name` and a session only if
   they have one (checked first with `/check-login?lobby=CODE&spectator=true`). In `Lobby` they are a set
-  of connections with no seat, name or icon: never counted as users, never backed up, and they do
+  of connections with no seat or icon (a signed-in one's account and name are its `Watcher`'s,
+  above): never counted as users, never backed up, and they do
   not keep a lobby from timing out. Secrets are filtered on the server only:
   `GameToJSONConverter.convertForSpectator` sends no role, hand or peek until the game is over,
   and `convert` puts the president's hand and the peek only in the president's packet and the
   chancellor's hand only in the chancellor's (upstream's #208; `SpectatorStateTest`).
   Every command from a spectator except `ping` and `get-state` is logged and dropped, and every
   packet, lobby or game, a player's or a spectator's, carries `spectatorCount` (the spectator
-  connections) and `watchers` (#142, `PARAM_WATCHERS`, `Lobby.watchersPacket`): `names`, the
+  connections) and `watchers` (#142, `PARAM_WATCHERS`, `Lobby.watchersFor`): `names`, the
   signed-in watchers' names, each account once however many tabs it watches from, in the order it
-  began watching; `unnamed`, the spectators it does not name (signed out, or an account with no
-  name yet); and `you`, the viewer's own name among them, left out when the viewer's account is not
+  began watching; `unnamed`, those it does not name, each signed-out connection and each signed-in
+  account with no name yet, once however many tabs (the list's last line calls them all "not
+  signed in", the issue's words: a nameless account's CHOOSE A NAME opens at once in the lobby);
+  and `you`, the viewer's own name among them, left out when the viewer's account is not
   watching (a player watching from another tab is their own `you`). `Lobby.rename` renames a
   watcher in place, keeping its place in the order, and a nameless one that chooses a name joins
   `names` (`LobbyWatchersTest`, `SpectatorServerTest`,
@@ -1398,7 +1401,8 @@ keeps credit to upstream and to the board game's creators.
   server.". Signed in it is YOUR NAME: the name, a grey CHANGE NAME and "Signed in with Discord as
   rowan.d · Sign out", with the account's Discord username ("Signed in with a test account
   (test-…)" for a test account). Elsewhere the Discord username shows only to signed-in viewers:
-  on a player's stats page (Phase 28) and in the roster's rows (#141). Sign out is a button
+  on a player's stats page (Phase 28), in the roster's rows (#141) and beside a watcher's name in
+  the header's list of who is watching (#142). Sign out is a button
   drawn as a link, with a 44px target at every size whose margins take back all but its line's
   height (`lh`). After `/?signin=failed`, which `App` takes out of the address (keeping `?lobby=`),
   the card says "Signing in with Discord failed. Please try again.". JOIN needs a signed-in account
@@ -1714,14 +1718,15 @@ keeps credit to upstream and to the board game's creators.
   The eye and the number (`.spectator-face`, never pressed itself) are drawn where they always
   were, with `button.spectator-toggle` over them: the header's height, and a 44px target in the
   stacked query that hangs below a shorter header, as the speaker does; named "3 spectators
-  watching", with `aria-expanded`. A press opens `WatchingList` under it, over the page
+  watching", with `aria-expanded`, and titled "3 watching" while the list is closed. A never-drawn
+  `role="status"` (`.spectator-status`) says the same, so a screen reader hears the count change. A press opens `WatchingList` under it, over the page
   (`.watching-list`, a region "Watching", z-index 50: above the roster's pill, under the prompts'
   overlay, so nothing else moves): WATCHING and the count, a row per name, the viewer's own
   marked "(you)", each with its watcher's `DiscordPill`, a link to their profile, where the
   packet's `discord` has one (so never for a signed-out viewer), then `unnamedLine`. It is inside
   the window at every tested size, no wider than 400px, and scrolls inside itself when it is
-  longer than the room under the header. The eye again, a press outside, or Escape (which gives
-  the focus back to the eye) closes it, and the next watcher after nobody finds it closed. A
+  longer than the room under the header. The eye again, a press outside, or Escape closes it
+  (Escape gives the focus back to the eye from the list or from nowhere, never out of a prompt), and the next watcher after nobody finds it closed. A
   spectator's name is `""`, and the `spectator` cookie takes a reload straight back to
   watching. Playwright tests live in `frontend/e2e/`, in four projects: `desktop`
   (`no-scroll.spec.ts`: at `DESKTOP_SIZES` and in the `NARROW_WINDOWS` no scroll, every board at
