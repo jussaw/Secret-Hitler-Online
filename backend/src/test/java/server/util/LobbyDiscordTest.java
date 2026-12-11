@@ -96,7 +96,7 @@ public class LobbyDiscordTest {
         FakeSocket signedOut = FakeSocket.open();
         lobby.addSpectator(signedOut.ctx);
         FakeSocket signedIn = FakeSocket.open();
-        lobby.addSpectator(signedIn.ctx, true);
+        lobby.addSpectator(signedIn.ctx, new Lobby.Watcher(account("Watcher"), "Watcher", null));
         FakeSocket[] players = startGame(lobby);
 
         read(lobby, players[0]);

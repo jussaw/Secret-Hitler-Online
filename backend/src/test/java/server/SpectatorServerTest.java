@@ -9,6 +9,7 @@ import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.After;
@@ -203,6 +204,84 @@ public class SpectatorServerTest {
         assertEquals(1, player.next("lobby").getInt("spectatorCount"));
         spectator.close();
         assertEquals(0, player.next("lobby").getInt("spectatorCount"));
+    }
+
+    /** The next packet of {@code type} the socket gets whose {@code watchers} count {@code count} in all. */
+    private static JSONObject nextWatchedBy(TestSocket socket, String type, int count) throws Exception {
+        while (true) {
+            JSONObject packet = socket.next(type);
+            JSONObject watchers = packet.getJSONObject("watchers");
+            if (watchers.getJSONArray("names").length() + watchers.getInt("unnamed") == count) {
+                return packet;
+            }
+        }
+    }
+
+    /**
+     * #142: a spectator signed in on the server's own pages is named in every packet, lobby and
+     * game, to everyone; one signed out (no cookie, a junk one, or another site's page, whose
+     * account is never read) is only counted; and an account watching from two tabs is named once.
+     */
+    @Test
+    public void aSignedInSpectatorIsNamedAndASignedOutOneOnlyCounted() throws Exception {
+        boolean debug = ApplicationConfig.DEBUG;
+        ApplicationConfig.DEBUG = false; // the Origin check is on, as outside debug mode
+        try {
+            String code = "SPAI";
+            lobby(code);
+            String[] names = { "Ann", "Bob", "Cat", "Dan", "Eve" };
+            List<TestSocket> players = players(code, names);
+            String watch = "lobby=" + code + "&spectator=true";
+            TestSocket rowan = connectAs("Rowan", watch);
+            connectAs("Rowan", watch); // a second tab
+            TestSocket signedOut = connect(watch);
+            connect(watch, Map.of("Cookie", "session=junk"));
+            connect(watch, Map.of("Cookie", "session=" + accounts.session("Sly"), "Origin", "http://another.example.test"));
+
+            for (TestSocket viewer : List.of(players.get(0), rowan, signedOut)) {
+                JSONObject watchers = nextWatchedBy(viewer, "lobby", 4).getJSONObject("watchers");
+                assertEquals(List.of("Rowan"), watchers.getJSONArray("names").toList());
+                assertEquals(3, watchers.getInt("unnamed"));
+                assertEquals(viewer == rowan ? "Rowan" : null, watchers.optString("you", null));
+            }
+
+            players.get(0).send(command(code, "Ann", "start-game"));
+            for (TestSocket viewer : List.of(players.get(1), rowan, signedOut)) {
+                JSONObject watchers = viewer.nextState("CHANCELLOR_NOMINATION").getJSONObject("watchers");
+                assertEquals(List.of("Rowan"), watchers.getJSONArray("names").toList());
+                assertEquals(3, watchers.getInt("unnamed"));
+            }
+        } finally {
+            ApplicationConfig.DEBUG = debug;
+        }
+    }
+
+    /**
+     * #142: a watcher's Discord account is in the {@code discord} of every signed-in viewer's
+     * packets (a player's, a signed-in spectator's), by the name it is listed under, and in no
+     * signed-out spectator's.
+     */
+    @Test
+    public void onlySignedInViewersAreSentAWatchersDiscordAccount() throws Exception {
+        String code = "SPAJ";
+        lobby(code);
+        TestSocket ann = connectAs("Ann", "lobby=" + code);
+        String watch = "lobby=" + code + "&spectator=true";
+        String rowanSession = TestAccounts.signInWithDiscord(accounts.store(), "80351110224678912", "rowan.d",
+                "a1b2c3", "Rowan");
+        TestSocket rowan = TestSocket.connect(port, watch, rowanSession);
+        sockets.add(rowan);
+        TestSocket signedIn = connectAs("Sam", watch);
+        TestSocket signedOut = connect(watch);
+
+        for (TestSocket viewer : List.of(ann, rowan, signedIn)) {
+            JSONObject discord = nextWatchedBy(viewer, "lobby", 3).getJSONObject("discord");
+            assertEquals(Set.of("Rowan"), discord.keySet());
+            assertEquals("rowan.d", discord.getJSONObject("Rowan").getString("username"));
+        }
+        JSONObject packet = nextWatchedBy(signedOut, "lobby", 3);
+        assertEquals(Set.of("Rowan", "Sam"), Set.copyOf(packet.getJSONObject("watchers").getJSONArray("names").toList()));
+        assertFalse(packet.has("discord"));
     }
 
     @Test

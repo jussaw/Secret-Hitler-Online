@@ -57,12 +57,14 @@ public class Lobby implements Serializable {
     // The current name of each account in activeAccounts, which the lobby packet shows. A restored
     // lobby has no one in it, so names come back as players do.
     transient private ConcurrentHashMap<String, String> accountToName;
-    // Connections watching the lobby without a seat. They have no name, icon or vote, are never
+    // Connections watching the lobby without a seat. They have no seat, icon or vote, are never
     // counted as users, and are not backed up.
     transient private Set<WsContext> spectators;
-    // The spectators whose handshake was signed in, on the server's own pages: they are sent the
-    // Discord accounts, as players are (#141). Each is in spectators too.
-    transient private Set<WsContext> signedInSpectators;
+    // The account of each spectator whose handshake was signed in, on the server's own pages, in
+    // the order they began watching: they are sent the Discord accounts, as players are (#141),
+    // and every packet lists the ones with a name (#142). Each is in spectators too. A
+    // LinkedHashMap, for its order, read and changed under the lobby's lock only.
+    transient private LinkedHashMap<WsContext, Watcher> watchers;
     // The Discord account of each person in the lobby who has one (DiscordAccount.of), as their
     // latest connection read it: of each account in activeAccounts, and of each seat of the running
     // game for the whole game, as it keeps the seat (#141). A test account has none. Not backed up:
@@ -173,7 +175,7 @@ public class Lobby implements Serializable {
         activeAccounts = new ConcurrentLinkedQueue<>();
         accountToName = new ConcurrentHashMap<>();
         spectators = ConcurrentHashMap.newKeySet();
-        signedInSpectators = ConcurrentHashMap.newKeySet();
+        watchers = new LinkedHashMap<>();
         accountToDiscord = new ConcurrentHashMap<>();
         accountToRejoinKey = new ConcurrentHashMap<>();
         pendingRemovals = new ConcurrentHashMap<>();
@@ -346,12 +348,14 @@ public class Lobby implements Serializable {
     }
 
     /**
-     * Gives an account in this lobby a new name. Sends nothing: the caller sends the state.
+     * Gives an account in this lobby a new name, as a player and as a watcher (#142). Sends
+     * nothing: the caller sends the state.
      *
      * @param accountId the account to rename.
      * @param name      the new name, already checked against the name rules.
      * @return true iff the account is in the lobby (live, or inside the grace window after a
-     *         disconnect) and its name changed; false if it is not here or the name is the same.
+     *         disconnect) or watches it, and its name changed (a watcher with no name yet gets
+     *         one); false if it is in neither or the name is the same.
      * @throws IllegalArgumentException if {@code name} is null or blank. Nothing changes.
      * @throws IllegalStateException if the account has a seat in the running game. Nothing
      *                               changes.
@@ -363,11 +367,22 @@ public class Lobby implements Serializable {
         if (isSeated(accountId)) {
             throw new IllegalStateException("A seated account cannot be renamed during a game.");
         }
-        if (accountId == null || !activeAccounts.contains(accountId) || name.equals(accountToName.get(accountId))) {
+        if (accountId == null) {
             return false;
         }
-        accountToName.put(accountId, name);
-        return true;
+        boolean changed = false;
+        for (Entry<WsContext, Watcher> entry : watchers.entrySet()) {
+            Watcher watcher = entry.getValue();
+            if (watcher.accountId().equals(accountId) && !name.equals(watcher.name())) {
+                entry.setValue(watcher.named(name)); // keeps its place in the order
+                changed = true;
+            }
+        }
+        if (activeAccounts.contains(accountId) && !name.equals(accountToName.get(accountId))) {
+            accountToName.put(accountId, name);
+            changed = true;
+        }
+        return changed;
     }
 
     /** The account's live connection, or null if it has none. */
@@ -685,7 +700,26 @@ public class Lobby implements Serializable {
     }
 
     /**
-     * Adds a spectator: a connection that watches the lobby and its game without a seat.
+     * The account a signed-in spectator watches as (#142), as the server read it before the
+     * lobby's lock: its ID, its name, null until it has one, and its Discord details
+     * ({@code DiscordAccount.of}), null for none.
+     */
+    public record Watcher(String accountId, String name, DiscordAccount discord) {
+        public Watcher {
+            if (accountId == null || accountId.isBlank()) {
+                throw new IllegalArgumentException("A watcher needs an account.");
+            }
+        }
+
+        /** The same watcher under another name. */
+        Watcher named(String newName) {
+            return new Watcher(accountId, newName, discord);
+        }
+    }
+
+    /**
+     * Adds a signed-out spectator: a connection that watches the lobby and its game without a
+     * seat, counted in every packet but never named.
      *
      * @param context the websocket connection of the spectator.
      * @throws IllegalArgumentException if the connection is already a player or a spectator, or
@@ -693,17 +727,19 @@ public class Lobby implements Serializable {
      *                                  {@code addUser} throws for a connection it refuses.
      */
     synchronized public void addSpectator(WsContext context) {
-        addSpectator(context, false);
+        addSpectator(context, null);
     }
 
     /**
-     * Adds a spectator, as {@code addSpectator(context)} does.
+     * Adds a spectator, as {@code addSpectator(context)} does, watching as {@code watcher}.
      *
-     * @param signedIn whether the spectator's handshake was signed in, on the server's own pages:
-     *                 a signed-in spectator is sent the Discord accounts ({@code discord}), as
-     *                 players are, and a signed-out one never is.
+     * @param watcher the account the spectator's handshake was signed in as, on the server's own
+     *                pages, or null for none. A signed-in spectator is sent the Discord accounts
+     *                ({@code discord}), as players are, and a signed-out one never is; every
+     *                packet names a signed-in spectator with a name in {@code watchers} (#142),
+     *                and counts the rest.
      */
-    synchronized public void addSpectator(WsContext context, boolean signedIn) {
+    synchronized public void addSpectator(WsContext context, Watcher watcher) {
         if (closed) {
             throw new IllegalArgumentException("Cannot add a spectator to the lobby: " + JoinRefusal.CLOSED + ".");
         }
@@ -711,8 +747,8 @@ public class Lobby implements Serializable {
             throw new IllegalArgumentException("This websocket is already in the Lobby.");
         }
         spectators.add(context);
-        if (signedIn) {
-            signedInSpectators.add(context);
+        if (watcher != null) {
+            watchers.put(context, watcher);
         }
     }
 
@@ -726,7 +762,7 @@ public class Lobby implements Serializable {
         if (!spectators.remove(context)) {
             throw new IllegalArgumentException("Cannot remove a websocket that is not a spectator.");
         }
-        signedInSpectators.remove(context);
+        watchers.remove(context);
     }
 
     /** Returns whether the connection is a spectator of this Lobby. */
@@ -935,7 +971,8 @@ public class Lobby implements Serializable {
         } else {
             message = lobbyPacket();
         }
-        send(ctx, message, signedInSpectators.contains(ctx));
+        Watcher watcher = watchers.get(ctx);
+        send(ctx, message, watcher == null ? null : watcher.accountId());
     }
 
     /**
@@ -972,8 +1009,10 @@ public class Lobby implements Serializable {
     /**
      * The Discord accounts of the people packets name (#141), keyed by the names they show, as the
      * portraits are ({@code iconsByName}): in a game by seat name, so a seat keeps its account for
-     * the whole game, and otherwise by each account's current name. A CPU seat, a bot and a test
-     * account have none.
+     * the whole game, and otherwise by each account's current name; and those of the watchers
+     * {@code watchers} names (#142), by the name it lists them under. Names are unique across
+     * accounts, so a player who also watches is one entry. A CPU seat, a bot and a test account
+     * have none.
      */
     private Map<String, Map<String, Object>> discordByName() {
         Map<String, String> names = isInGame() ? gameSeats : accountToName;
@@ -984,21 +1023,64 @@ public class Lobby implements Serializable {
                 discord.put(entry.getValue(), account.toJson());
             }
         }
+        for (Watcher watcher : watchers.values()) {
+            if (watcher.name() != null && watcher.discord() != null) {
+                discord.putIfAbsent(watcher.name(), watcher.discord().toJson());
+            }
+        }
         return discord;
     }
 
     /**
-     * Adds the icons and the spectator count, which every packet has, and for a signed-in viewer
-     * (a player, or a signed-in spectator) the Discord accounts, and sends the packet.
+     * Who is watching (#142), which every packet carries beside the spectator count: {@code names},
+     * the signed-in watchers' names, each account once however many tabs it watches from, in the
+     * order it began watching; {@code unnamed}, how many spectators it does not name (signed out,
+     * or signed in as an account with no name yet); and {@code you}, the viewer's own name among
+     * them, left out when the viewer's account is not watching.
      *
-     * @param signedIn whether the viewer is signed in: a signed-out spectator gets no Discord detail.
+     * @param viewer the account the packet goes to, or null for a signed-out spectator.
      */
-    private void send(WsContext ctx, JSONObject message, boolean signedIn) {
+    private JSONObject watchersPacket(String viewer) {
+        List<String> names = new ArrayList<>();
+        Set<String> listed = new HashSet<>();
+        String you = null;
+        for (Watcher watcher : watchers.values()) {
+            if (watcher.name() != null && listed.add(watcher.accountId())) {
+                names.add(watcher.name());
+                if (watcher.accountId().equals(viewer)) {
+                    you = watcher.name();
+                }
+            }
+        }
+        int unnamed = 0;
+        for (WsContext spectator : spectators) {
+            Watcher watcher = watchers.get(spectator);
+            if (watcher == null || watcher.name() == null) {
+                unnamed++;
+            }
+        }
+        JSONObject packet = new JSONObject();
+        packet.put("names", names);
+        packet.put("unnamed", unnamed);
+        packet.put(SecretHitlerServer.PARAM_YOU, you); // org.json leaves a null out
+        return packet;
+    }
+
+    /**
+     * Adds the icons, the spectator count and who is watching, which every packet has, and for a
+     * signed-in viewer (a player, or a signed-in spectator) the Discord accounts, and sends the
+     * packet.
+     *
+     * @param viewer the account the packet goes to (a player's, or a signed-in spectator's), or
+     *               null for a signed-out spectator, who gets no Discord detail.
+     */
+    private void send(WsContext ctx, JSONObject message, String viewer) {
         // Add user icons to the update message
         JSONObject icons = new JSONObject(iconsByName());
         message.put("icon", icons);
         message.put(SecretHitlerServer.PARAM_SPECTATOR_COUNT, spectators.size());
-        if (signedIn) {
+        message.put(SecretHitlerServer.PARAM_WATCHERS, watchersPacket(viewer));
+        if (viewer != null) {
             message.put(SecretHitlerServer.PARAM_DISCORD, new JSONObject(discordByName()));
         }
 
@@ -1043,7 +1125,7 @@ public class Lobby implements Serializable {
         }
         String you = isInGame() ? gameSeats.get(accountId) : accountToName.get(accountId);
         message.put(SecretHitlerServer.PARAM_YOU, you);
-        send(ctx, message, true);
+        send(ctx, message, accountId);
     }
 
     /**
@@ -1083,7 +1165,7 @@ public class Lobby implements Serializable {
         activeAccounts = new ConcurrentLinkedQueue<>();
         accountToName = new ConcurrentHashMap<>();
         spectators = ConcurrentHashMap.newKeySet();
-        signedInSpectators = ConcurrentHashMap.newKeySet();
+        watchers = new LinkedHashMap<>();
         accountToDiscord = new ConcurrentHashMap<>();
         accountToRejoinKey = new ConcurrentHashMap<>();
         pendingRemovals = new ConcurrentHashMap<>();

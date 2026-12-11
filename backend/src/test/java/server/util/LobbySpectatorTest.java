@@ -112,13 +112,14 @@ public class LobbySpectatorTest {
         lobby.updateAllUsers();
 
         Set<String> expected = new HashSet<>(GameToJSONConverter.convert(lobby.game(), "P1", lobby.gameId()).keySet());
-        // A player is signed in, so their packets carry every person's Discord account (#141).
-        expected.addAll(Set.of("type", "icon", "spectatorCount", "you", "discord"));
+        // A player is signed in, so their packets carry every person's Discord account (#141), and
+        // every packet says who is watching (#142).
+        expected.addAll(Set.of("type", "icon", "spectatorCount", "watchers", "you", "discord"));
         assertEquals(expected, players.get(0).last().keySet());
         assertEquals(0, players.get(0).last().getInt("spectatorCount"));
     }
 
-    /** A signed-out spectator's packets carry no {@code you}, and no Discord account (#141). */
+    /** A signed-out spectator's packets carry no {@code you}, and no Discord account (#141), but who is watching (#142). */
     @Test
     public void aSignedOutSpectatorGetsTheSpectatorKeysPlusTheCount() {
         Lobby lobby = new Lobby();
@@ -129,7 +130,7 @@ public class LobbySpectatorTest {
         lobby.updateAllUsers();
 
         Set<String> expected = new HashSet<>(GameToJSONConverter.convertForSpectator(lobby.game(), lobby.gameId()).keySet());
-        expected.addAll(Set.of("type", "icon", "spectatorCount"));
+        expected.addAll(Set.of("type", "icon", "spectatorCount", "watchers"));
         assertEquals(expected, spectator.last().keySet());
     }
 
