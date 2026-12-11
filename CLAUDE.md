@@ -916,42 +916,50 @@ keeps credit to upstream and to the board game's creators.
   CARDS', VOTES & POWERS' and ACTIVITY's tests run on their pages, so a `value` that does not
   match its text shows),
   `charts/` (`LineChart`, the rating history of OVERVIEW and a player's page (#144, in
-  `LineChart.css`): ratings over games, a line per series dashed where a point says so,
-  `SERIES_COLORS`, `lineChartGeometry` (with `baseline`, a y the y axis always reaches, and `days`,
-  `DAY_ROOM`'s row under the plot; `xs`, every x of any line, the games the crosshair stops at) and
-  `describeLines`; a hover (mouse or pen) or a tap puts a crosshair, `.chart-crosshair`, a dashed
-  line, on the nearest game by x alone, with a dot (`.chart-marker`) on every shown line there,
-  and its tooltip (`.line-chart-tooltip`, `aria-hidden`) names the game (`title(x)`) over a row per
-  shown line with a point there, its swatch, name and `formatRating`, highest first by the rating
-  shown (`wholeRating`), then `compareNames`; it stands beside the crosshair, `TOOLTIP_GAP` from
-  it, so it never covers the crosshair's dots: on its right where it fits whole (240px) or the
-  right has more room, else on its left, as wide as that room at most, and, where the roomier side
-  has under 120px (a chart under about 290px wide), slides with the crosshair's share of the plot
-  instead, so it never leaves the chart; the line nearest the pointer at that game, within
-  `STAND_OUT_PX` (20px), stands out:
-  drawn last, its dot larger and its row bold, the others at `FADED` (0.25); away from every line
-  none does. `ChartFrame`'s `touchDrag` lets a touch's moves slide the crosshair (a vertical drag
-  still scrolls, pan-y), a press outside the chart and its legend or a mouse leaving clears it, and
-  the box (`ChartFocus`) takes the keys: ← and → a game, Home and End the first and last, Escape
-  clears it (each key cleared which line stood out), its status line the game and every row's
-  rating, and the focus going to another part of the page (not its legend) clears it. `baseline`
-  draws `.chart-baseline` dashed at that rating, and `day(x)` the days under the plot, `dayLabels`:
-  the first, middle and last games that have one (null for the player page's start), each anchored
-  inside the plot, the middle left out where it would run into another. The legend
-  (`legend={false}` for none) is a `ul` "<label> legend" of buttons A to Z, `aria-pressed` while
-  the line shows: a press hides the line or brings it back (the chart's own state, never the
-  address, so a reload shows every line; the axes stay as they were and no number changes), a
-  hidden one's name crossed out and dimmed; hovering or focusing a shown name makes its line stand
-  out; 44px targets in the stacked query; `StackedBarChart`, parts bottom-up with its own legend,
-  the hovered part outlined, `stackedBarGeometry`, `describeBars`, and its labels thinned by Phase
-  21A's `charts/labelStep.ts` when they would overlap (every few bars; the tooltip and the
-  description still name every bar); both hand-written SVG sized from their box by
-  `useChartWidth`, inside `chartParts.tsx`'s `ChartFrame`: an image described in words, the legend,
-  `touch-action: pan-y`, and the nearest point's or part's details on a hover, a pen or a tap in
-  `.chart-tooltip`, as wide as its text and sliding with the point's share of the plot, so it never
-  leaves the chart (the line chart draws its own tooltip and legend, and leaves `ChartFrame`'s
-  empty); `chartParts.tsx` also has `YAxis`, `nearest` and `px`; `axis.ts`'s `niceTicks`;
-  `charts.css`; Phase 21's charts share them all),
+  `LineChart.css`), made for ratings (`formatRating` writes each): ratings over games, a line per
+  series dashed where a point says so, `SERIES_COLORS`, `lineChartGeometry` (with `baseline`, a y
+  the y axis always reaches, and `days`, `DAY_ROOM`'s row under the plot; `xs`, every x of any
+  line, the games the crosshair stops at) and `describeLines`; the image is `height` tall (236px
+  by default), or taller where a tooltip of a row per line would not fit under the plot's top
+  (`lineChartHeight`, from `TOOLTIP_ROW_PX` and `TOOLTIP_CHROME_PX`: 276px for ten lines, and the
+  same whichever lines are hidden); a hover (mouse or pen) or a tap puts a crosshair,
+  `.chart-crosshair`, a dashed line, on the nearest game by x alone, with a dot (`.chart-marker`)
+  on every shown line there, and its tooltip (`.line-chart-tooltip`, `aria-hidden`) names the game
+  (`title(x)`) over a row per shown line with a point there, its swatch, name and `formatRating`,
+  highest first by the rating shown (`wholeRating`), then `compareNames`, each row on one line
+  (its parts never wrap or shrink, `LineChart.css`); it stands beside the crosshair, `TOOLTIP_GAP`
+  from it, so it covers none of its dots: on its right where it fits whole (charts.css' 240px),
+  else on its left, else on the roomier side as wide as the room there (its title wrapping more)
+  where that still holds its widest row (measured before the browser paints), and where neither
+  side has that room (a narrow chart, near its middle) it slides with the crosshair's share of the
+  plot instead; from the plot's top, it moves up as far as it must to end inside the image, so it
+  never leaves the chart; the line nearest the pointer at that game, within `STAND_OUT_PX` (20px),
+  stands out: drawn last, its dot larger and its row bold, the others at `FADED` (0.25); away from
+  every line none does. `ChartFrame`'s `touchDrag` lets a touch's moves slide the crosshair (a
+  vertical drag still scrolls, pan-y), a press outside the chart and its legend or a mouse leaving
+  clears it, and the box (`ChartFocus`) takes the keys: ← and → a game, Home and End the first and
+  last (`stepTo`, each key clearing which line stood out), its status line the game and every
+  row's rating; Escape, on the box or a legend button, clears it, and so does the focus going from
+  the chart or its legend to another part of the page (the chart's whole box, `.line-chart`,
+  listens). `baseline` draws `.chart-baseline` dashed at that rating, and `day(x)` the days under
+  the plot, `dayLabels`: the first, middle and last games that have one (null for the player
+  page's start), each anchored inside the plot, the middle left out where it would run into
+  another. The legend (`legend={false}` for none) is a `ul` "<label> legend" of buttons A to Z,
+  `aria-pressed` while the line shows: a press hides the line or brings it back (the chart's own
+  state, never the address, so a reload shows every line; the axes stay as they were and no
+  number changes), a hidden one's name crossed out and dimmed; hovering a shown name, or focusing
+  it from the keyboard (`:focus-visible`, so a click's or a tap's focus leaves no line standing
+  out once the pointer has gone), makes its line stand out; 44px targets in the stacked query;
+  `StackedBarChart`, parts bottom-up with its own legend, the hovered part outlined,
+  `stackedBarGeometry`, `describeBars`, and its labels thinned by Phase 21A's
+  `charts/labelStep.ts` when they would overlap (every few bars; the tooltip and the description
+  still name every bar); both hand-written SVG sized from their box by `useChartWidth`, inside
+  `chartParts.tsx`'s `ChartFrame`: an image described in words, the legend, `touch-action: pan-y`,
+  and the nearest point's or part's details on a hover, a pen or a tap in `.chart-tooltip`, as
+  wide as its text and sliding with the point's share of the plot, so it never leaves the chart
+  (`legend` and `tooltip` are optional: the line chart draws its own and passes neither);
+  `chartParts.tsx` also has `YAxis`, `nearest` and `px`; `axis.ts`'s `niceTicks`; `charts.css`;
+  Phase 21's charts share them all),
   `FilterBar` (a chip per player by name, `aria-pressed`, and the switch "Include games with
   Bots", the user's word for games with CPU players, in the lobby's grey, `greyButtons.css`'s
   `.stats-grey`, which the tabs share; controlled, so the address is the filter's only copy; in
@@ -986,8 +994,8 @@ keeps credit to upstream and to the board game's creators.
   most such wins), both with every tied player, by more counted games, then name, then number;
   the player of the month; the power ranking (`PowerRow`s: settled players ranked on rounded
   ratings, then the provisional ones unranked by rating); the rating history (a `RatingLine` per
-  player from their first counted game, a point per counted game, `change` null and the rating
-  carried flat for a game they missed, `provisional` while they have under 5 games after it); the
+  player from their first counted game, a point per counted game, the rating carried flat for a
+  game they missed, `provisional` while they have under 5 games after it); the
   headline rows (games, wins, win rate from 5 games, current and longest win streak, each player's
   games their count) and the side's wins; and the ten latest counted games, newest first. It also
   exports what RECORDS (Phase 21B) shares: `winStreaks(counted)` (each player's `PlayerStreaks`:
@@ -1079,8 +1087,8 @@ keeps credit to upstream and to the board game's creators.
   where cells are 7px or more) draw in `ChartFrame`, inside `charts/ChartFocus.tsx`'s box (a
   `role="group"` named by the chart's label that takes the focus, with the stats' focus outline,
   and a hidden `role="status"` line a screen reader hears) whose arrow keys move the details (Home
-  and End too; the heatmap's up and down a day, left and right a week), cleared when it loses the
-  focus. `tabs/ActivityTab.tsx` takes optional `now` (else the tab's first draw) and
+  and End too, `ChartFocus.tsx`'s `stepTo`, which the line chart shares; the heatmap's up and down
+  a day, left and right a week), cleared when it loses the focus. `tabs/ActivityTab.tsx` takes optional `now` (else the tab's first draw) and
   `timeZone` for its tests, memoizes both modules per counted set, and has four sections (Games,
   When, Sessions and gaps, Timing), each a heading over a grid of cards (`tabs/sectionGrid.css`,
   which RECORDS shares: columns at least 300px wide, the Germania One heading across the row;
@@ -1357,7 +1365,8 @@ keeps credit to upstream and to the board game's creators.
   and a rate below its minimum shows it and its count. With no counted games every card but
   Latest games says "No counted games yet." (Latest games too, for a player with no record at
   all). In the stacked query People's and Latest games' rows are 44px tall, and their links 44px
-  targets. `players/playerText.ts` has the words both pages share: `formatRate`, `formatPoints`
+  targets. `players/playerText.ts` has the words both pages share (OVERVIEW's rating history its
+  days too, `formatShortDate`): `formatRate`, `formatPoints`
   (signed points: `+7%`, `−3%`, `0%`), `formatShortDate` (`2 Oct`, with the year when it is not
   `now`'s, its month as `format.ts` writes it, `Sep` and not en-GB's `Sept`) and
   `formatLastPlayed`, each date in the zone it is passed, the viewer's by default.
@@ -1949,7 +1958,9 @@ keeps credit to upstream and to the board game's creators.
   `firefox`'s `testMatch` takes them) share `e2e/stats.ts`: `statsSizes` (`DESKTOP_SIZES`,
   `SQUARE_DESKTOPS`, the `NARROW_WINDOWS` and `PHONE_SIZES`, 360x740, 412x915 and 320x568) and
   `statsSizesFor(project, viewport)` (all of them in `desktop` and `firefox`, the project's own
-  viewport on a phone, and 320x568 too in `phone-360`), `stubStats(page, data)` (routes
+  viewport on a phone, and 320x568 too in `phone-360`), the rating history's `CROSSHAIR_GAME`,
+  `crosshairTooltip`, `pointAt` (a tap in the phone projects, a hover in the others) and
+  `expectTooltipInsideChart`, `stubStats(page, data)` (routes
   `/api/stats/games`), `bigStatsData()` (the same 400 games on every call, from a seeded generator:
   players 1 to 10 named `WWWWWWWWWW01` to `WWWWWWWWWW10`, `big-001` to `big-400` four an evening
   every third or fourth evening from 6 Oct 2025, sizes cycling 5 to 10, one or two CPU seats in
@@ -2001,8 +2012,9 @@ keeps credit to upstream and to the board game's creators.
   two days after its last game (twelve-character leaders, CPU games off and on), that its numbers
   follow the chips, the CPU switch, back and a fresh load, and that a hover or a tap on the rating
   history puts a crosshair on a game, its tooltip naming the game and every shown player's rating,
-  highest first, with a dot per row, the 1500 line and three days under the plot, inside the page
-  at every size and at the right edge of a 320px phone too; that a legend press hides a line (gone
+  highest first (all ten players'), with a dot per row, the 1500 line and three days under the
+  plot, the tooltip whole inside the chart's image (`expectTooltipInsideChart`) and the page at
+  every size and at the right edge of a 320px phone too; that a legend press hides a line (gone
   from the crosshair's rows, the page still fitting) and another brings it back; that the keys
   move it (`desktop` and `firefox`); and that a tap outside clears it (the phones). `stats-games.spec.ts` follows the login page's header to the stats (same tab), checks the
   lobby has no stats link and that GAMES' and PLAYERS' old addresses (`/stats/games…`,
@@ -2072,7 +2084,7 @@ keeps credit to upstream and to the board game's creators.
   `cpu=1` to the address and counts the CPU games the header's `+N` left out, and that All N
   games keeps a space before its arrow on phones; and that a hover or a tap on the Elo card's
   chart names a game and the player's rating after it, with no legend, the 1500 line and three
-  days under it, inside the page at every `statsSizesFor` size. Phase 28's cases: with `/api/stats/discord`
+  days under it, inside the chart and the page at every `statsSizesFor` size. Phase 28's cases: with `/api/stats/discord`
   routed to every player with `e2e/accounts.ts`' `LONGEST_DISCORD_NAME` and a `data:` picture
   (Discord's image server aborted), the busiest player's page shows the pill, linking to their
   profile, with the line outside `.player-title`, and at every `statsSizesFor` size passes
