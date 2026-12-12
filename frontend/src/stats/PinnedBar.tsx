@@ -4,7 +4,7 @@ import { usePhoneLayout } from "../game/phoneLayout";
 import { useSlideAway } from "../pinned/useSlideAway";
 import "./PinnedBar.css";
 
-/** The slot under the site header that a page's bar is drawn in (StatsApp's `div.stats-bar-slot`). */
+/** The slot under the site header that holds a page's bar (StatsApp's `div.stats-bar-slot`). */
 export const PinnedSlotContext = createContext<HTMLElement | null>(null);
 
 /** What a bar's contents can ask of it: a hold through a scroll the page is about to make. */
@@ -26,7 +26,7 @@ const TEXT_TYPES = new Set(["text", "search", "email", "url", "tel", "password",
  * keyboard), or a keyboard's (`:focus-visible`), never a tap on a button or a switch, which would
  * otherwise hold the bar until the next tap elsewhere.
  */
-function isKeyboardFocus(el: EventTarget | null): boolean {
+function keepsBarShown(el: EventTarget | null): boolean {
   if (!(el instanceof Element)) return false;
   if (el instanceof HTMLTextAreaElement) return true;
   if (el instanceof HTMLInputElement && TEXT_TYPES.has(el.type)) return true;
@@ -54,7 +54,7 @@ export function PinnedBar({ children, keepShown = false, className }: PinnedBarP
   const { hidden, hold } = useSlideAway(band, { enabled: phone, keepShown: keepShown || focused });
   const bar = useMemo(() => ({ hold }), [hold]);
 
-  const onFocus = useCallback((event: FocusEvent) => setFocused(isKeyboardFocus(event.target)), []);
+  const onFocus = useCallback((event: FocusEvent) => setFocused(keepsBarShown(event.target)), []);
   const onBlur = useCallback((event: FocusEvent) => {
     const next = event.relatedTarget;
     // Focus moving within the band is followed by its own focus event.

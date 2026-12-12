@@ -60,7 +60,7 @@ it("settles where Firefox's layout snaps it, its height changing a hair with its
   expect(wrapper.style.visibility).toBe("");
 });
 
-it("keepsClearOfThePinnedHeader", () => {
+it("keeps clear of the pinned header", () => {
   // A row whose pill, 100px tall, has no room below it in the 260px window, and above it would
   // reach over a pinned header 60px tall: it opens on the side with more room (below: 104px,
   // above: 70px), not over the header. With no header pinned it opens above, as before.

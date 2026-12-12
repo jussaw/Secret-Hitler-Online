@@ -27,12 +27,13 @@ const samePlace = (a: Place | null, b: Place) =>
 
 /**
  * A roster row's Discord pill on a phone's compact rows (#141), drawn in the row it belongs to;
- * fixed to the window, so no column or card clips it. It is no link, and screen readers skip it,
- * as the row's name is described with the account (RosterRow). It measures the row and the drawn
- * pill, which is the wrapper's whole box, before each paint, and again when the window scrolls or
- * changes size, and stands where `placePill` says, below or above the row and clear of the pinned
- * header (`--page-header-height`), its caret pointing at the row. A bridge, part of the pill, covers the gap to the row (`pillBridge`), so a mouse on its
- * way to the pill (a short window's compact rows) never leaves the row for another one.
+ * fixed to the window, so no column or card clips it. It is no link, and screen readers skip it, as
+ * the row's name is described with the account (RosterRow). It measures the row and the drawn pill,
+ * which is the wrapper's whole box, before each paint, and again when the window scrolls or changes
+ * size, and stands where `placePill` says, below or above the row and clear of the pinned header
+ * (`--page-header-height`), its caret pointing at the row. A bridge, part of the pill, covers the
+ * gap to the row (`pillBridge`), so a mouse on its way to the pill (a short window's compact rows)
+ * never leaves the row for another one.
  */
 export default function RosterPill({ account }: { account: DiscordAccount }) {
   const box = useRef<HTMLDivElement>(null);

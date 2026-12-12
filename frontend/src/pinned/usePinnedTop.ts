@@ -3,8 +3,8 @@ import { watchSize } from "../custom-alert/watchSize";
 
 /**
  * The height of what is pinned at the top of the page (the header, and on the stats pages the bar
- * under it), in px on the document's root. `App.css` gives `html` `scroll-padding-top` from it, so a
- * scroll into view, a keyboard focus and an in-page link land below what is pinned.
+ * under it), in px on the document's root. `App.css` gives `html` `scroll-padding-top` from it, so
+ * a scroll into view, a keyboard focus and an in-page link land below what is pinned.
  */
 export const PINNED_TOP = "--pinned-top";
 /** The pinned header's height alone, in px on the document's root: the roster pill keeps below it. */
@@ -16,7 +16,7 @@ export const PAGE_HEADER_HEIGHT = "--page-header-height";
  * mounted, measured before the first paint and again whenever either changes size, and removes both
  * on unmount. A transform does not change either: a bar slid away keeps its height in
  * `--pinned-top`, so a scroll into view never lands under it when it comes back. Imports nothing
- * from the stats, which use it too: the lobby, the game and the login page pin their headers with it.
+ * from the stats, which use it as the lobby, the game and the login page do, to pin their tops.
  */
 export function usePinnedTop(ref: RefObject<HTMLElement>): void {
   useLayoutEffect(() => {

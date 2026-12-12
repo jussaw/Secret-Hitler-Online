@@ -1,5 +1,5 @@
-/* A player's page: the CPU switch, the header across the page, then the cards in a grid of
-   columns at least 18em wide (one on phones, three on wide desktops). App.css styles every h1, p,
+/* A player's page: the header across the page, then the cards in a grid of columns at least 18em
+   wide (one on phones, three on wide desktops); the CPU switch is in the pinned bar (PinnedBar). App.css styles every h1, p,
    a and table cell's text, so these set their own sizes, alignment and margins, and every grid or
    flex child has min-width: 0, so a twelve-character name of wide letters wraps inside its column
    (PlayerName wraps anywhere) instead of widening the page. */

@@ -33,16 +33,18 @@ export interface SlideAway {
 export function useSlideAway(ref: RefObject<HTMLElement>, options: SlideAwayOptions): SlideAway {
   const { enabled, keepShown = false } = options;
   const [hidden, setHidden] = useState(false);
-  const shown = useRef({ hidden: false });
+  // `hidden` as last set, read without waiting for a render, so each change renders once.
+  const away = useRef(false);
   // The last position read, where the scroll last turned, and which way it was going.
   const track = useRef({ last: 0, turn: 0, direction: 0 });
   const held = useRef<ReturnType<typeof setTimeout> | null>(null);
   const kept = useRef(keepShown);
   kept.current = keepShown;
 
-  const show = useCallback((next: boolean) => {
-    if (shown.current.hidden === next) return;
-    shown.current.hidden = next;
+  /** Slides the band away (true) or back (false), rendering only on a change. */
+  const slideAway = useCallback((next: boolean) => {
+    if (away.current === next) return;
+    away.current = next;
     setHidden(next);
   }, []);
 
@@ -61,20 +63,20 @@ export function useSlideAway(ref: RefObject<HTMLElement>, options: SlideAwayOpti
 
   const hold = useCallback(() => {
     if (held.current !== null) clearTimeout(held.current);
-    show(false);
+    slideAway(false);
     release();
-  }, [release, show]);
+  }, [release, slideAway]);
 
   // Kept shown: shown at once, and a hide afterwards needs a new move down from where it ended.
   useEffect(() => {
     if (!keepShown) return;
-    show(false);
+    slideAway(false);
     restart();
-  }, [keepShown, restart, show]);
+  }, [keepShown, restart, slideAway]);
 
   useEffect(() => {
     if (!enabled) {
-      show(false);
+      slideAway(false);
       return undefined;
     }
     restart();
@@ -99,13 +101,13 @@ export function useSlideAway(ref: RefObject<HTMLElement>, options: SlideAwayOpti
         at.direction = direction;
       }
       at.last = y;
-      if (y <= band + SLIDE_DOWN_PX) show(false);
-      else if (direction > 0 && y - at.turn >= SLIDE_DOWN_PX) show(true);
-      else if (direction < 0 && at.turn - y >= SLIDE_UP_PX) show(false);
+      if (y <= band + SLIDE_DOWN_PX) slideAway(false);
+      else if (direction > 0 && y - at.turn >= SLIDE_DOWN_PX) slideAway(true);
+      else if (direction < 0 && at.turn - y >= SLIDE_UP_PX) slideAway(false);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, [enabled, ref, release, restart, show]);
+  }, [enabled, ref, release, restart, slideAway]);
 
   useEffect(
     () => () => {

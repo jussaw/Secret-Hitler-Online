@@ -32,7 +32,7 @@ function game(i: number): GameRecord {
 
 const DATA = makeData(Array.from({ length: 45 }, (_, i) => game(i + 1)));
 
-/** Renders GAMES at `/games<search>`, under the stats' pinned slot, in place of anything rendered before. */
+/** Renders GAMES at `/games<search>` under the stats' pinned slot, in place of what came before. */
 function open(search = "", data = DATA) {
   cleanup();
   history.pushState(null, "", `/games${search}`);
@@ -65,7 +65,7 @@ describe("GamesPage", () => {
     vi.restoreAllMocks();
   });
 
-  it("theFilterIsPinned", () => {
+  it("the filter is pinned", () => {
     open();
     const filter = screen.getByRole("region", { name: "Filter games" });
     expect(filter.closest(".pinned-bar")).not.toBeNull();

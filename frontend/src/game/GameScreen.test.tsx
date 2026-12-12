@@ -194,7 +194,7 @@ test("the header shows no count when nobody watches", () => {
   expect(screen.queryByRole("button", { name: /watching/ })).toBeNull();
 });
 
-test("theSpeakerFollowsTheHeader", () => {
+test("the speaker follows the header", () => {
   // The speaker is fixed over the header's right end, after it rather than in it, so the header
   // can be pinned under a prompt's overlay while the speaker stays above it.
   renderScreen({ watchers: { names: ["Rowan"], you: null, unnamed: 1 } });

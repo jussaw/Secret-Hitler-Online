@@ -80,7 +80,7 @@ test("the header is the site's, with PLAY the page you are on", () => {
   for (const link of within(nav).getAllByRole("link")) expect(link).not.toHaveAttribute("target");
 });
 
-test("pinsItsHeader", () => {
+test("pins its header", () => {
   // The header stays at the top as the page scrolls; its height goes on the document's root, for
   // scroll-padding-top and the roster pill, while the page is shown.
   renderLogin();

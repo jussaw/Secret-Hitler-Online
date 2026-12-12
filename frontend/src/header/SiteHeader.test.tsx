@@ -21,7 +21,7 @@ describe("SiteHeader", () => {
     document.body.innerHTML = "";
   });
 
-  it("forwardsItsRef", () => {
+  it("forwards its ref", () => {
     const ref = createRef<HTMLElement>();
     render(<SiteHeader ref={ref} current="play" />);
     expect(ref.current).toBe(screen.getByRole("banner"));

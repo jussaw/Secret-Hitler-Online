@@ -597,7 +597,7 @@ describe("LobbyScreen", () => {
     expect(within(header as HTMLElement).getByRole("region", { name: "Watching" })).toHaveTextContent("Rowan");
   });
 
-  it("theSpeakerFollowsTheHeader", () => {
+  it("the speaker follows the header", () => {
     // The speaker is fixed over the header's right end, after it rather than in it, so the header
     // can be pinned under a prompt's overlay while the speaker stays above it.
     renderLobby({ watchers: { names: ["Rowan"], you: null, unnamed: 1 } });

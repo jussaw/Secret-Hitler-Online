@@ -114,7 +114,7 @@ describe("StatsApp", () => {
     }
   });
 
-  it("pinsTheHeaderAndAnEmptySlot", async () => {
+  it("pins the header and an empty slot", async () => {
     stubFetch(json(data));
     const { container } = openAt("/stats");
     await overviewTab();
@@ -124,7 +124,7 @@ describe("StatsApp", () => {
     expect(top.nextElementSibling).toBe(container.querySelector("main.stats-main"));
   });
 
-  it("aGamesPageLeavesNoBarBehind", async () => {
+  it("GAMES leaves no bar behind for a game's page", async () => {
     stubFetch(json(data));
     const { container } = openAt("/games");
     expect(await screen.findByText("25 games recorded · showing 1–20")).toBeInTheDocument();

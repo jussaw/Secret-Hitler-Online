@@ -34,7 +34,7 @@ describe("placePill", () => {
     expect(placement).toEqual({ side: "above", left: 31, top: 690 - PILL_GAP - 44, caret: 60 });
   });
 
-  it("opensAboveOnlyWhereItClearsTheHeader", () => {
+  it("opens above only where it clears the header", () => {
     // A pinned header 60px tall: above the row the pill still clears it, by the margin.
     const placement = placePill(row(6, 690, 170, 26), { width: 120, height: 44 }, VIEW, 60);
     expect(placement).toEqual({ side: "above", left: 31, top: 690 - PILL_GAP - 44, caret: 60 });
@@ -43,7 +43,7 @@ describe("placePill", () => {
     expect(edge).toMatchObject({ side: "above", top: 60 + PILL_MARGIN });
   });
 
-  it("opensOnTheSideWithMoreRoom", () => {
+  it("opens on the side with more room where it fits on neither", () => {
     // A short window with a pinned header: the pill fits neither below the row nor above it under
     // the header, so it opens where there is more room, below on a tie.
     const short = { width: 360, height: 200 };
