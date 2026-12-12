@@ -1,0 +1,59 @@
+/* A page's bar, pinned under the site header (PinnedBar, in StatsApp.css's .stats-top): one look
+   for every stats page's bar. The band is as wide as the window, in the cards' dark colour with a
+   soft shadow under it, and its content stands in .stats-main's column (at most 1100px wide, 16px
+   in, 8px on phones). It is under the header (StatsApp.css gives the header z-index 1 in
+   .stats-top) and takes presses, which .stats-top itself does not. */
+.pinned-bar {
+    position: relative;
+    z-index: 0;
+    box-sizing: border-box;
+    width: 100%;
+    background-color: var(--backgroundDark);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+    pointer-events: auto;
+    transition: transform 200ms ease-out;
+}
+
+/* Slid away on a phone (useSlideAway): up under the header, its shadow gone with it, which would
+   otherwise show below the header. Its slot keeps its height, so --pinned-top does too. */
+.pinned-bar.is-hidden {
+    transform: translateY(-100%);
+    box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pinned-bar {
+        transition: none;
+    }
+}
+
+.pinned-bar-inner {
+    box-sizing: border-box;
+    width: min(100%, 1100px);
+    margin: 0 auto;
+    padding: 8px 16px;
+}
+
+/* The stats' filter (FilterBar.css) loses its own dark box inside the band, which is the box. */
+.stats-screen .pinned-bar .filter-bar {
+    background-color: transparent;
+    border-radius: 0;
+    padding: 0;
+}
+
+/* Phones (the game's phone-only query): a narrower margin, as .stats-main's, and a band never
+   taller than the window under the header, scrolling inside itself if what it holds is (GAMES'
+   filter at 320x568). Sideways it hides, never scrolls, so the page check excuses nothing in it.
+   Desktop and tall windows leave its overflow alone, so a panel can hang below it over the page. */
+@media ((max-width: 768px) or (aspect-ratio < 5/4) or (max-height: 500px)) and (not ((min-width: 700px) and (aspect-ratio < 5/4))) {
+    .pinned-bar {
+        max-height: calc(100dvh - var(--page-header-height, 0px));
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .pinned-bar-inner {
+        padding: 8px;
+    }
+}
