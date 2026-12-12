@@ -1326,7 +1326,7 @@ Issue #140, first part. Its branch starts from the plans' commit on 29B's branch
 
 **Phase 29A acceptance**
 
-- [ ] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects, the phones' also with Linux fonts
+- [x] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects, the phones' also with Linux fonts
 - [ ] PR merged into `development`
 
 ---
