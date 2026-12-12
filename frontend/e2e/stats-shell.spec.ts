@@ -124,12 +124,12 @@ test("bigStatsData() is a valid response", () => {
 
 test("the page check catches what it should", async ({ page }) => {
   desktopOnly();
-  const at = async (width: number, height: number, body: string) => {
+  const at = async (width: number, height: number, body: string, scope?: string) => {
     await page.setViewportSize({ width, height });
     await page.setContent(`
       <style>html, body { margin: 0; overflow-x: clip; } p { margin: 0; font-size: 16px; }</style>
       <div class="stats-screen"><main class="stats-main">${body}</main></div>`);
-    return statsPageProblems(page);
+    return statsPageProblems(page, scope);
   };
   const wide = `<div id="wide" style="width: 2000px; height: 10px"></div>`;
 
@@ -147,6 +147,35 @@ test("the page check catches what it should", async ({ page }) => {
       <div class="stats-screen"><main class="stats-main" style="overflow-y: auto">${wide}</main></div>`);
     expect((await statsPageProblems(page)).sideways.join(" "), "a wide div in a vertical scroller").toContain(
       "div#wide"
+    );
+
+    // A scope: the elements past the window's edges are looked for inside it and the pinned top
+    // only, while the page's own sideways scroll counts wherever it comes from.
+    const parts = (inside: string, outside: string) =>
+      `<section id="inside">${inside}</section><section id="outside">${outside}</section>`;
+    expect((await at(width, height, parts("<p>Fits.</p>", wide), "#inside")).sideways, "a wide div outside the scope").toEqual(
+      []
+    );
+    expect((await at(width, height, parts("<p>Fits.</p>", wide))).sideways.join(" "), "no scope").toContain("div#wide");
+    expect((await at(width, height, parts(wide, "<p>Fits.</p>"), "#inside")).sideways.join(" "), "inside it").toContain(
+      "div#wide"
+    );
+    // A page without App.css's clip scrolls sideways itself, which counts whatever the scope.
+    await page.setContent(`
+      <style>html, body { margin: 0; } p { margin: 0; font-size: 16px; }</style>
+      <div class="stats-screen"><main class="stats-main">${parts("<p>Fits.</p>", wide)}</main></div>`);
+    expect((await statsPageProblems(page, "#inside")).sideways, "the page scrolls sideways").toEqual([
+      expect.stringMatching(/^scrollWidth \d+$/),
+    ]);
+    await page.setContent(`
+      <style>html, body { margin: 0; overflow-x: clip; }</style>
+      <div class="stats-screen"><div class="stats-top"><div id="bar" style="width: 2000px; height: 10px"></div></div>
+      <main class="stats-main"><section id="inside"><p>Fits.</p></section></main></div>`);
+    expect((await statsPageProblems(page, "#inside")).sideways.join(" "), "the pinned top is in every scope").toContain(
+      "div#bar"
+    );
+    await expect(statsPageProblems(page, "#nowhere"), "a scope that matches nothing").rejects.toThrow(
+      "no element matches the scope #nowhere"
     );
   }
 
@@ -172,9 +201,9 @@ test("the page check catches what it should", async ({ page }) => {
 
   // A ranked table past its card's content box: the card is 300px wide with 16px of padding and a
   // 2px border each side, so its content box is 264px wide, from 18px to 282px.
-  const card = (table: string) => `
+  const card = (table: string, title = `<h3 class="stats-card-title">Wins</h3>`) => `
     <section class="stats-card" style="box-sizing: border-box; width: 300px; padding: 12px 16px; border: 2px solid">
-      <h3>Wins</h3>${table}
+      ${title}${table}
     </section>`;
   const ranked = (width: number, style = "") =>
     `<table class="ranked-table" style="width: ${width}px; border-collapse: collapse; ${style}"><tr><td>Ann</td></tr></table>`;
@@ -192,6 +221,20 @@ test("the page check catches what it should", async ({ page }) => {
     expect(scrolls.sideways, "inside a box that scrolls sideways").toEqual([]);
     expect((await at(width, height, card(ranked(400, "display: none")))).outsideCards, "a hidden table").toEqual([]);
     expect((await at(width, height, ranked(400))).outsideCards, "a table in no card").toEqual([]);
+    expect(
+      (await at(width, height, card(ranked(270), `<h4 class="stats-card-title">Wins</h4>`))).outsideCards,
+      "a card whose title is an h4"
+    ).toEqual(["Wins: [18.0, 288.0] outside [18.0, 282.0]"]);
+    const scoped = (inside: string, outside: string) =>
+      `<section id="inside">${inside}</section><section id="outside">${outside}</section>`;
+    expect(
+      (await at(width, height, scoped(card(ranked(270)), "<p>Fits.</p>"), "#inside")).outsideCards,
+      "a table over its card's padding inside the scope"
+    ).toEqual(["Wins: [18.0, 288.0] outside [18.0, 282.0]"]);
+    expect(
+      (await at(width, height, scoped("<p>Fits.</p>", card(ranked(270))), "#inside")).outsideCards,
+      "one outside the scope"
+    ).toEqual([]);
   }
 });
 

@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { routePath } from "../src/stats/routes";
 import { NARROW_PHONE } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, checkStatsPage, STACKED_QUERY, stubStats } from "./stats";
+import { bigStatsData, card, checkStatsPage, STACKED_QUERY, stubStats } from "./stats";
 
 /**
  * The sortable tables in the browser (#109): a ranked card's heads sort its rows while every rank
@@ -12,6 +12,9 @@ import { bigStatsData, checkStatsPage, STACKED_QUERY, stubStats } from "./stats"
  * That every ranked table stays inside its card at every stats size is `checkStatsPage`'s, which
  * every tab's own spec runs.
  */
+
+/** The part of the page the sorted tables' checks and card look-ups look inside. */
+const SCOPE = ".stats-main";
 
 const data = bigStatsData();
 
@@ -25,7 +28,6 @@ async function open(page: Page, path: string): Promise<void> {
   await settle(page);
 }
 
-const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 const head = (table: Locator, name: string) => table.getByRole("columnheader", { name, exact: true });
 const headButton = (table: Locator, name: string) => head(table, name).getByRole("button");
 /** The stacked query matches (phones, tall and narrow windows): a ranked card's count is under the name. */
@@ -71,7 +73,7 @@ function nonDecreasing(values: (number | null)[]): boolean {
 
 test("a ranked card's heads sort it and its ranks stay", async ({ page }) => {
   await open(page, routePath({ page: "tab", tab: "overview" }));
-  const table = card(page, "Win rate").locator("table.ranked-table");
+  const table = card(page, "Win rate", SCOPE).locator("table.ranked-table");
   await expect(head(table, "Rank")).toHaveAttribute("aria-sort", "ascending");
   const opening = await ranks(table);
   expect(opening.length, "rows").toBeGreaterThan(1);
@@ -136,7 +138,7 @@ test("a ranked card's heads sort it and its ranks stay", async ({ page }) => {
 
 test("the power ranking sorts by Elo", async ({ page }) => {
   await open(page, routePath({ page: "tab", tab: "overview" }));
-  const table = card(page, "Power ranking").locator("table.power-ranking");
+  const table = card(page, "Power ranking", SCOPE).locator("table.power-ranking");
   await headButton(table, "Elo").click();
   await expect(head(table, "Elo")).toHaveAttribute("aria-sort", "descending");
   const elo = await numbers(table, "ranked-value");
@@ -147,7 +149,7 @@ test("the power ranking sorts by Elo", async ({ page }) => {
 
 test("a best week sorts by player", async ({ page }) => {
   await open(page, routePath({ page: "tab", tab: "records" }));
-  const table = card(page, "Most wins in a week").locator("table.ranked-table");
+  const table = card(page, "Most wins in a week", SCOPE).locator("table.ranked-table");
   await headButton(table, "Player").click();
   await expect(head(table, "Player")).toHaveAttribute("aria-sort", "ascending");
   const shown = await names(table);
@@ -159,7 +161,7 @@ test("Enter and Space on a focused head sort it", async ({ page }) => {
   const project = test.info().project.name;
   test.skip(project !== "desktop" && project !== "firefox", "a keyboard's matter");
   await open(page, routePath({ page: "tab", tab: "overview" }));
-  const table = card(page, "Win rate").locator("table.ranked-table");
+  const table = card(page, "Win rate", SCOPE).locator("table.ranked-table");
   const games = headButton(table, "Games");
   // From the card's first head, Tab along its heads to Games (Player and Win rate come first).
   await headButton(table, "Rank").focus();
@@ -179,10 +181,10 @@ test("a sorted ranked card still fits", async ({ page }) => {
   await page.setViewportSize(NARROW_PHONE);
   await open(page, routePath({ page: "tab", tab: "overview" }));
   // Its count column gives way to the line under the name on a phone, so it sorts by its value.
-  const table = card(page, "Win rate").locator("table.ranked-table");
+  const table = card(page, "Win rate", SCOPE).locator("table.ranked-table");
   await headButton(table, "Win rate").click();
   await expect(head(table, "Win rate")).toHaveAttribute("aria-sort", "descending");
-  await checkStatsPage(page, NARROW_PHONE);
+  await checkStatsPage(page, NARROW_PHONE, SCOPE);
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -276,7 +278,7 @@ function ringPast(button: Locator): Promise<string[]> {
 
 test("a split table's heads sort it, its dashes last", async ({ page }) => {
   await open(page, routePath({ page: "tab", tab: "roles" }));
-  const table = card(page, "Role split table").locator("table.split-table");
+  const table = card(page, "Role split table", SCOPE).locator("table.split-table");
   await expect(head(table, "Player")).toHaveAttribute("aria-sort", "ascending");
   const opening = await splitPlayers(table);
   expect(opening.length, "rows").toBeGreaterThan(1);
@@ -304,7 +306,7 @@ test("a split table's heads sort it, its dashes last", async ({ page }) => {
 test("a side's head keeps its colour", async ({ page }) => {
   const project = test.info().project.name;
   await open(page, routePath({ page: "tab", tab: "roles" }));
-  const table = card(page, "Role split table").locator("table.split-table");
+  const table = card(page, "Role split table", SCOPE).locator("table.split-table");
   const liberal = headButton(table, "Liberal");
   const hitler = headButton(table, "Hitler");
   // The side's colours, which the heads' words are drawn in (the buttons' own colour, as the words
@@ -337,7 +339,7 @@ test("a held head's focus ring stays inside its region", async ({ page }) => {
   const project = test.info().project.name;
   test.skip(project !== "desktop" && project !== "firefox", "a keyboard's matter");
   await open(page, routePath({ page: "tab", tab: "roles" }));
-  const region = card(page, "Role split table");
+  const region = card(page, "Role split table", SCOPE);
   const player = headButton(region.locator("table.split-table"), "Player");
   await region.focus();
   await page.keyboard.press("Tab");
@@ -376,7 +378,7 @@ test("the heads' focus rings stay inside their buttons where heads are tightened
   ] as const;
   for (const { tab, region: name, second, last, heads } of cases) {
     await open(page, routePath({ page: "tab", tab }));
-    const region = card(page, name);
+    const region = card(page, name, SCOPE);
     const table = region.locator("table");
     await region.focus();
     await page.keyboard.press("Tab");
@@ -405,7 +407,7 @@ test("the heads' focus rings stay inside their buttons where heads are tightened
 
 test("the People table sorts by its counts", async ({ page }) => {
   await open(page, routePath({ page: "tab", tab: "rivals" }));
-  const table = card(page, "People table").locator("table.rivals-people");
+  const table = card(page, "People table", SCOPE).locator("table.rivals-people");
   await expect(head(table, "Player")).toHaveAttribute("aria-sort", "ascending");
   // Nemesis's cells: "Bo · lost 3", or "—".
   const lost = () => figures(table, "tr > td:nth-of-type(2)", matched(/ · lost (\d+)$/));
@@ -424,7 +426,7 @@ test("the People table sorts by its counts", async ({ page }) => {
 
 test("the players of the month sort by wins and by month", async ({ page }) => {
   await open(page, routePath({ page: "tab", tab: "records" }));
-  const table = page.locator('[data-card="players-of-the-month"] table.ranked-table');
+  const table = page.locator(SCOPE).locator('[data-card="players-of-the-month"] table.ranked-table');
   const months = () => table.locator("tbody td.ranked-name .records-sub").allTextContents();
   await expect(head(table, "Month")).toHaveAttribute("aria-sort", "descending");
   const opening = await months();
@@ -447,7 +449,7 @@ test("the players of the month sort by wins and by month", async ({ page }) => {
 
 test("ENDINGS' tables sort, the All row last", async ({ page }) => {
   await open(page, routePath({ page: "tab", tab: "endings" }));
-  const length = card(page, "Game length table").locator("table");
+  const length = card(page, "Game length table", SCOPE).locator("table");
   const lastRow = () => length.locator("tbody tr").last().locator("th");
   // The sizes' Average length cells, the All row left out.
   const averages = () => figures(length, "tr:not(.endings-all) > td:nth-of-type(2)", minutes);
@@ -466,7 +468,7 @@ test("ENDINGS' tables sort, the All row last", async ({ page }) => {
   expect(inOrder(shortest, "ascending"), `shortest first, dashes last: ${shortest.join(", ")}`).toBe(true);
   await expect(lastRow()).toHaveText("All");
 
-  const rates = card(page, "Liberal win rate by player count table").locator("table");
+  const rates = card(page, "Liberal win rate by player count table", SCOPE).locator("table");
   await headButton(rates, "Win rate").click();
   await expect(head(rates, "Win rate")).toHaveAttribute("aria-sort", "descending");
   // Win rate's cells, the third after the size's head: "54%", or "—" below 5 games.
@@ -480,15 +482,15 @@ test("the other sorted tables still fit", async ({ page }) => {
   await page.setViewportSize(NARROW_PHONE);
   // Each tab's table and the head pressed once (each column's first press is most first).
   const sorted: ["roles" | "rivals" | "records" | "endings", (page: Page) => Locator, string][] = [
-    ["roles", (p) => card(p, "Role split table"), "Liberal"],
-    ["rivals", (p) => card(p, "People table"), "Nemesis"],
-    ["records", (p) => p.locator('[data-card="players-of-the-month"]'), "Wins"],
-    ["endings", (p) => card(p, "Game length table"), "Average length"],
+    ["roles", (p) => card(p, "Role split table", SCOPE), "Liberal"],
+    ["rivals", (p) => card(p, "People table", SCOPE), "Nemesis"],
+    ["records", (p) => p.locator(SCOPE).locator('[data-card="players-of-the-month"]'), "Wins"],
+    ["endings", (p) => card(p, "Game length table", SCOPE), "Average length"],
   ];
   for (const [tab, table, column] of sorted) {
     await open(page, routePath({ page: "tab", tab }));
     await headButton(table(page), column).click();
     await expect(head(table(page), column), `${tab}: ${column} sorted`).toHaveAttribute("aria-sort", "descending");
-    await checkStatsPage(page, NARROW_PHONE);
+    await checkStatsPage(page, NARROW_PHONE, SCOPE);
   }
 });

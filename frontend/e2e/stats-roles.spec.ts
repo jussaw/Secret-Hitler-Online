@@ -2,13 +2,16 @@ import { expect, test, type Page } from "@playwright/test";
 import { game, seatsOf } from "../src/stats/testGames";
 import { NARROW_PHONE } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, checkStatsPage, expectWholeTables, statsSizesFor, stubStats, type WholeTable } from "./stats";
+import { bigStatsData, card, checkStatsPage, expectWholeTables, statsSizesFor, stubStats, type WholeTable } from "./stats";
 
 /**
  * ROLES & CARDS in the browser: seventeen cards that fit every stats size, wide tables scrolling in
  * their card, and the split tables that fitted their cards before their heads sorted (#109) still
  * whole there.
  */
+
+/** The part of the page ROLES & CARDS' checks and card look-ups look inside. */
+const SCOPE = ".stats-main";
 
 /** StatCard's line for a filter with no games (StatCard imports CSS, so it is not imported here). */
 const NO_GAMES = "No games yet with these players.";
@@ -65,13 +68,13 @@ test("ROLES & CARDS fits every stats size", async ({ page }) => {
     await show(page, path);
     for (const size of statsSizesFor(test.info().project.name, page.viewportSize()!)) {
       await page.setViewportSize(size);
-      await checkStatsPage(page, size);
-      await expectWholeTables(page, WHOLE, size);
+      await checkStatsPage(page, size, SCOPE);
+      await expectWholeTables(page, WHOLE, size, SCOPE);
       const at = `${path} at ${size.width}x${size.height}`;
       for (const title of TITLES) {
-        await expect(page.getByRole("region", { name: title, exact: true }), `${title} on ${at}`).toHaveCount(1);
+        await expect(card(page, title, SCOPE), `${title} on ${at}`).toHaveCount(1);
       }
-      await expect(page.getByText(NO_GAMES), `no card without games on ${at}`).toHaveCount(0);
+      await expect(page.locator(SCOPE).getByText(NO_GAMES), `no card without games on ${at}`).toHaveCount(0);
     }
   }
 });
@@ -79,8 +82,8 @@ test("ROLES & CARDS fits every stats size", async ({ page }) => {
 test("a wide table scrolls inside its card on a 320px phone", async ({ page }) => {
   test.skip(test.info().project.name !== "phone-360", "phone-360 only");
   await open(page);
-  await checkStatsPage(page, NARROW_PHONE);
-  const table = page.getByRole("region", { name: "Win rate by player count table", exact: true });
+  await checkStatsPage(page, NARROW_PHONE, SCOPE);
+  const table = card(page, "Win rate by player count table", SCOPE);
   const { scrollWidth, clientWidth } = await table.evaluate((box) => ({ scrollWidth: box.scrollWidth, clientWidth: box.clientWidth }));
   expect(scrollWidth, "the table scrolls rather than squeezing").toBeGreaterThan(clientWidth);
 });
@@ -97,7 +100,7 @@ test("a split table's names wrap whole inside their column at 320px", async ({ p
   await page.goto("/stats/roles");
   await expect(page.locator(".roles-tab")).toBeVisible();
   await settle(page);
-  const table = page.getByRole("region", { name: "Role split table", exact: true });
+  const table = card(page, "Role split table", SCOPE);
   for (const name of names.slice(0, 2)) {
     const cell = table.getByRole("rowheader", { name, exact: true });
     // Where the name's text is drawn, line by line, against the cell's box: none of it outside.
@@ -129,6 +132,6 @@ test("the tab row opens ROLES & CARDS and keeps the filter", async ({ page }) =>
   await expect(page).toHaveURL(/\/stats\/roles\?cpu=1$/);
   await expect(tab).toHaveAttribute("aria-current", "page");
   for (const section of SECTIONS) {
-    await expect(page.getByRole("heading", { level: 2, name: section, exact: true })).toBeVisible();
+    await expect(page.locator(SCOPE).getByRole("heading", { level: 2, name: section, exact: true })).toBeVisible();
   }
 });

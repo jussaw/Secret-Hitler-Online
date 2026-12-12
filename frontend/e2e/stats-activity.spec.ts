@@ -12,6 +12,9 @@ import { bigStatsData, checkStatsPage, expectWholeTables, statsSizesFor, stubSta
  * zone's, and every load draws Decision times alike, in the app's own fonts (#99).
  */
 
+/** The part of the page ACTIVITY's checks look inside. */
+const SCOPE = ".stats-main";
+
 /** Decision times fits its card without scrolling, at every size but those it scrolled at before
  *  its heads sorted (#109). */
 const WHOLE: WholeTable[] = [{ region: "Decision times table", scrollsAt: ["700x900", "360x740", "412x915", "320x568"] }];
@@ -67,8 +70,8 @@ test("ACTIVITY fits sideways at every stats size, with 44px targets", async ({ p
   for (const path of ["/stats/activity", "/stats/activity?cpu=1"]) {
     await show(page, path);
     for (const size of statsSizesFor(test.info().project.name, page.viewportSize()!)) {
-      await checkStatsPage(page, size);
-      await expectWholeTables(page, WHOLE, size);
+      await checkStatsPage(page, size, SCOPE);
+      await expectWholeTables(page, WHOLE, size, SCOPE);
       const at = `${path} at ${size.width}x${size.height}`;
       expect(await chartsOutside(page), `charts outside their cards on ${at}`).toEqual([]);
       expect(await wrappedLabels(page, ".activity-tab"), `wrapped labels on ${at}`).toEqual([]);
@@ -86,12 +89,12 @@ test("the charts show the value under the pointer or a tap", async ({ page }) =>
   };
 
   await point(page.getByRole("img", { name: "Games by day of the week", exact: true }));
-  await expect(page.locator('[data-card="day-of-week"] .chart-tooltip')).toHaveText(
+  await expect(page.locator(SCOPE).locator('[data-card="day-of-week"] .chart-tooltip')).toHaveText(
     /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*: \d+ games?$/
   );
 
-  await point(page.locator('[data-card="calendar"] rect.day[data-shade="4"]').first());
-  await expect(page.locator('[data-card="calendar"] .chart-tooltip')).toHaveText(
+  await point(page.locator(SCOPE).locator('[data-card="calendar"] rect.day[data-shade="4"]').first());
+  await expect(page.locator(SCOPE).locator('[data-card="calendar"] .chart-tooltip')).toHaveText(
     /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2} \d{4}: \d+ games?$/
   );
 });
@@ -115,7 +118,7 @@ test("the arrow keys move a chart's details", async ({ page }) => {
  * text's own boxes.
  */
 function decisionTimesLayout(page: Page): Promise<string[]> {
-  return page.locator('[data-card="decision-times"] table').evaluate((table) => {
+  return page.locator(SCOPE).locator('[data-card="decision-times"] table').evaluate((table) => {
     const width = (el: Element) => el.getBoundingClientRect().width.toFixed(2);
     const heads = Array.from(table.querySelectorAll("thead th")).map((th) => `${th.textContent} ${width(th)}`);
     const names = Array.from(table.querySelectorAll("tbody th")).map((th) => {
@@ -198,7 +201,7 @@ for (const [timezoneId, day] of [
     test(`the busiest day is ${day}`, async ({ page }) => {
       desktopOnly();
       await open(page, midnightGame());
-      await expect(page.locator('[data-card="busiest-times"]')).toContainText(`Busiest day: ${day} · 1 game`);
+      await expect(page.locator(SCOPE).locator('[data-card="busiest-times"]')).toContainText(`Busiest day: ${day} · 1 game`);
     });
   });
 }
