@@ -71,7 +71,7 @@ Every phase ends with a **Start Phase N** block. A phase is not finished until t
 | 28. Discord accounts on player pages | `phase-28-discord-pill` | done |
 | 29A. Pinned headers and bars | `phase-29a-pinned-headers` | done |
 | 29B. Players dropdown | `phase-29b-players-dropdown` | done |
-| 29C-A. Stat groups and scopes | `phase-29c-a-stat-groups` | in progress |
+| 29C-A. Stat groups and scopes | `phase-29c-a-stat-groups` | done |
 | 29C-B. One stats page | `phase-29c-b-one-stats-page` | not started |
 | 29D. Stat search | `phase-29d-stat-search` | not started |
 
@@ -1361,7 +1361,7 @@ Issue #140, third part. Starts once 29A and 29B have merged (#144 has). Nothing 
 **Phase 29C-A acceptance**
 
 - [x] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
-- [ ] PR merged into `development`
+- [x] PR merged into `development`
 
 ---
 
