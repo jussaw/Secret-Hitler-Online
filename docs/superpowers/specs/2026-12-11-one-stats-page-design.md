@@ -1,7 +1,7 @@
 # One stats page, a stat search and pinned headers: design
 
 Date: 2026-12-11
-Status: approved design, pending implementation plans (`docs/PLAN.md`, Phases 29A to 29D)
+Status: approved design, planned as Phases 29A, 29B, 29C-A, 29C-B and 29D (`docs/PLAN.md`)
 Issue: [#140](https://github.com/jussaw/Secret-Hitler-Online/issues/140)
 
 ## Why
@@ -18,7 +18,7 @@ filter (a dropdown) and "Search stats", with `*` and `?` wildcards
 
 The issue settles most of what players see (its "Change", "Add" and "Decided" sections). This
 design adds what the user decided while it was written, the measurements behind those choices, and
-how the work is built in four phases.
+how the work is built in five phases.
 
 ## What is there today
 
@@ -169,7 +169,7 @@ the window over the header's right end, at the header's measured height: the loo
 stay as they are. **(d)**, since it is the only one that changes nothing anyone sees but the pin.
 
 **Phasing** *(my call, which the user agreed)*: four phases, each a branch, a session and a pull
-request (below).
+request (below); the plans then split the third in two (29C-A and 29C-B), the user's choice.
 
 ## Decided with the user
 
@@ -190,7 +190,7 @@ While this design was written:
 
 - **The Players dropdown on every size** (Approaches, above): "i like player dropdown".
 - **Draw every section at once, filter changes deferred** (Approaches, above).
-- **Four phases** (below).
+- **Four phases**, later five (below).
 
 ## Design
 
@@ -243,7 +243,8 @@ While this design was written:
   `transform`, none with reduced motion; the header stays on top) once the page has scrolled down
   past the bar's own place by a few pixels, and comes back on any scroll up of a few pixels. It
   never hides at the top of the page, ignores the overscroll bounce at either end, and stays shown
-  while the focus is inside it, while its Players panel is open, and after a section button's press
+  while a keyboard focus or a text field's focus is inside it (the user's choice, so a tapped
+  switch does not hold it), while its Players panel is open, and after a section button's press
   (the reader just used it). Desktop and tall windows never hide it. `--pinned-top` keeps the shown
   bar's height either way, so a scroll into view never lands under it when it comes back.
 - **An open panel or a tall bar** never runs past the window: the bar is at most the window's height
@@ -251,7 +252,7 @@ While this design was written:
   taller (GAMES' filter at 320x568, an open Players panel of many names).
 - **The pages' bars.** GAMES: the filter card's controls. PLAYERS: its search box and the switch
   (`FilterBar` with `showPlayers={false}` and `beforeSwitch`, as today). A player's page: the switch.
-  The stats page: its bar from Phase 29C on; until then (29A and 29B) its filter and tab row stay
+  The stats page: its bar from Phase 29C-B on; until then its filter and tab row stay
   where they are, at the top of the page, unpinned.
 - **GAMES' scroll.** "A new page of the same filter scrolls the summary into view" lands the summary
   under the bar, through `scroll-padding-top`. #98's held scroll position on a filter change still
@@ -271,9 +272,12 @@ While this design was written:
 - It stays open while chips are pressed, and closes on the button, on Escape (the focus going back
   to the button) or on a press outside it. A filter change closes nothing.
 - The switch-only bar (`showPlayers={false}`: PLAYERS, a player's page) does not change.
-- Until Phase 29C the dropdown sits where the filter is today, at the top of the tabs page.
+- Until Phase 29C-B the dropdown sits where the filter is today, at the top of the tabs page.
 
-### One page *(Phase 29C)*
+### One page *(Phases 29C-A and 29C-B)*
+
+29C-A groups the tabs' cards under their headings, sets the card titles' level from a context and
+scopes the browser tests' checks, changing nothing on screen; 29C-B draws the page.
 
 - **`StatsPage`** (`stats/StatsPage.tsx`, in place of `TabsPage`) draws, for `/stats` and
   `/stats/<tab>`: its bar (`PinnedBar`) and the seven sections in `TABS`' order. Each is a
@@ -379,7 +383,10 @@ Browser (Playwright, the projects each spec runs in today; the phone fits also i
   phone, prompts and stats specs still pass.
 - **29B**: the dropdown at every size: the bar's height with ten long names, the panel inside the
   window, opening and closing, the chips changing the address.
-- **29C**: a new `e2e/stats-page.spec.ts` runs `checkStatsPage` on the whole page at every size,
+- **29C-A**: nothing on screen changes (every tab drawn as before at 1600x900, 820x1180 and
+  412x915, and with the card titles a level lower); the page check's scope catches what it
+  should, inside the scope and page-wide.
+- **29C-B**: a new `e2e/stats-page.spec.ts` runs `checkStatsPage` on the whole page at every size,
   checks each button scrolls its heading to just under the bar, the lit button follows the scroll,
   `/stats/<tab>` loads (and reloads) at its section, back and forward return to the place left (after a
   section press, a chip press and a player's page), the bar stays on a section press on phones,
@@ -400,19 +407,21 @@ ticks the issue's box.
 
 ### Phasing
 
-Four phases, each its own branch, session and pull request, none a bug, so each merges on the
-user's yes:
+Five phases, each its own branch, session and pull request, none a bug, so each merges on the
+user's yes (the one page is split in two, 29C-A and 29C-B, the user's choice once its plan proved
+too big for one session):
 
 | Phase | Builds | Starts after |
 |---|---|---|
 | **29A Pinned headers and bars** | `overflow-x: clip`, the stacking order, the sticky site header and lobby and game header, the speaker fixed over it, `usePinnedTop`, `.stats-top` and `PinnedBar` with the slide-away, `placePill`'s top, GAMES', PLAYERS' and a player page's bars | the docs, and #142 (it changes the lobby's and the game's header) |
 | **29B Players dropdown** | the dropdown on every size, in `FilterBar` only | the docs; runs beside 29A |
-| **29C One stats page** | `StatsPage`, sections and headings, heading levels and `StatGroup`, `SectionNav`, the stats bar in `PinnedBar`, addresses and scrolling, the deferred filter, the speed guard, the stats specs on one page | 29A, 29B and #144 (it changes OVERVIEW's rating history card) |
-| **29D Stat search** | `statSearch`, the box, hiding and counts, the highlight, the no-match line | 29C |
+| **29C-A Stat groups and scopes** | heading levels and `StatGroup`, `TABS`' `heading`, the tabs' groups, `checkStatsPage`'s scope and the specs' `SCOPE`; nothing on screen | 29A, 29B and #144 (it changes OVERVIEW's rating history card) |
+| **29C-B One stats page** | `StatsPage`, sections and headings, `SectionNav`, the stats bar in `PinnedBar`, addresses and scrolling, the deferred filter, the speed guard, the stats specs on one page | 29C-A |
+| **29D Stat search** | `statSearch`, the box, hiding and counts, the highlight, the no-match line | 29C-B |
 
 ## Names the phases share
 
-So that 29A and 29B can run at once and 29C and 29D build on fixed names:
+So that 29A and 29B can run at once and 29C-A, 29C-B and 29D build on fixed names:
 
 - **29A** creates `src/pinned/` (outside `stats/`, as the lobby, the game and the login page use it;
   it imports nothing from `stats/`): `usePinnedTop(ref)`; `useSlideAway(ref, options)` (the phones'
@@ -425,10 +434,11 @@ So that 29A and 29B can run at once and 29C and 29D build on fixed names:
   `TabsPage`.
 - **29B** owns `FilterBar.tsx`, `FilterBar.css` and their tests, and the filter checks of
   `e2e/stats-engine.spec.ts`. It does not change the switch-only bar.
-- **29C** creates `stats/StatsPage.tsx`, `stats/SectionNav.tsx`, `stats/StatGroup.tsx` and
-  `e2e/stats-page.spec.ts`, deletes `TabsPage` and `TabRow`, adds `heading` to `TABS`, the title
-  level context to `StatCard`, `checkStatsPage`'s section scope to `e2e/stats.ts`, and a way for
-  `navigate` to leave the scroll alone. It is the only phase that edits the tabs' files.
+- **29C-A** creates `stats/StatGroup.tsx`, adds `heading` to `TABS`, the title level context to
+  `StatCard` and `checkStatsPage`'s section scope to `e2e/stats.ts`. It is the only phase that
+  changes the tabs' code (29C-B edits only their comments that name what it deletes).
+- **29C-B** creates `stats/StatsPage.tsx`, `stats/SectionNav.tsx` and `e2e/stats-page.spec.ts`,
+  deletes `TabsPage` and `TabRow`, and adds a way for `navigate` to leave the scroll alone.
 - **29D** creates `stats/statSearch.ts` and the search box, and changes `StatCard`, `StatGroup`,
   `SectionNav` and `StatsPage` only.
 - `CLAUDE.md` and `README.md` change in every phase; a phase that merges second rebases onto the

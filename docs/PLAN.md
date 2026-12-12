@@ -69,6 +69,11 @@ Every phase ends with a **Start Phase N** block. A phase is not finished until t
 | 27A. Sortable ranked tables | `phase-27a-sortable-tables` | done |
 | 27B. Sortable split and other tables | `phase-27b-other-tables` | done |
 | 28. Discord accounts on player pages | `phase-28-discord-pill` | done |
+| 29A. Pinned headers and bars | `phase-29a-pinned-headers` | not started |
+| 29B. Players dropdown | `phase-29b-players-dropdown` | not started |
+| 29C-A. Stat groups and scopes | `phase-29c-a-stat-groups` | not started |
+| 29C-B. One stats page | `phase-29c-b-one-stats-page` | not started |
+| 29D. Stat search | `phase-29d-stat-search` | not started |
 
 ---
 
@@ -1298,6 +1303,99 @@ Issue #135. Chosen names can be anything, so a signed-in visitor of a player's p
 
 - [x] Backend and frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
 - [x] PR merged into `development`, closing issue #135
+
+---
+
+## Phases 29A to 29D: One stats page
+
+Spec: [`docs/superpowers/specs/2026-12-11-one-stats-page-design.md`](superpowers/specs/2026-12-11-one-stats-page-design.md)
+
+Issue #140: the stats' seven tabs become one page of seven sections under a pinned bar, with buttons that jump to each section and a search that narrows the page to the stats whose title matches, as the user's harborstats does; every page's header stays at the top, and GAMES', PLAYERS' and a player page's filters stay pinned under it. Five phases, each its own branch, session and pull request: **29A** and **29B** at once (#142, which changed the lobby's and the game's header, has merged; 29A's branch starts from the plans' commit on 29B's branch), **29C-A** once 29A and 29B have merged (#144, which changed OVERVIEW's rating history, has too), **29C-B** after 29C-A, and **29D** after 29C-B. The one page was one phase until its plan proved too big for one session; the user chose to split it. None is a bug, so each merges on the user's yes in chat. Only 29D closes the issue.
+
+---
+
+## Phase 29A: Pinned headers and bars
+
+Breakdown: [`docs/superpowers/plans/2026-12-11-phase-29a-pinned-headers.md`](superpowers/plans/2026-12-11-phase-29a-pinned-headers.md) · Spec: [`docs/superpowers/specs/2026-12-11-one-stats-page-design.md`](superpowers/specs/2026-12-11-one-stats-page-design.md), "Pinned headers" and "Pinned bars"
+
+Issue #140, first part. Its branch starts from the plans' commit on 29B's branch (#142 has merged); whichever of 29A and 29B merges second rebases onto the other.
+
+- [ ] The site header and the lobby's and the game's header stay at the top of the window at every size (`overflow-x: clip`), the speaker fixed over the header's right end and usable above a prompt, a roster pill never over the header, and a focus or a scroll into view landing below what is pinned
+- [ ] GAMES' filter, PLAYERS' search box and switch and a player page's switch pinned under the site header in one bar look, sliding away on phones while the page scrolls down
+- [ ] `CLAUDE.md` and `README.md` updated; the pull request shows GAMES, a player's page, the stats home and a game scrolled (PLAYERS on a phone, where it scrolls), before and after, on desktop and on a phone
+
+**Phase 29A acceptance**
+
+- [ ] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects, the phones' also with Linux fonts
+- [ ] PR merged into `development`
+
+---
+
+## Phase 29B: Players dropdown
+
+Breakdown: [`docs/superpowers/plans/2026-12-11-phase-29b-players-dropdown.md`](superpowers/plans/2026-12-11-phase-29b-players-dropdown.md) · Spec: [`docs/superpowers/specs/2026-12-11-one-stats-page-design.md`](superpowers/specs/2026-12-11-one-stats-page-design.md), "The Players dropdown"
+
+Issue #140, second part, beside 29A. Its branch holds the spec's five plans and these sections.
+
+- [ ] The stats' player chips in a dropdown on every size: "Players: 7 of 10" beside the Bots switch on desktop and in tall windows, the folded line with the switch inside on phones; the panel over the page, inside the window and the page's column, open while chips are pressed and closed by the button, Escape or a press outside
+- [ ] The filter bar one row tall with ten long names, the panel inside the window, and `checkStatsPage` passing open and closed, at every size in all four projects, checked with Linux fonts too
+- [ ] `CLAUDE.md` and `README.md` updated; the pull request shows the stats home and its open dropdown before and after, on desktop and on a phone
+
+**Phase 29B acceptance**
+
+- [ ] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
+- [ ] PR merged into `development`
+
+---
+
+## Phase 29C-A: Stat groups and scopes
+
+Breakdown: [`docs/superpowers/plans/2026-12-11-phase-29c-a-stat-groups.md`](superpowers/plans/2026-12-11-phase-29c-a-stat-groups.md) · Spec: [`docs/superpowers/specs/2026-12-11-one-stats-page-design.md`](superpowers/specs/2026-12-11-one-stats-page-design.md), "One page"
+
+Issue #140, third part. Starts once 29A and 29B have merged (#144 has). Nothing on screen changes.
+
+- [ ] The tabs' sub-headings and their cards grouped in named regions (`StatGroup`), the card titles' level from a context, and `TABS` naming each section's heading; every heading looks as before
+- [ ] `checkStatsPage`, `statsPageProblems` and `expectWholeTables` take a scope, `e2e/stats.ts` a shared `card`, and each tab's spec and `stats-sort` pass their `SCOPE`, still `.stats-main`
+- [ ] `CLAUDE.md` updated; the pull request says it changes nothing on screen, with the seven tabs drawn alike before and after at 1600x900, 820x1180 and 412x915, and with the card titles a level lower
+
+**Phase 29C-A acceptance**
+
+- [ ] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
+- [ ] PR merged into `development`
+
+---
+
+## Phase 29C-B: One stats page
+
+Breakdown: [`docs/superpowers/plans/2026-12-11-phase-29c-b-one-stats-page.md`](superpowers/plans/2026-12-11-phase-29c-b-one-stats-page.md) · Spec: [`docs/superpowers/specs/2026-12-11-one-stats-page-design.md`](superpowers/specs/2026-12-11-one-stats-page-design.md), "One page"
+
+Issue #140, fourth part. Starts once 29C-A has merged.
+
+- [ ] `/stats` and `/stats/<tab>` show the seven sections on one page under a pinned bar of the filter and the section buttons; headings nest (sections, 29C-A's groups, cards) and look as before; a press jumps to its section and lights it, the lit button follows the scroll, a section's address loads at it, back and forward return to the place left, and the sections follow a filter change after the bar
+- [ ] The whole page and each section pass `checkStatsPage` at every size in all four projects, every table whole where it was, checked with Linux fonts too; the sections' modules stay under a second at 1,000 games
+- [ ] `CLAUDE.md` and `README.md` (its phone image too) updated; the pull request shows the page, a section's address and a press before and after, on desktop and on a phone, and quotes the first draw before and after
+
+**Phase 29C-B acceptance**
+
+- [ ] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
+- [ ] PR merged into `development`
+
+---
+
+## Phase 29D: Stat search
+
+Breakdown: [`docs/superpowers/plans/2026-12-11-phase-29d-stat-search.md`](superpowers/plans/2026-12-11-phase-29d-stat-search.md) · Spec: [`docs/superpowers/specs/2026-12-11-one-stats-page-design.md`](superpowers/specs/2026-12-11-one-stats-page-design.md), "The stat search"
+
+Issue #140, last part. Starts once 29C-B has merged.
+
+- [ ] A search box in the bar narrows the page to the cards whose title matches (a part anywhere, or the whole title with `*` and `?`), hiding empty groups and sections, the match highlighted, each section button counting its matches and greyed at none, and a line when nothing matches
+- [ ] The search kept through filter changes, section presses and back and forward, never in the address; `checkStatsPage` passing on a searched page at every size in all four projects, checked with Linux fonts too
+- [ ] `CLAUDE.md` and `README.md` updated; the pull request shows the page searched, by a wildcard and with no match, on desktop and on a phone
+
+**Phase 29D acceptance**
+
+- [ ] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
+- [ ] PR merged into `development`, closing issue #140
 
 ---
 
