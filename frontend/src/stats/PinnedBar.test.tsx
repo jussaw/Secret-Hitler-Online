@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PHONE_LAYOUT_QUERY } from "../game/phoneLayout";
+import { clearFakeLayout, fakeLayout } from "../game/testPhoneLayout";
 import { PinnedBar, usePinnedBar } from "./PinnedBar";
 import { renderWithSlot } from "./testPinnedSlot";
 
@@ -8,16 +8,6 @@ import { renderWithSlot } from "./testPinnedSlot";
 const BAND = 100;
 const WINDOW = 700;
 const PAGE = 5000;
-
-/** Makes the window a phone's (the phone-only query matches) or a desktop's. */
-function layout(phone: boolean) {
-  window.matchMedia = ((media: string) => ({
-    media,
-    matches: media === PHONE_LAYOUT_QUERY && phone,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  })) as unknown as typeof window.matchMedia;
-}
 
 /** Puts the page at `y`, as a scroll would, and tells the window. */
 function scrollTo(y: number) {
@@ -65,14 +55,14 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-  delete (window as { matchMedia?: unknown }).matchMedia;
+  clearFakeLayout();
   delete (document.documentElement as { scrollHeight?: number }).scrollHeight;
   Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
 });
 
 describe("PinnedBar", () => {
   it("portalsIntoTheSlot", () => {
-    layout(false);
+    fakeLayout(false);
     renderWithSlot(
       <main>
         <PinnedBar>
@@ -88,7 +78,7 @@ describe("PinnedBar", () => {
   });
 
   it("rendersNothingWithoutASlot", () => {
-    layout(false);
+    fakeLayout(false);
     expect(() =>
       render(
         <PinnedBar>
@@ -101,7 +91,7 @@ describe("PinnedBar", () => {
   });
 
   it("theSlotHoldsOnlyTheCurrentBar", () => {
-    layout(false);
+    fakeLayout(false);
     const { rerender } = renderWithSlot(
       <PinnedBar key="games">
         <span>the games filter</span>
@@ -117,7 +107,7 @@ describe("PinnedBar", () => {
   });
 
   it("holdReachesTheBar", () => {
-    layout(true);
+    fakeLayout(true);
     renderWithSlot(
       <PinnedBar>
         <HoldButton />
@@ -132,7 +122,7 @@ describe("PinnedBar", () => {
   });
 
   it("aKeyboardFocusKeepsItShown", () => {
-    layout(true);
+    fakeLayout(true);
     renderWithSlot(
       <PinnedBar>
         <input type="search" aria-label="Search" />
@@ -155,7 +145,7 @@ describe("PinnedBar", () => {
   });
 
   it("aTappedButtonDoesNotKeepItShown", () => {
-    layout(true);
+    fakeLayout(true);
     renderWithSlot(
       <PinnedBar>
         <button type="button">Switch</button>
@@ -170,7 +160,7 @@ describe("PinnedBar", () => {
   });
 
   it("putsItsClassOnTheBand", () => {
-    layout(false);
+    fakeLayout(false);
     renderWithSlot(
       <PinnedBar className="x">
         <span>the filter</span>
@@ -180,7 +170,7 @@ describe("PinnedBar", () => {
   });
 
   it("hidesOnAPhoneScrollDown", () => {
-    layout(true);
+    fakeLayout(true);
     const { unmount } = renderWithSlot(
       <PinnedBar>
         <span>the filter</span>
@@ -190,7 +180,7 @@ describe("PinnedBar", () => {
     expect(hidden(), "on a phone").toBe(true);
     unmount();
 
-    layout(false);
+    fakeLayout(false);
     Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
     renderWithSlot(
       <PinnedBar>
