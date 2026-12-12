@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { countedGames, DEFAULT_FILTER, humanSeats } from "./counting";
 import fixture from "./fixtures/recorded-games.json";
 import { formatLocalDateTime } from "./format";
-import { formatRating } from "./numbers";
 import {
   computeOverview,
   HOT_HAND_GAMES,
@@ -11,7 +10,7 @@ import {
   playerOfTheMonth,
   RECENT_DAYS,
   RECENT_MS,
-  ratingPointDetail,
+  ratingGameLine,
   winStreaks,
 } from "./overview";
 import { parseStatsData, type GameRecord, type Player, type StatsData } from "./record";
@@ -147,16 +146,16 @@ describe("computeOverview", () => {
     const { ratingHistory } = overview();
     expect(ratingHistory.map((line) => line.player)).toEqual([1, 2, 3, 9]);
     const ann = ratingHistory[0].points;
-    expect(ann.map((p) => [p.game, p.provisional, p.change === null])).toEqual([
-      [1, true, false],
-      [2, true, false],
-      [3, true, false],
-      [4, true, false],
-      [5, false, false],
-      [6, false, true],
+    expect(ann.map((p) => [p.game, p.provisional])).toEqual([
+      [1, true],
+      [2, true],
+      [3, true],
+      [4, true],
+      [5, false],
+      [6, false],
     ]);
-    expect(ann[0].change).toBeCloseTo(ann[0].rating - 1500);
-    expect(ann[1].change).toBeCloseTo(ann[1].rating - ann[0].rating);
+    expect(ann[0].rating).not.toBe(1500);
+    expect(ann[1].rating).not.toBe(ann[0].rating);
     // Carried flat through the game she missed.
     expect(ann[5].rating).toBe(ann[4].rating);
     // Cy starts at the first game; Bo at the fifth.
@@ -164,24 +163,11 @@ describe("computeOverview", () => {
     expect(ratingHistory[1].points[0].game).toBe(4);
   });
 
-  it("ratingPointDetail", () => {
-    const { ratingHistory } = overview();
-    const ann = ratingHistory[0].points;
+  it("ratingGameLine", () => {
     const g07 = fx.data.games.find((g) => g.id === "g07")!;
-    const g06 = fx.data.games.find((g) => g.id === "g06")!;
-    const missed = ratingPointDetail(g07, "Ann", ann[5]);
-    expect(missed).toEqual([
-      "Ann",
-      `${formatLocalDateTime(g07.startedAt)} · Liberals win · 5 Liberal policies`,
-      `Did not play · ${formatRating(ann[5].rating)}`,
-    ]);
-    const played = ratingPointDetail(g06, "Ann", ann[4]);
-    expect(played[2]).toMatch(/^\+\d+ → \d+$/);
-    expect(played[2]).toBe(`+${Math.round(ann[4].change!)} → ${Math.round(ann[4].rating)}`);
+    expect(ratingGameLine(g07)).toBe(`${formatLocalDateTime(g07.startedAt)} · Liberals win · 5 Liberal policies`);
     // In a zone given, at the game's start, as every date on the stats pages.
-    expect(ratingPointDetail(g07, "Ann", ann[5], "UTC")[1]).toBe(
-      "Fri 13 Nov 2026, 8:30 PM · Liberals win · 5 Liberal policies"
-    );
+    expect(ratingGameLine(g07, "UTC")).toBe("Fri 13 Nov 2026, 8:30 PM · Liberals win · 5 Liberal policies");
   });
 
   it("streakTiesAndTheSevenDayEdge", () => {

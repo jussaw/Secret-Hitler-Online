@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FILTER } from "./counting";
+import { DEFAULT_FILTER, humanSeats } from "./counting";
 import fixture from "./fixtures/recorded-games.json";
 import { computeOverview } from "./overview";
 import { computePlayer, computePlayersList, withoutPlayerFilter, type PlayerStats } from "./player";
@@ -86,8 +86,11 @@ describe("computePlayer", () => {
     expect(elo!.rating).toBe(ctx.elo.ratings.get(1)!.rating);
     expect(elo!.peak).toBe(ctx.elo.ratings.get(1)!.peak);
     expect(elo!.history).toHaveLength(7);
-    expect(elo!.history[0]).toEqual({ x: 0, y: 1500, dashed: true });
+    // From the start, before any game, then a point per counted game, carrying the game.
+    expect(elo!.history[0]).toEqual({ x: 0, y: 1500, dashed: true, game: null });
     expect(elo!.history.map((p) => p.x)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    const theirs = ctx.counted.filter((record) => humanSeats(record).some((seat) => seat.player === 1));
+    expect(elo!.history.slice(1).map((p) => p.game)).toEqual(theirs);
     expect(elo!.history.map((p) => p.dashed)).toEqual([true, true, true, true, true, false, false]);
     expect(elo!.history[6].y).toBeCloseTo(ctx.elo.ratings.get(1)!.rating);
   });

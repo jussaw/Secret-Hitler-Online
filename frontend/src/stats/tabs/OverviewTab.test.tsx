@@ -4,6 +4,8 @@ import { DEFAULT_FILTER, type StatsFilter } from "../counting";
 import type { PlayerNameProps } from "../PlayerName";
 import type { StatsData } from "../record";
 import { NO_GAMES } from "../StatCard";
+import { computeOverview } from "../overview";
+import { formatShortDate } from "../players/playerText";
 import { overviewFixture } from "../testOverview";
 import { buildStats } from "../useStats";
 import { OverviewTab } from "./OverviewTab";
@@ -125,11 +127,45 @@ describe("OverviewTab", () => {
     );
     // Ann is provisional for her first five games: the segments into those points are dashed.
     expect(chart.querySelectorAll(".chart-line.is-dashed").length).toBeGreaterThan(0);
-    // A tap on the chart shows a game's details.
-    fireEvent.pointerDown(chart, { clientX: 300, clientY: 100, pointerType: "touch" });
-    const lines = Array.from(document.querySelectorAll(".chart-tooltip > *")).map((line) => line.textContent ?? "");
-    expect(lines).toHaveLength(3);
-    expect(lines[2]).toMatch(/^([+−]\d+|0) → \d+$|^Did not play · \d+$/);
+    // The 1500 line, and the days of the first, middle and last games under the plot.
+    expect(chart.querySelectorAll(".chart-baseline")).toHaveLength(1);
+    const { counted } = buildStats(fixture.data, DEFAULT_FILTER);
+    const day = (i: number) => formatShortDate(counted[i].startedAt, fixture.now, "UTC");
+    expect(Array.from(chart.querySelectorAll(".chart-day"), (text) => text.textContent)).toEqual([day(0), day(3), day(6)]);
+    expect([day(0), day(6)]).toEqual(["6 Nov", "13 Nov"]);
+    // A tap at the right edge puts the crosshair on the last game: its start and result, then every
+    // player's rating after it, highest first.
+    fireEvent.pointerDown(chart, { clientX: 312, clientY: 2, pointerType: "touch" });
+    const tooltip = document.querySelector(".line-chart-tooltip")!;
+    expect(tooltip.querySelector(".line-chart-tooltip-title")).toHaveTextContent(
+      "Fri 13 Nov 2026, 8:30 PM · Liberals win · 5 Liberal policies"
+    );
+    const ratings = computeOverview(buildStats(fixture.data, DEFAULT_FILTER), fixture.now, "UTC").ratingHistory.map((line) => [
+      fixture.data.players.find((p) => p.number === line.player)!.name,
+      String(Math.round(line.points[line.points.length - 1].rating)),
+    ]);
+    ratings.sort((a, b) => Number(b[1]) - Number(a[1]) || a[0].localeCompare(b[0]));
+    const rowsShown = Array.from(tooltip.querySelectorAll(".line-chart-row"), (row) => [
+      row.querySelector(".line-chart-row-name")?.textContent,
+      row.querySelector(".line-chart-row-value")?.textContent,
+    ]);
+    expect(rowsShown).toEqual(ratings);
+    expect(rowsShown.map(([name]) => name)).toEqual(["Ann", "Cy", "Bo", "Zed"]);
+  });
+
+  it("theRatingHistorysLegendHidesALine", () => {
+    tab();
+    const legend = within(card("Rating history")).getByRole("list", { name: "Rating history legend" });
+    const buttons = within(legend).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["Ann", "Bo", "Cy", "Zed"]);
+    const chart = within(card("Rating history")).getByRole("img", { name: "Rating history" });
+    expect(chart.querySelectorAll(".chart-series")).toHaveLength(4);
+    fireEvent.click(within(legend).getByRole("button", { name: "Zed" }));
+    expect(within(legend).getByRole("button", { name: "Zed" })).toHaveAttribute("aria-pressed", "false");
+    expect(chart.querySelector('.chart-series[data-series="9"]')).toBeNull();
+    expect(chart.querySelectorAll(".chart-series")).toHaveLength(3);
+    // The numbers stay: the power ranking still has Zed.
+    expect(names(card("Power ranking"))).toContain("Zed");
   });
 
   it("aPlayerKeepsTheirColourUnderAnyFilter", () => {

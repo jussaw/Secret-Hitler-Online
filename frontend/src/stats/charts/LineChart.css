@@ -1,0 +1,124 @@
+/* The rating history (LineChart): the 1500 line, the crosshair, the lines that fade while one
+   stands out, the tooltip's rows and the legend's buttons. charts.css draws the rest, ChartFocus.css
+   the focus. */
+.chart-baseline {
+    stroke: rgba(255, 255, 255, 0.35);
+    stroke-width: 1;
+    stroke-dasharray: 6 6;
+    shape-rendering: crispEdges;
+}
+
+.chart-crosshair {
+    stroke: var(--headerTextColor);
+    stroke-opacity: 0.55;
+    stroke-width: 1.5;
+    stroke-dasharray: 4 6;
+}
+
+.chart-series {
+    transition: opacity 0.15s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chart-series {
+        transition: none;
+    }
+}
+
+/* The tooltip's rows: a swatch, the name and the rating, the line that stands out in bold. The
+   title above them is bold already (charts.css). */
+.line-chart-rows {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+}
+
+.line-chart-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.line-chart-row.is-strong {
+    font-weight: 700;
+}
+
+/* A row's parts never wrap or shrink, so LineChart reads the least width that holds every row
+   from them; the rating stands at the right. */
+.line-chart-row-name {
+    flex: none;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.line-chart-row-value {
+    flex: none;
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The legend: a button per line, its swatch and name in the legend's look. App.css gives every
+   button the game's look, which this undoes, as the stats' sortable heads do. A hidden line's name
+   is crossed out and dimmed. */
+.line-chart-legend {
+    gap: 2px 8px;
+}
+
+.stats-screen button.line-chart-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    margin: 0;
+    padding: 2px 4px;
+    border: 0;
+    border-radius: 4px;
+    font: inherit;
+    line-height: inherit;
+    color: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+}
+
+.stats-screen button.line-chart-toggle:active {
+    border-width: 0;
+}
+
+.stats-screen button.line-chart-toggle::before {
+    content: none;
+}
+
+.stats-screen button.line-chart-toggle:hover {
+    color: var(--headerTextColor);
+}
+
+.stats-screen button.line-chart-toggle:focus-visible {
+    outline: 2px solid var(--selectionHover);
+    outline-offset: 0;
+}
+
+/* A long name wraps inside its button rather than widening it. */
+.line-chart-toggle-name {
+    min-width: 0;
+}
+
+.line-chart-toggle.is-hidden {
+    opacity: 0.45;
+}
+
+.line-chart-toggle.is-hidden .line-chart-toggle-name {
+    text-decoration: line-through;
+}
+
+/* Wherever the game's stacked query matches, each name is a 44px target. */
+@media (max-width: 768px), (aspect-ratio < 5/4), (max-height: 500px) {
+    .line-chart-legend {
+        gap: 0 8px;
+    }
+
+    .stats-screen button.line-chart-toggle {
+        min-width: 44px;
+        min-height: 44px;
+    }
+}

@@ -239,11 +239,6 @@
     border-radius: 2px;
 }
 
-/* The rating history has one line, which the card's title names: no legend. */
-.player-elo .chart-legend {
-    display: none;
-}
-
 /* Touch sizes follow the game's stacked query: People's and Latest games' rows are at least 44px
    tall, so their links are 44px targets (a name through PlayerName.css, a game's date here). */
 @media (max-width: 768px), (aspect-ratio < 5/4), (max-height: 500px) {

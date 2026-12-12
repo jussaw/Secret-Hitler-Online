@@ -93,6 +93,13 @@ describe("ChartFrame", () => {
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
+  it("aTouchsMovesPointTooWhenAskedSoASidewaysDragSlides", () => {
+    const { onPoint, svg } = renderFrame({ touchDrag: true });
+    fireEvent.pointerMove(svg, { clientX: 5, clientY: 6, pointerType: "touch" });
+    expect(onPoint).toHaveBeenCalledWith({ x: 5, y: 6 });
+    expect(svg.style.touchAction).toBe("pan-y");
+  });
+
   it("placesItsTooltipByShare", () => {
     renderFrame({ tooltip: { share: 100, top: 40.123, below: false, lines: ["Ann", "1612"] } });
     const tooltip = document.querySelector<HTMLElement>(".chart-tooltip")!;

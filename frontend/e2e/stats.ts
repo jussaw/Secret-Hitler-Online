@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   BOT_SKILLS,
   OUTCOMES,
@@ -547,6 +547,37 @@ export async function checkStatsPage(page: Page, size: Size): Promise<void> {
   expect(problems.outsideCards, `ranked tables outside their cards at ${at}`).toEqual([]);
   expect(problems.smallTargets, `small targets at ${at}`).toEqual([]);
   expect(problems.smallText, `small field text at ${at}`).toEqual([]);
+}
+
+/** A game as the rating history's crosshair names it: its start, then its result. */
+export const CROSSHAIR_GAME = / · (Liberals|Fascists) win · /;
+
+/** The rating history's tooltip: the game it names, then a row per shown line, its name and rating. */
+export function crosshairTooltip(tooltip: Locator): Promise<{ title: string; rows: string[][] }> {
+  return tooltip.evaluate((el) => ({
+    title: el.querySelector(".line-chart-tooltip-title")?.textContent ?? "",
+    rows: Array.from(el.querySelectorAll(".line-chart-row"), (row) => [
+      row.querySelector(".line-chart-row-name")?.textContent ?? "",
+      row.querySelector(".line-chart-row-value")?.textContent ?? "",
+    ]),
+  }));
+}
+
+/** Points at `x`, `y` in `chart`: a tap in a phone project, a hover (or with `press` a click) in the others. */
+export async function pointAt(chart: Locator, x: number, y: number, press = false): Promise<void> {
+  if (test.info().project.name.startsWith("phone")) await chart.tap({ position: { x, y } });
+  else if (press) await chart.click({ position: { x, y } });
+  else await chart.hover({ position: { x, y } });
+}
+
+/** Expects the rating history's tooltip whole inside its chart's image, as drawn. */
+export async function expectTooltipInsideChart(tooltip: Locator, chart: Locator, at: string): Promise<void> {
+  const tip = (await tooltip.boundingBox())!;
+  const image = (await chart.boundingBox())!;
+  expect(tip.x, `the tooltip's left ${at}`).toBeGreaterThanOrEqual(image.x - 1);
+  expect(tip.x + tip.width, `the tooltip's right ${at}`).toBeLessThanOrEqual(image.x + image.width + 1);
+  expect(tip.y, `the tooltip's top ${at}`).toBeGreaterThanOrEqual(image.y - 1);
+  expect(tip.y + tip.height, `the tooltip's foot ${at}`).toBeLessThanOrEqual(image.y + image.height + 1);
 }
 
 /**

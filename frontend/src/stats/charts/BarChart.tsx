@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { countLabel } from "../countLabel";
-import { ChartFocus } from "./ChartFocus";
+import { ChartFocus, stepTo } from "./ChartFocus";
 import { ChartFrame, px, YAxis, type TooltipPlace } from "./chartParts";
 import { LABEL_CHAR_PX, labelStep } from "./labelStep";
 import { useChartWidth } from "./useChartWidth";
@@ -66,24 +66,8 @@ export function BarChart({ bars, label, unit, color = OFFICE }: BarChartProps): 
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (n === 0) return;
-    let next: number;
-    switch (event.key) {
-      case "ArrowRight":
-        next = active === null ? 0 : Math.min(n - 1, active + 1);
-        break;
-      case "ArrowLeft":
-        next = active === null ? n - 1 : Math.max(0, active - 1);
-        break;
-      case "Home":
-        next = 0;
-        break;
-      case "End":
-        next = n - 1;
-        break;
-      default:
-        return;
-    }
+    const next = stepTo(event.key, active, n);
+    if (next === null) return;
     event.preventDefault();
     setPicked(next);
   };

@@ -12,7 +12,6 @@ import {
 } from "./counting";
 import { ELO_START, PROVISIONAL_GAMES } from "./elo";
 import { formatLocalDateTime, localDayKey, outcomeLabel } from "./format";
-import { formatRating, formatSigned } from "./numbers";
 import type { GameRecord } from "./record";
 import type { StatsContext } from "./useStats";
 
@@ -67,14 +66,13 @@ export interface PowerRow {
 }
 
 /**
- * A player's rating after a counted game: `game` is the game's index in the counted games,
- * `change` null for a game they did not play (the rating carried flat), and `provisional` while
- * they have fewer than `PROVISIONAL_GAMES` counted games after it.
+ * A player's rating after a counted game: `game` is the game's index in the counted games (a game
+ * they did not play carries the rating flat), and `provisional` while they have fewer than
+ * `PROVISIONAL_GAMES` counted games after it.
  */
 export interface RatingLinePoint {
   game: number;
   rating: number;
-  change: number | null;
   provisional: boolean;
 }
 
@@ -231,18 +229,11 @@ export function playerOfTheMonth(counted: GameRecord[], now: number, timeZone?: 
 }
 
 /**
- * The lines a rating point's tooltip shows: the player's name, the game's start (as every date on
- * the stats pages) and result, then the change and the rating after it, or "Did not play" and the
- * rating carried through the game.
+ * A game as the rating history's crosshair names it, on OVERVIEW and a player's page: its start
+ * (as every date on the stats pages) and result.
  */
-export function ratingPointDetail(game: GameRecord, name: string, point: RatingLinePoint, timeZone?: string): string[] {
-  return [
-    name,
-    `${formatLocalDateTime(game.startedAt, timeZone)} · ${outcomeLabel(game)}`,
-    point.change === null
-      ? `Did not play · ${formatRating(point.rating)}`
-      : `${formatSigned(point.change)} → ${formatRating(point.rating)}`,
-  ];
+export function ratingGameLine(game: GameRecord, timeZone?: string): string {
+  return `${formatLocalDateTime(game.startedAt, timeZone)} · ${outcomeLabel(game)}`;
 }
 
 /** Every OVERVIEW number for the counted games in `stats`, seen at `now` in `timeZone`. */
@@ -304,9 +295,8 @@ export function computeOverview(stats: StatsContext, now: number, timeZone?: str
       let games = 0;
       for (let i = list[0].index; i < elo.history.length; i++) {
         const rating = elo.history[i].ratings.get(player) ?? before;
-        const plays = played.has(i);
-        if (plays) games++;
-        points.push({ game: i, rating, change: plays ? rating - before : null, provisional: games < PROVISIONAL_GAMES });
+        if (played.has(i)) games++;
+        points.push({ game: i, rating, provisional: games < PROVISIONAL_GAMES });
         before = rating;
       }
       return { player, points };

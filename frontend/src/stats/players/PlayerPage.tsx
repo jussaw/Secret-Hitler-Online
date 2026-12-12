@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { LineChart, type LineSeries } from "../charts/LineChart";
 import { filterSearch, MIN_GAMES, type Rate } from "../counting";
-import { PROVISIONAL_GAMES } from "../elo";
+import { ELO_START, PROVISIONAL_GAMES } from "../elo";
 import { OUTCOME_LABELS } from "../endings";
 import { useDiscordPlayer, type DiscordPlayer } from "../discord";
 import { FilterBar } from "../FilterBar";
@@ -10,6 +10,7 @@ import { RoleWord } from "../game/text";
 import { gamesFilterSearch, NO_GAMES_FILTER } from "../games/gamesFilter";
 import "../games/GamesPage.css";
 import { formatPercent, formatRating } from "../numbers";
+import { ratingGameLine } from "../overview";
 import { computePlayer, type LatestGame, type PersonLink, type PlayerStats } from "../player";
 import PlayerName from "../PlayerName";
 import { ROLES, type Role } from "../record";
@@ -144,14 +145,26 @@ function PlayerHeader(props: {
   );
 }
 
-/** Elo: the rating, the rank or "provisional", the peak, and the history. */
-function EloCard({ player }: { player: PlayerStats }): JSX.Element {
+/**
+ * Elo: the rating, the rank or "provisional", the peak, and the history, one line named for the
+ * player (so no legend) whose crosshair names each game, "Start" before the first, with the 1500
+ * line and the days of their first, middle and last games under it.
+ */
+function EloCard({ player, now, timeZone }: { player: PlayerStats; now: number; timeZone?: string }): JSX.Element {
   const { elo } = player;
-  const series: LineSeries[] = elo ? [{ key: "rating", label: "Rating history", points: elo.history }] : [];
-  const detail = (s: LineSeries, index: number) => [
-    index === 0 ? "Start" : `After game ${index}`,
-    formatRating(s.points[index].y),
-  ];
+  const series: LineSeries[] = useMemo(
+    () => (elo ? [{ key: "rating", label: player.name, points: elo.history }] : []),
+    [elo, player.name]
+  );
+  const gameAt = (x: number) => elo?.history[x]?.game ?? null;
+  const gameTitle = (x: number) => {
+    const game = gameAt(x);
+    return game ? ratingGameLine(game, timeZone) : "Start";
+  };
+  const gameDay = (x: number) => {
+    const game = gameAt(x);
+    return game ? formatShortDate(game.startedAt, now, timeZone) : null;
+  };
   return (
     <StatCard
       title="Elo"
@@ -165,7 +178,15 @@ function EloCard({ player }: { player: PlayerStats }): JSX.Element {
             value={formatRating(elo.rating)}
             note={`${elo.rank === null ? "provisional" : `#${elo.rank}`} · peak ${formatRating(elo.peak)}`}
           />
-          <LineChart series={series} label="Rating history" detail={detail} height={140} />
+          <LineChart
+            series={series}
+            label="Rating history"
+            title={gameTitle}
+            day={gameDay}
+            baseline={ELO_START}
+            legend={false}
+            height={156}
+          />
         </>
       )}
     </StatCard>
@@ -456,7 +477,7 @@ export function PlayerView(props: {
     <>
       <PlayerHeader player={player} cpu={cpu} now={now} timeZone={timeZone} discord={discord} />
       <div className="player-cards">
-        <EloCard player={player} />
+        <EloCard player={player} now={now} timeZone={timeZone} />
         <WinRateCard player={player} />
         <RolesCard player={player} />
         <PresidentCard player={player} />

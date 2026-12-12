@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { LineChart, SERIES_COLORS, type LineSeries } from "../charts/LineChart";
 import { MIN_GAMES, nameOf, type Rate } from "../counting";
-import { PROVISIONAL_GAMES } from "../elo";
+import { ELO_START, PROVISIONAL_GAMES } from "../elo";
 import { formatLocalDateTime, outcomeLabel, plural, sideWord } from "../format";
 import { countFigure, formatDays, formatPercent, rateFigure } from "../numbers";
 import {
@@ -9,10 +9,11 @@ import {
   HOT_HAND_GAMES,
   HOT_HAND_WINS,
   RECENT_DAYS,
-  ratingPointDetail,
+  ratingGameLine,
   type Leaders,
 } from "../overview";
 import PlayerName, { roleClass } from "../PlayerName";
+import { formatShortDate } from "../players/playerText";
 import { RankedTable } from "../RankedTable";
 import type { GameRecord } from "../record";
 import { routePath } from "../routes";
@@ -90,16 +91,19 @@ export function OverviewTab(props: { stats: StatsContext; now?: number; timeZone
       });
     return out;
   }, [stats.data.players]);
-  const series: LineSeries[] = overview.ratingHistory.map((line) => ({
-    key: String(line.player),
-    label: nameOf(names, line.player),
-    points: line.points.map((p) => ({ x: p.game, y: p.rating, dashed: p.provisional })),
-  }));
-  const detail = (s: LineSeries, index: number) => {
-    const line = overview.ratingHistory.find((l) => String(l.player) === s.key)!;
-    const point = line.points[index];
-    return ratingPointDetail(counted[point.game], s.label, point, timeZone);
-  };
+  // A line per player, its x each counted game's index; the crosshair names the game and the days
+  // under the plot are its start's.
+  const series: LineSeries[] = useMemo(
+    () =>
+      overview.ratingHistory.map((line) => ({
+        key: String(line.player),
+        label: nameOf(names, line.player),
+        points: line.points.map((p) => ({ x: p.game, y: p.rating, dashed: p.provisional })),
+      })),
+    [overview, names]
+  );
+  const gameTitle = (x: number) => ratingGameLine(counted[x], timeZone);
+  const gameDay = (x: number) => formatShortDate(counted[x].startedAt, at, timeZone);
 
   const { daysSinceLastGame, lastGame, winStreak, hotHand, playerOfMonth, headline } = overview;
   return (
@@ -151,7 +155,14 @@ export function OverviewTab(props: { stats: StatsContext; now?: number; timeZone
           definition="Each player's rating after every counted game, dashed while provisional."
           empty={series.length === 0}
         >
-          <LineChart series={series} label="Rating history" colors={colors} detail={detail} />
+          <LineChart
+            series={series}
+            label="Rating history"
+            colors={colors}
+            title={gameTitle}
+            day={gameDay}
+            baseline={ELO_START}
+          />
         </StatCard>
       </div>
 
