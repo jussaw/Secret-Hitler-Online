@@ -1,7 +1,9 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { usePinnedTop } from "../pinned/usePinnedTop";
 import { useStatsData } from "./api";
 import GamePage from "./game/GamePage";
 import GamesPage from "./games/GamesPage";
+import { PinnedSlotContext } from "./PinnedBar";
 import PlayerPage from "./players/PlayerPage";
 import PlayersPage from "./players/PlayersPage";
 import { parseRoute, routePath, useLocation, type PageProps, type StatsRoute } from "./routes";
@@ -31,14 +33,20 @@ const PAGES: Record<Exclude<StatsRoute["page"], "notFound">, (props: PageProps) 
 
 /**
  * The stats pages, loaded as a chunk of their own for their paths, under `/stats`, `/games` and
- * `/players` (`main.tsx`, `isStatsPath`): the header, then the page the address names. The records are fetched once per page load; until
- * they come the page says so, and if they cannot be loaded it says that instead. An address that
- * names no page gets a short not-found page.
+ * `/players` (`main.tsx`, `isStatsPath`): the pinned top, then the page the address names. The
+ * pinned top (`div.stats-top`) holds the header and under it a slot (`div.stats-bar-slot`), empty
+ * unless the page puts its bar there (`PinnedBar`, through `PinnedSlotContext`); it stays at the
+ * top while the page scrolls, and its height is `--pinned-top` (`usePinnedTop`). The records are
+ * fetched once per page load; until they come the page says so, and if they cannot be loaded it
+ * says that instead. An address that names no page gets a short not-found page.
  */
 export default function StatsApp(): JSX.Element {
   const { pathname } = useLocation();
   const route = parseRoute(pathname);
   const { data, error } = useStatsData();
+  const top = useRef<HTMLDivElement>(null);
+  usePinnedTop(top);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     document.title = `${TITLES[route.page]} · Secret Hitler Online`;
@@ -73,8 +81,13 @@ export default function StatsApp(): JSX.Element {
 
   return (
     <div className="stats-screen">
-      <StatsHeader route={route} />
-      <main className="stats-main">{body}</main>
+      <PinnedSlotContext.Provider value={slot}>
+        <div ref={top} className="stats-top">
+          <StatsHeader route={route} />
+          <div ref={setSlot} className="stats-bar-slot" />
+        </div>
+        <main className="stats-main">{body}</main>
+      </PinnedSlotContext.Provider>
     </div>
   );
 }

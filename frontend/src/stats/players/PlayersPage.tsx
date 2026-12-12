@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { filterSearch } from "../counting";
 import { PROVISIONAL_GAMES } from "../elo";
 import { FilterBar } from "../FilterBar";
+import { PinnedBar } from "../PinnedBar";
 import { viewerTimeZone } from "../format";
 import { formatRating } from "../numbers";
 import { computePlayersList, withoutPlayerFilter, type PlayerListRow } from "../player";
@@ -103,11 +104,11 @@ function PlayersSearch(props: { value: string; onChange: (value: string) => void
 
 /**
  * PLAYERS (`/players`): the search box and the CPU switch, which stands alone as on a player's
- * page, above the list of every player with a counted game. The list ignores a player filter in
- * the address (the user found one unnecessary here), and the switch writes only `cpu`, so its next
- * change drops it. The search is this page's state, never the address (which would take a history
- * entry per letter); the page stays mounted while the switch moves the address, so the search and
- * the list's sort both stay. `now` is the time the page opened.
+ * page, pinned under the header (`PinnedBar`), above the list of every player with a counted game.
+ * The list ignores a player filter in the address (the user found one unnecessary here), and the
+ * switch writes only `cpu`, so its next change drops it. The search is this page's state, never the
+ * address (which would take a history entry per letter); the page stays mounted while the switch
+ * moves the address, so the search and the list's sort both stay. `now` is when the page opened.
  */
 export default function PlayersPage(_props: PageProps): JSX.Element {
   const stats = useStats();
@@ -118,13 +119,15 @@ export default function PlayersPage(_props: PageProps): JSX.Element {
   if (!everyone) return <></>; // the records are on their way (StatsApp shows them once they come)
   return (
     <div className="players-page">
-      <FilterBar
-        players={everyone.data.players}
-        filter={everyone.filter}
-        onChange={(next) => navigate(pathname + filterSearch(next))}
-        showPlayers={false}
-        beforeSwitch={<PlayersSearch value={search} onChange={setSearch} />}
-      />
+      <PinnedBar>
+        <FilterBar
+          players={everyone.data.players}
+          filter={everyone.filter}
+          onChange={(next) => navigate(pathname + filterSearch(next))}
+          showPlayers={false}
+          beforeSwitch={<PlayersSearch value={search} onChange={setSearch} />}
+        />
+      </PinnedBar>
       <PlayersList stats={everyone} now={now} search={search} />
     </div>
   );

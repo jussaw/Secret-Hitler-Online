@@ -1,6 +1,6 @@
-/* PLAYERS: the filter above the Players card, in a column. Every child has min-width: 0, so a
-   twelve-character name of wide letters wraps inside its column (PlayerName wraps anywhere)
-   instead of widening the page. */
+/* PLAYERS: the Players card, in a column (its search box and switch are in the pinned bar, under
+   the site header: PinnedBar). Every child has min-width: 0, so a twelve-character name of wide
+   letters wraps inside its column (PlayerName wraps anywhere) instead of widening the page. */
 .players-page {
     display: flex;
     flex-direction: column;

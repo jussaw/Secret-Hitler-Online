@@ -40,6 +40,10 @@ export const NARROW_WINDOWS = [
   { width: 990, height: 793 },
 ];
 
+/** Two frames, so what a scroll, a resize or a ResizeObserver changed is drawn. */
+export const twoFrames = (page: Page): Promise<void> =>
+  page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+
 /** The narrowest phone supported, where the page may scroll down (but never sideways). */
 export const NARROW_PHONE = { width: 320, height: 568 };
 
@@ -115,8 +119,10 @@ export async function addPngDecoder(page: Page): Promise<void> {
 }
 
 /**
- * How far the page scrolls vertically. `body` scrolls by itself (App.css hides its overflow-x, so
- * its overflow-y is auto), so a page that fits the window can still grow `body`.
+ * How far the page scrolls vertically: the larger of the document's and `body`'s scroll heights.
+ * The window scrolls the page (App.css clips overflow-x on html and body, which makes neither a
+ * scroll container, so the pinned headers stick to the window); `body` is measured too, as a
+ * page that fits the window can still grow it.
  */
 export function pageHeight(page: Page): Promise<number> {
   return page.evaluate(() =>
@@ -125,9 +131,10 @@ export function pageHeight(page: Page): Promise<number> {
 }
 
 /**
- * Horizontal overflow. App.css hides overflow-x on html and body, so body clips anything too
- * wide and only body.scrollWidth shows it; `offscreen` also lists every visible element that
- * reaches more than 1px past either side of the viewport, clipped or not.
+ * Horizontal overflow. App.css clips overflow-x on html and body (`clip`, not `hidden`, so neither
+ * scrolls), so the page never scrolls sideways and only the scroll widths show something too wide;
+ * `offscreen` also lists every visible element that reaches more than 1px past either side of the
+ * viewport, clipped or not.
  */
 export function overflowX(page: Page): Promise<{ scrollWidth: number; offscreen: string[] }> {
   return page.evaluate(() => {

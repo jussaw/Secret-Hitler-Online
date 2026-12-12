@@ -1,14 +1,16 @@
 @import '../variables.css';
 
 /*
- * The spectator count, at the left of the lobby and game headers (App.css makes the header
- * position: relative), mirroring the speaker on the right. Positioned absolutely, so the title
- * stays centred and the header keeps its height. Sized from the header's font: the title leaves
- * at least 66px on each side at 360px, and an eye with two digits ends by about 52px.
+ * The spectator count, at the left of the lobby and game headers (App.css pins the header, which
+ * makes it the count's containing block), mirroring the speaker over the right end. Positioned
+ * absolutely, so the title stays centred and the header keeps its height. Sized from the header's
+ * font: the title leaves at least 66px on each side at 360px, and an eye with two digits ends by
+ * about 52px.
  *
  * It is a button that opens the list of who is watching (#142), drawn under the eye over the page,
- * so nothing else moves. Above the boards, the tracker, END TERM (z-index 1) and a phone's roster
- * pill (40), and under the prompts' overlay (#alert, 75), which dims it with the rest of the page.
+ * so nothing else moves. In the header's stacking context (z-index 45, App.css): above the boards,
+ * the tracker, END TERM (z-index 1) and a phone's roster pill (40), and under the prompts' overlay
+ * (#alert, 75), which dims it with the rest of the header.
  */
 .spectator-count {
     position: absolute;

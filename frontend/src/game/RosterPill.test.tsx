@@ -59,3 +59,34 @@ it("settles where Firefox's layout snaps it, its height changing a hair with its
   expect(parseFloat(wrapper.style.top)).toBeCloseTo(ROW.top - 8 - 42.4, 2);
   expect(wrapper.style.visibility).toBe("");
 });
+
+it("keeps clear of the pinned header", () => {
+  // A row whose pill, 100px tall, has no room below it in the 260px window, and above it would
+  // reach over a pinned header 60px tall: it opens on the side with more room (below: 104px,
+  // above: 70px), not over the header. With no header pinned it opens above, as before.
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (this.tagName === "LI") return rect(8, 130, 190, 26);
+    return this.closest(".roster-discord") ? rect(0, 0, 260, 100) : rect(0, 0, 0, 0);
+  });
+  const pill = (
+    <ul>
+      <li>
+        <RosterPill account={ACCOUNT} />
+      </li>
+    </ul>
+  );
+
+  const unpinned = render(pill);
+  expect(unpinned.container.querySelector(".roster-discord")!.className).toBe("roster-discord is-above");
+  unpinned.unmount();
+
+  document.documentElement.style.setProperty("--page-header-height", "60px");
+  try {
+    const { container } = render(pill);
+    const wrapper = container.querySelector<HTMLElement>(".roster-discord")!;
+    expect(wrapper.className).toBe("roster-discord is-below");
+    expect(parseFloat(wrapper.style.top)).toBe(156 + 8);
+  } finally {
+    document.documentElement.style.removeProperty("--page-header-height");
+  }
+});

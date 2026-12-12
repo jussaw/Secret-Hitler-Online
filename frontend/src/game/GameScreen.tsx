@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import Board from "../board/Board";
 import Deck from "../board/Deck";
 import { GameState, LobbyState } from "../types";
@@ -10,6 +11,7 @@ import { RoundStep } from "./roundStep";
 import TermTimer from "./TermTimer";
 import SoundControl from "../sound/SoundControl";
 import SpectatorCount from "../spectator/SpectatorCount";
+import { usePinnedTop } from "../pinned/usePinnedTop";
 import type { Watchers } from "../spectator/watchers";
 
 export type GameScreenProps = {
@@ -47,6 +49,9 @@ export type GameScreenProps = {
  */
 export default function GameScreen(props: GameScreenProps) {
   const { gameState, user } = props;
+  // The header stays at the top where the page scrolls (a phone held sideways, 320x568).
+  const header = useRef<HTMLElement>(null);
+  usePinnedTop(header);
   // Only the president can end their term, once the legislative session is over.
   const atEndTerm = gameState.state === LobbyState.POST_LEGISLATIVE;
   const canEndTerm = atEndTerm && !props.spectator && gameState.president === user;
@@ -56,11 +61,12 @@ export default function GameScreen(props: GameScreenProps) {
 
   return (
     <div className="game-screen">
-      <header className="App-header">
+      <header ref={header} className="App-header">
         SECRET-HITLER
         <SpectatorCount watchers={props.watchers} discordAccounts={props.discordAccounts} />
-        <SoundControl />
       </header>
+      {/* Fixed over the header's right end, above a prompt's overlay (SoundControl.css). */}
+      <SoundControl />
 
       <div className="game-body">
         <PlayerRoster

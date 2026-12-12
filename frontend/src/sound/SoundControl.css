@@ -1,10 +1,12 @@
 @import '../variables.css';
 
 /*
- * The speaker button and volume slider, at the right of every page's header (App.css makes the
- * header position: relative). Positioned absolutely, so the title stays centred and the header
- * keeps its height. It sits above the prompt overlay (#alert, z-index 75), so it can be used while
- * a prompt is open, and below the snackbar (100).
+ * The speaker button and volume slider, over the right end of the lobby's and the game's header.
+ * The control is drawn just after the header, not in it, and fixed to the window's top, as tall as
+ * the header (--page-header-height, which usePinnedTop measures), so it keeps its size and place
+ * while the pinned header stays put above a scrolling page. Out of the header, it can sit above
+ * the prompt overlay (#alert, z-index 75), so it can be used while a prompt is open, while the
+ * header (z-index 45, App.css) is dimmed under the overlay; it sits below the snackbar (100).
  *
  * The control is a size container as tall as the header, so 100cqh is the header's height:
  * - --target is the button's size: as much of the header as fits, up to 44px, and a full 44px
@@ -17,11 +19,11 @@
     --target: min(44px, 100cqh);
     --icon: clamp(16px, 62cqh, 28px);
     --top: max(0px, (100cqh - var(--target)) / 2);
-    position: absolute;
+    position: fixed;
     top: 0;
-    bottom: 0;
     right: max(8px, 1vw);
     width: 44px;
+    height: var(--page-header-height, 6vh);
     container-type: size;
     z-index: 80;
 }

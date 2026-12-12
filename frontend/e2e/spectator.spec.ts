@@ -342,8 +342,9 @@ test("a spectator joins a running game and never receives a secret", async ({ pa
 });
 
 /**
- * The spectator count, its button (#142), the header, its title's text and the sound control, as
- * boxes, and whether the button is what a pointer at the count's centre hits.
+ * The spectator count, its button (#142), the header, its title's text and the sound control (fixed
+ * over the header's right end, beside it in the markup), as boxes, and whether the button is what a
+ * pointer at the count's centre hits.
  */
 function countFit(page: Page) {
   return page.evaluate(() => {
@@ -370,7 +371,7 @@ function countFit(page: Page) {
       button: box(toggle),
       icon: box(count.querySelector("svg")!),
       title: box(title),
-      speaker: box(header.querySelector(".sound-control")!),
+      speaker: box(document.querySelector(".sound-control")!),
       hitsCount: hit === toggle,
       height,
       heightWithout,

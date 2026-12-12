@@ -24,7 +24,7 @@ const unfinished: GameRecord = [...data.games].reverse().find((g) => g.outcome =
 async function open(page: Page, path: string, stubbed: StatsData = data): Promise<void> {
   await stubStats(page, stubbed);
   await page.goto(path);
-  await expect(page.locator(".stats-main .stats-card").first()).toBeVisible();
+  await expect(page.locator(".stats-main .stats-card, .stats-main .games-summary").first()).toBeVisible();
   await settle(page);
 }
 

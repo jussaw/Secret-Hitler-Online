@@ -194,6 +194,17 @@ test("the header shows no count when nobody watches", () => {
   expect(screen.queryByRole("button", { name: /watching/ })).toBeNull();
 });
 
+test("the speaker follows the header", () => {
+  // The speaker is fixed over the header's right end, after it rather than in it, so the header
+  // can be pinned under a prompt's overlay while the speaker stays above it.
+  renderScreen({ watchers: { names: ["Rowan"], you: null, unnamed: 1 } });
+  const header = document.querySelector(".game-screen > header.App-header")!;
+  const speaker = screen.getByRole("group", { name: "Sound" });
+  expect(header.nextElementSibling).toBe(speaker);
+  expect(header.contains(speaker)).toBe(false);
+  expect(header.querySelector(".spectator-count")).not.toBeNull();
+});
+
 test("the game banner reads SECRET-HITLER", () => {
   renderScreen();
   expect(document.querySelector("header")).toHaveTextContent(/^SECRET-HITLER$/);

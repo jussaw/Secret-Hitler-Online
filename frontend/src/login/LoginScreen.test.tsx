@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import type { Me } from "../account/account";
 import { ABOUT_URL, ISSUES_URL, RULES_URL } from "../constants";
@@ -78,6 +78,18 @@ test("the header is the site's, with PLAY the page you are on", () => {
   expect(Array.from(document.querySelectorAll('[aria-current="page"]'), (el) => el.textContent)).toEqual(["PLAY"]);
   // The stats load in this tab: the login page has nothing to keep open.
   for (const link of within(nav).getAllByRole("link")) expect(link).not.toHaveAttribute("target");
+});
+
+test("pins its header", () => {
+  // The header stays at the top as the page scrolls; its height goes on the document's root, for
+  // scroll-padding-top and the roster pill, while the page is shown.
+  renderLogin();
+  const root = document.documentElement.style;
+  expect(root.getPropertyValue("--page-header-height")).toMatch(/^\d+(\.\d+)?px$/);
+  expect(root.getPropertyValue("--pinned-top")).toMatch(/^\d+(\.\d+)?px$/);
+  cleanup();
+  expect(root.getPropertyValue("--page-header-height")).toBe("");
+  expect(root.getPropertyValue("--pinned-top")).toBe("");
 });
 
 test("the login page has no sound control", () => {

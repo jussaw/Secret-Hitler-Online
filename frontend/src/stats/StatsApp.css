@@ -17,6 +17,27 @@
     text-align: left;
 }
 
+/* The pinned top: the site header and, under it, the slot for the page's bar (PinnedBar.css), at
+   the top of the window while the page scrolls, above the page (whose content stays at z-index 2
+   or below) and under a prompt's overlay. The header inside it is not sticky itself, and stands
+   over the bar as the bar slides up under it on a phone. Only the header and the bar take presses:
+   the box still covers the room a slid-away bar leaves (its slot keeps the bar's height), which
+   would otherwise take every press meant for the page under it. An empty slot is no taller than
+   nothing. */
+.stats-top {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    pointer-events: none;
+}
+
+.stats-top > .site-header {
+    position: relative;
+    top: auto;
+    z-index: 1;
+    pointer-events: auto;
+}
+
 .stats-main {
     box-sizing: border-box;
     width: min(100%, 1100px);

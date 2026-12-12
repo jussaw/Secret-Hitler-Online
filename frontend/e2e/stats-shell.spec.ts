@@ -127,7 +127,7 @@ test("the page check catches what it should", async ({ page }) => {
   const at = async (width: number, height: number, body: string) => {
     await page.setViewportSize({ width, height });
     await page.setContent(`
-      <style>html, body { margin: 0; overflow-x: hidden; } p { margin: 0; font-size: 16px; }</style>
+      <style>html, body { margin: 0; overflow-x: clip; } p { margin: 0; font-size: 16px; }</style>
       <div class="stats-screen"><main class="stats-main">${body}</main></div>`);
     return statsPageProblems(page);
   };
@@ -143,7 +143,7 @@ test("the page check catches what it should", async ({ page }) => {
       "a wide div in a box that scrolls sideways"
     ).toEqual([]);
     await page.setContent(`
-      <style>html, body { margin: 0; overflow-x: hidden; }</style>
+      <style>html, body { margin: 0; overflow-x: clip; }</style>
       <div class="stats-screen"><main class="stats-main" style="overflow-y: auto">${wide}</main></div>`);
     expect((await statsPageProblems(page)).sideways.join(" "), "a wide div in a vertical scroller").toContain(
       "div#wide"

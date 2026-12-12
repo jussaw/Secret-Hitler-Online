@@ -678,8 +678,8 @@ keeps credit to upstream and to the board game's creators.
   preload, or the stats pages, `React.lazy`'s `src/stats/StatsApp` in `Suspense`, with neither.
   The stats are a chunk of their own: nothing outside `src/stats/` imports from it but that
   `import()`, and nothing in it imports `App`, the game, lobby or login pages or `SoundManager`
-  (leaf modules such as `src/constants`, `src/header/SiteHeader`, `src/discord/` and
-  `src/game/phoneLayout`, which `FilterBar` reads, are fine), so
+  (leaf modules such as `src/constants`, `src/header/SiteHeader`, `src/discord/`,
+  `src/game/phoneLayout`, which `FilterBar` and `PinnedBar` read, and `src/pinned/` are fine), so
   the game's first
   download holds none of it
   (`npm run first-download` gives its gzipped size). The web fonts are the app's own (#99):
@@ -747,17 +747,45 @@ keeps credit to upstream and to the board game's creators.
   a network error, a non-2xx status, a body that is not JSON or a malformed one warns once, gives
   null and is forgotten, so the next player shown asks again (a link from one player's page to
   another keeps the page mounted, so the hook asks again for a new `number` until the list has
-  come), and the page never waits for it; `resetDiscordPlayersForTests`), `StatsApp` (the header and `main.stats-main`: `Loading the games…`
+  come), and the page never waits for it; `resetDiscordPlayersForTests`), `StatsApp` (the pinned
+  top, then `main.stats-main`: `Loading the games…`
   while they come, `STATS_LOAD_ERROR` if they cannot, else the route's page, or for an address that
   names nothing "This page was not found." with Go to the stats, at once; `document.title` is
-  `<Page> · Secret Hitler Online`; no later phase edits it), `StatsHeader` (the site header,
+  `<Page> · Secret Hitler Online`; no later phase edits it; the pinned top, `div.stats-top`, is
+  the site header and under it `div.stats-bar-slot`, below), `StatsHeader` (the site header,
   `src/header/SiteHeader`, which the login page shares, with STATS, GAMES and PLAYERS as
   `StatsLink`s and the route's place marked: a tab under STATS, a game under GAMES, a player under
   PLAYERS, nothing on a page that was not found) and `StatsApp.css`
   (`.stats-screen`, left-aligned, `.stats-main`, at most 1100px wide, `.stats-card` and
   `.stats-card-title`, the game's card look, and `.stats-link`, a 44px target in the stacked
-  query); PLAYERS and a player's page are `players/` (Phase 22B, below). App.css still styles
-  the stats pages' `header`, `a`, `p`, `h2` and `div`, and the stats CSS sets what it needs over it.
+  query, and `.stats-top`, below); PLAYERS and a player's page are `players/` (Phase 22B,
+  below). App.css still styles the stats pages' `header`, `a`, `p`, `h2` and `div`, and the stats
+  CSS sets what it needs over it. The stats pages' pinned top (#140, Phase 29A): `.stats-top`,
+  sticky at the window's top at z-index 30 (the site header inside it `position: relative; top:
+  auto` at z-index 1, so it is not sticky itself and stands over the bar sliding under it), whose
+  height is
+  `--pinned-top` (`usePinnedTop`, below), holds the header and the slot a page's bar is drawn in,
+  `div.stats-bar-slot`, empty and no taller than nothing on a page with no bar. It takes no
+  presses (`pointer-events: none`) but for the header and the bar, so the room a slid-away bar
+  leaves, which its slot keeps, takes no press meant for the page. `PinnedBar.tsx` (with
+  `PinnedBar.css`): `PinnedSlotContext`, the slot (`StatsApp` provides it, a callback ref into
+  state), and `PinnedBar` (`children`, `keepShown`, `className`), which portals `div.pinned-bar`
+  (the band: as wide as the window, `--backgroundDark`, shadow `0 4px 8px rgba(0, 0, 0, 0.3)`,
+  none while `is-hidden`) holding `div.pinned-bar-inner` (the column, `.stats-main`'s: at most
+  1100px, 16px in, 8px in the phone-only query) into the slot once it exists, and nothing without
+  one; so the page keeps the bar's state, and the slot holds only the page on screen's. On phones
+  (`usePhoneLayout()`) it slides away under the header (`useSlideAway`, below: `is-hidden`,
+  `translateY(-100%)` over 200 ms, none with reduced motion), and is shown while `keepShown`, while
+  a text field in it or an element matching `:focus-visible` has the focus (`focusin` and
+  `focusout`: a tap on the switch, which focuses it without `:focus-visible` on Android, does not
+  keep it), and through a scroll its contents ask for with `usePinnedBar().hold` (a no-op outside
+  a bar). In the phone-only query the band is at most `calc(100dvh - var(--page-header-height))`
+  tall and scrolls inside itself (`overflow-x: hidden; overflow-y: auto; overscroll-behavior:
+  contain`); desktop and tall windows leave its overflow alone, so a panel can hang below it.
+  `.stats-screen .pinned-bar .filter-bar` takes off `FilterBar.css`'s own box inside the band.
+  GAMES' filter, PLAYERS' search box and switch and a player page's switch are its bars (below);
+  `testPinnedSlot.tsx`'s `renderWithSlot(ui)`, test only, renders `ui` under a slot as `StatsApp`
+  does.
   `rounds.ts` (Phase 16) turns a record into rounds, `rounds(record)`, which the game page draws
   and every stat phase reads instead of the raw events: one `Round` per round number in the
   timeline, ascending, an `endTerm`, a pause or a resume in its term and a chaos `enact` in the
@@ -981,7 +1009,7 @@ keeps credit to upstream and to the board game's creators.
   lands outside to scroll, nor a blur with nothing new focused (Safari's press on a chip takes no
   focus); `onOpenChange` hears each change, and a bar that goes while open says it closed.
   `src/game/testPhoneLayout.ts`' `fakeLayout(phone)` and `clearFakeLayout` stub the phone-only
-  query for its tests and the roster's. `showPlayers={false}` shows the switch alone, as before
+  query for its tests, the roster's and `PinnedBar`'s. `showPlayers={false}` shows the switch alone, as before
   the dropdown, after `beforeSwitch` when it is given, which only PLAYERS fills,
   `.has-before-switch`: one line where both fit, their tops in line), `TabRow` (a `nav`
   "Stats sections" of seven
@@ -1307,8 +1335,9 @@ keeps credit to upstream and to the board game's creators.
   `withRatings`), which Phase 22B's tests reuse. PLAYERS (`/players`,
   `players/PlayersPage`, Phase 22B) is the search box and the CPU switch (`FilterBar` with
   `showPlayers={false}`, as on a player's page: the user found a player filter unnecessary there,
-  and `beforeSwitch`, the search box at the switch's left, #100)
-  over `PlayersList`, the Players card: a row per player with a counted game under the switch,
+  and `beforeSwitch`, the search box at the switch's left, #100), pinned under the header in a
+  `PinnedBar` (Phase 29A), over `PlayersList`, the Players card: a row per player with a counted
+  game under the switch,
   whatever `players` list the address carries (`withoutPlayerFilter`; the switch writes only
   `cpu`, so its next change drops that list), with their
   counted games, win rate (`formatRate`:
@@ -1347,7 +1376,8 @@ keeps credit to upstream and to the board game's creators.
   players (`/players`) for a number no player has, decided before any hook
   (`/players/0` is no player's address: `parseRoute` gives the shell's not-found page);
   otherwise the CPU switch on its own (`FilterBar` with `showPlayers={false}`: a `players` list
-  in the address is kept for the links out, and ignored) over `PlayerView`, which draws
+  in the address is kept for the links out, and ignored), pinned under the header in a
+  `PinnedBar` (Phase 29A), over `PlayerView`, which draws
   `computePlayer`'s numbers (memoized, with `now` from the page's mount): a header card with the
   name (an `h1`, not a link) and, for a signed-in visitor (`PlayerView`'s `discord`, which
   `KnownPlayer` reads with `useDiscordPlayer`; none by default), the player's Discord account
@@ -1413,7 +1443,10 @@ keeps credit to upstream and to the board game's creators.
   as `PlayerName`s (links of their own since Phase 22A, which `.games-row-seats a` lets take a
   press), above the link's area, and the seat and round counts sit outside it, so no anchor wraps
   a name; a subgrid of the row's columns on desktop, of its first three rows on
-  phones) and `GamesPage` (the filter card: Players with a grey chip per chosen player, `Remove
+  phones) and `GamesPage` (the filter, `section.stats-card.games-filter`, pinned under the header in
+  a `PinnedBar` since Phase 29A, where `.pinned-bar .games-filter` takes off the card's own box and
+  `GamesPage.css` styles its fields by `.games-filter`, as they are no longer in `.games-page`:
+  Players with a grey chip per chosen player, `Remove
   <name>`, and Add a player; From and To, whose typed day reaches the address once it is a whole
   day, its year from 1000, and typing has paused, or on Enter or leaving the field, so a day typed
   part by part is one step back; Seats, Ending (Finished games, Any ending, then each ending
@@ -1422,7 +1455,8 @@ keeps credit to upstream and to the board game's creators.
   rows, an `ol` with `role="list"`, or "No games match these filters.", and the `Pages` nav, whose
   Previous and Next with nowhere to go are disabled links; unknown player numbers are dropped,
   a page past the last shows the last, every control but a page link goes back to page 1, and a
-  new page of the same filter scrolls the summary into view). `GamesPage.css` lays the controls in
+  new page of the same filter scrolls the summary into view, under what is pinned).
+  `GamesPage.css` lays the controls in
   two columns in the phone-only query (From and To one each below 360px wide) and makes every
   control a 44px target with 16px text in the stacked query. The links in: the login page's header
   (the stats pages' own, `SiteHeader`) has STATS, GAMES and PLAYERS, and the victory screen, under
@@ -1430,6 +1464,31 @@ keeps credit to upstream and to the board game's creators.
   (`p.victory-game` in `App.tsx`, an `OutLink` to `statsGamePath(gameId)`, a 44px target whose
   margins take back all but its line's height, as Sign out's do); a packet with no `gameId`, from a
   server that does not record games, gets no link.
+  Every page's header stays at the top of the window while the page scrolls (#140, Phase 29A).
+  `App.css` clips `overflow-x` on `html` and `body` (`clip`, not `hidden`, which would make `body`
+  a scroll container that never scrolls, and a sticky header would stick to it, not the window),
+  so the window scrolls the page and `body.scrollWidth` still shows anything too wide. The login
+  page's site header and the stats pages' `.stats-top` are sticky at z-index 30, the lobby's and
+  the game's `.App-header` at 45: above the roster's pill (40), with #142's watching list (50)
+  inside its stacking context, and under the prompts' overlay (50 to 75), the speaker (80) and
+  the snackbar (100); page content stays at z-index 2 or below. The speaker (`SoundControl`) is a
+  sibling after the lobby's and the game's header, fixed at the window's top right (`right:
+  max(8px, 1vw)`) and `--page-header-height` tall (6vh until measured), still a size container, so
+  it stays over the header's right end, and above a prompt's dim. `src/pinned/`: `usePinnedTop(ref)`
+  measures what is pinned (`watchSize`) into two properties on `document.documentElement`,
+  `--pinned-top` (its height, a bar's slot included, a slid-away bar's too) and
+  `--page-header-height` (its header's), and removes them when it unmounts; the login page, the
+  lobby, the game and `StatsApp` call it, and `SiteHeader` forwards its ref.
+  `html { scroll-padding-top: calc(var(--pinned-top, 0px) + 8px) }` brings what the keyboard, a
+  link or `scrollIntoView` shows in below what is pinned, with 8px to spare: about as far as the
+  bar's shadow reaches, and Firefox leaves an element the keyboard focuses where it is while any of
+  it shows below the padding's edge (Chromium brings it down to the edge), so at least 8px of it
+  shows below what is pinned. `useSlideAway(ref, { enabled, keepShown })` is
+  `PinnedBar`'s `{ hidden, hold }`: it hides once the page has scrolled down past the band's own
+  height by `SLIDE_DOWN_PX` (8) and moved down that far since it last turned, shows on any move up
+  of `SLIDE_UP_PX` (4) or more, never hides within the band's height and 8px of the top, ignores
+  the bounce past either end, stays shown while `keepShown`, and after `hold()` ignores scrolling
+  until `HOLD_QUIET_MS` (150) pass with no scroll event, then starts again from there.
   `src/App.tsx` owns the WebSocket, all state and the overlays; prompts live in `src/custom-alert/`,
   in one overlay (`CustomAlert`) that `render()` draws for every page, so a prompt open on the login
   page stays open when the page moves to the lobby (`toLoginPage` bumps `alertKey`, so the overlay
@@ -1450,7 +1509,8 @@ keeps credit to upstream and to the board game's creators.
   columns in the phone-only query. It takes `current`, a `SitePlace` (`stats`, `games`, `players`,
   `play`) or null, and `link`, which draws STATS, GAMES and PLAYERS: a plain `<a>` by default, a
   full load, so on the login page they open the stats in the same tab, and `StatsLink` on the
-  stats pages. PLAY is always a plain link to `/`, and the login page marks it. The login page has
+  stats pages. PLAY is always a plain link to `/`, and the login page marks it. It is sticky at
+  the window's top (below; on the stats pages `.stats-top` sticks in its place). The login page has
   no sound control: sounds are the lobby's and the game's (it still listens for the first gesture
   and preloads the clips, so the lobby's first sound plays). The account card is blank, at
   the signed-in card's height, until `/me`
@@ -1553,8 +1613,10 @@ keeps credit to upstream and to the board game's creators.
   paint and on scroll and resize, keeping its place unless the new one is half a pixel or more
   away (Firefox lays out in sixtieths of a pixel, and a pill's height there changes by a hair with
   the step it lands on, so placing it again would flip between two steps until React gave up:
-  `RosterPill.test.tsx`), and stands where `pillPlacement.ts`' `placePill` says: below the row, or
-  above it with no room below, centred on the row as far as the window allows, `PILL_MARGIN` (8px)
+  `RosterPill.test.tsx`), and stands where `pillPlacement.ts`' `placePill(row, pill, view, roomTop)`
+  says: below the row, or above it with no room below where it clears `roomTop` (the pinned header,
+  `--page-header-height`, which `RosterPill` reads) by `PILL_MARGIN`, else on the side with more
+  room, centred on the row as far as the window allows, `PILL_MARGIN` (8px)
   inside the window and `PILL_GAP` (8px) from the row, its caret at the row's middle but never on
   its rounded end. A transparent bridge, `.roster-discord-bridge`, part of the pill, covers the
   gap to the row (`pillBridge`: as wide as the row and the pill together), so a mouse crossing it
@@ -1596,7 +1658,7 @@ keeps credit to upstream and to the board game's creators.
   (markup and `LobbyScreen.css`: the header, the roster column, then a code card with the invite
   link and COPY, a status card kept two lines tall, the buttons by viewer, the note, and a footer
   with About this project and Report a bug, each in a new tab, so the lobby stays open; the lobby
-  keeps its own header, `App-header`, with the spectator count and the speaker),
+  keeps its own header, `App-header`, with the spectator count, and the speaker over it),
   `LobbyRoster` (a `RosterRow` per player, `Picking a look…`
   for a player on the default portrait, HOST on the host's row, then, for every viewer, a row per
   name in the lobby packet's `bots`, a `RosterRow` with `bot` (`li.roster-row.is-bot` with
@@ -1764,8 +1826,9 @@ keeps credit to upstream and to the board game's creators.
   waits for; `App` puts each sound into its animation queue just before that animation; and
   `lobbySounds`, `playerJoined` for a name the last lobby packet did not have, but none for a
   rename, a list of the same length with one place changed) and
-  `SoundControl` (the speaker button and volume slider in the lobby's and the game's headers, above
-  the prompt overlay, with Lucide icons from `lucide-react`; the login page's site header has none).
+  `SoundControl` (the speaker button and volume slider over the right end of the lobby's and the
+  game's headers, fixed at the window's top after the header in the markup (above), above the
+  prompt overlay, with Lucide icons from `lucide-react`; the login page's site header has none).
   The clips are in `src/assets/sounds/`, an Ogg Opus and an MP3 per sound, each credited in `docs/SOUND-CREDITS.md`. Spectators are in
   `src/spectator/`: `spectatorStatus` (the status lines a spectator gets in place of prompts, naming
   the players), `watchers.ts` (#142: `Watchers`, `NO_WATCHERS`, `watchersOf(watchers,
@@ -1917,8 +1980,33 @@ keeps credit to upstream and to the board game's creators.
   or place (a transition on anything but a colour) as the game page appears (END TERM, the
   president's countdown chip and the header's speaker did in Firefox). `sounds.spec.ts` runs in every
   project: no sound and no `AudioContext` before the first trusted gesture, each sound in step with
-  its animation, and the header control's fit, touch targets, keyboard use and saved settings, in
-  the lobby and the game (the login page has none).
+  its animation, and the header control's fit (inside the header's box and as tall as it, as it is
+  fixed over it, beside it in the markup: the specs find it as `.sound-control`, never inside
+  `header`), touch targets, keyboard use and saved settings, in the lobby and the game (the login
+  page has none), and that the speaker stays usable over a prompt on a scrolled page (at 320x568
+  in `phone-360`, held sideways in `phone-412` and at 900x480 in `desktop` and `firefox`, where
+  the page scrolls: the header at the top under the prompt's dim, the prompt's card 16px clear of
+  it, the speaker's button at its centre, and a press mutes).
+  `pinned.spec.ts` (#140, Phase 29A; every project, `firefox`'s `testMatch` too) checks the pins,
+  every scroll by `window.scrollBy` 100px at a time with two frames after each, never the mouse
+  wheel: `clip` still shows a page too wide (the scroll width and `statsPageProblems`); the site
+  header stays at the top with its height on the login page at 320x568 (`phone-360`) and on every
+  stats page at every `statsSizesFor` size, scrolled 600px (a page taller than the window must have
+  scrolled, and every page but the not-found one is somewhere), the band right under it on desktop
+  and in tall windows, and `checkStatsPage` passes scrolled; the lobby's and the game's header
+  stays at the top with the speaker where it was, scrolled to the end (at 900x480 in `desktop` and
+  `firefox`, at 320x568 in `phone-360` and held sideways in both phone projects); the phones'
+  slid-away band's room takes no press (a tap 10px under the header opens the game row's link
+  there); a tall bar (GAMES with every player chosen, at 915x412 and 320x568) stays inside the
+  window and scrolls inside itself without moving the page; a focused control lands below what is
+  pinned (GAMES at 100 a page, Shift+Tab from the last row until the page has scrolled up five
+  times: wholly below it in Chromium, at least 8px of it below it in Firefox; and Next from the
+  bottom of page 1 brings the summary in under what is pinned); the bar
+  slides away on phones (hidden, under the header, no shadow, after 600px down; back after 40px up;
+  kept by a keyboard focus on the switch, not by a tap) and never at 1600x900; a tapped text field
+  (PLAYERS' search box, at the phone's width and 568px tall) keeps it shown, and once blurred a move
+  down hides it; and a roster pill
+  opened from a row just under the game's header never covers the header.
   `spectator.spec.ts` plays a scripted game to a spectator (no prompt before the victory screen, the
   status lines, the sounds), plays a real game whose spectator frames it scans for secrets
   (`e2e/driveGame.ts` seats raw-socket players; `e2e/secrets.ts` mirrors the backend's list), and
@@ -1978,7 +2066,8 @@ keeps credit to upstream and to the board game's creators.
   `statsSizesFor(project, viewport)` (all of them in `desktop` and `firefox`, the project's own
   viewport on a phone, and 320x568 too in `phone-360`), the rating history's `CROSSHAIR_GAME`,
   `crosshairTooltip`, `pointAt` (a tap in the phone projects, a hover in the others) and
-  `expectTooltipInsideChart`, `stubStats(page, data)` (routes
+  `expectTooltipInsideChart`, `busiestPlayer(data)` (the player in the most games, the lowest number
+  of a tie), `stubStats(page, data)` (routes
   `/api/stats/games`), `bigStatsData()` (the same 400 games on every call, from a seeded generator:
   players 1 to 10 named `WWWWWWWWWW01` to `WWWWWWWWWW10`, `big-001` to `big-400` four an evening
   every third or fourth evening from 6 Oct 2025, sizes cycling 5 to 10, one or two CPU seats in
@@ -2167,13 +2256,14 @@ keeps credit to upstream and to the board game's creators.
   `codeField`, the login page's one field), `e2e/accounts.ts`, `e2e/layout.ts` (`wrappedLabels` and
   `smallTargets`, which measure links drawn as buttons, `.button-link`, too, `smallLinks` for plain
   links such as the site header's, `smallFieldText`,
-  `MIN_FIELD_TEXT`, `addPngDecoder` for page functions that read screenshots, and #142's
-  `watchingListProblems` and `settledPageBoxes`, the header's, rows', boards' and lobby's main
-  column's boxes once two frames agree),
+  `MIN_FIELD_TEXT`, `addPngDecoder` for page functions that read screenshots, `twoFrames`, and
+  #142's `watchingListProblems` and `settledPageBoxes`, the header's, rows', boards' and lobby's
+  main column's boxes once two frames agree),
   `e2e/soundLog.ts` and `e2e/measureUntil.ts` (`measureUntil` and `Timed`, a measurement's value
-  and when it began). `App.css` hides
-  `overflow-x` on `html` and `body`, so horizontal overflow shows only in `body.scrollWidth`, and
-  `body` scrolls vertically by itself (`pageHeight` measures both). The client talks to its own
+  and when it began). `App.css` clips
+  `overflow-x` on `html` and `body`, so horizontal overflow shows only in the scroll widths, and
+  the window scrolls the page (`pageHeight` measures the document and `body`). The client talks
+  to its own
   origin (`src/constants/serverUrls.ts`; `wss:` on `https:` pages) unless `VITE_SERVER_ADDRESS` is
   set, and the dev server proxies the backend paths (`/check-login`, `/new-lobby`, `/ping`, `/auth`,
   `/me`, `/api` and the socket, `/game` exactly: its key is `^/game(\?|$)`, as a prefix key would

@@ -69,7 +69,7 @@ Every phase ends with a **Start Phase N** block. A phase is not finished until t
 | 27A. Sortable ranked tables | `phase-27a-sortable-tables` | done |
 | 27B. Sortable split and other tables | `phase-27b-other-tables` | done |
 | 28. Discord accounts on player pages | `phase-28-discord-pill` | done |
-| 29A. Pinned headers and bars | `phase-29a-pinned-headers` | not started |
+| 29A. Pinned headers and bars | `phase-29a-pinned-headers` | done |
 | 29B. Players dropdown | `phase-29b-players-dropdown` | done |
 | 29C-A. Stat groups and scopes | `phase-29c-a-stat-groups` | not started |
 | 29C-B. One stats page | `phase-29c-b-one-stats-page` | not started |
@@ -1320,14 +1320,14 @@ Breakdown: [`docs/superpowers/plans/2026-12-11-phase-29a-pinned-headers.md`](sup
 
 Issue #140, first part. Its branch starts from the plans' commit on 29B's branch (#142 has merged); whichever of 29A and 29B merges second rebases onto the other.
 
-- [ ] The site header and the lobby's and the game's header stay at the top of the window at every size (`overflow-x: clip`), the speaker fixed over the header's right end and usable above a prompt, a roster pill never over the header, and a focus or a scroll into view landing below what is pinned
-- [ ] GAMES' filter, PLAYERS' search box and switch and a player page's switch pinned under the site header in one bar look, sliding away on phones while the page scrolls down
-- [ ] `CLAUDE.md` and `README.md` updated; the pull request shows GAMES, a player's page, the stats home and a game scrolled (PLAYERS on a phone, where it scrolls), before and after, on desktop and on a phone
+- [x] The site header and the lobby's and the game's header stay at the top of the window at every size (`overflow-x: clip`), the speaker fixed over the header's right end and usable above a prompt, a roster pill never over the header, and a focus or a scroll into view landing below what is pinned
+- [x] GAMES' filter, PLAYERS' search box and switch and a player page's switch pinned under the site header in one bar look, sliding away on phones while the page scrolls down
+- [x] `CLAUDE.md` and `README.md` updated; the pull request shows GAMES, a player's page, the stats home and a game scrolled (PLAYERS on a phone, where it scrolls), before and after, on desktop and on a phone
 
 **Phase 29A acceptance**
 
-- [ ] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects, the phones' also with Linux fonts
-- [ ] PR merged into `development`
+- [x] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects, the phones' also with Linux fonts
+- [x] PR merged into `development`
 
 ---
 

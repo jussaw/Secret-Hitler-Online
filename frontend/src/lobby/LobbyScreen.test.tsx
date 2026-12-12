@@ -595,6 +595,16 @@ describe("LobbyScreen", () => {
     expect(header.querySelector(".spectator-count")).toHaveTextContent("2");
     fireEvent.click(within(header as HTMLElement).getByRole("button", { name: "2 spectators watching" }));
     expect(within(header as HTMLElement).getByRole("region", { name: "Watching" })).toHaveTextContent("Rowan");
-    expect(header.querySelector(".sound-toggle")).not.toBeNull();
+  });
+
+  it("the speaker follows the header", () => {
+    // The speaker is fixed over the header's right end, after it rather than in it, so the header
+    // can be pinned under a prompt's overlay while the speaker stays above it.
+    renderLobby({ watchers: { names: ["Rowan"], you: null, unnamed: 1 } });
+    const header = document.querySelector(".lobby-screen > header.App-header")!;
+    const speaker = screen.getByRole("group", { name: "Sound" });
+    expect(header.nextElementSibling).toBe(speaker);
+    expect(header.contains(speaker)).toBe(false);
+    expect(header.querySelector(".spectator-count")).not.toBeNull();
   });
 });

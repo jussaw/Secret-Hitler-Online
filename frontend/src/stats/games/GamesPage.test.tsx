@@ -1,6 +1,7 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameRecord, Role } from "../record";
+import { renderWithSlot } from "../testPinnedSlot";
 import { makeData, makeRecord, makeSeats } from "../testRecords";
 import GamesPage from "./GamesPage";
 
@@ -31,11 +32,11 @@ function game(i: number): GameRecord {
 
 const DATA = makeData(Array.from({ length: 45 }, (_, i) => game(i + 1)));
 
-/** Renders GAMES at `/games<search>`, in place of anything rendered before. */
+/** Renders GAMES at `/games<search>` under the stats' pinned slot, in place of what came before. */
 function open(search = "", data = DATA) {
   cleanup();
   history.pushState(null, "", `/games${search}`);
-  return render(<GamesPage data={data} route={{ page: "games" }} />);
+  return renderWithSlot(<GamesPage data={data} route={{ page: "games" }} />);
 }
 
 /** The ids of the rows shown, in order, from their links. */
@@ -62,6 +63,15 @@ describe("GamesPage", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it("the filter is pinned", () => {
+    open();
+    const filter = screen.getByRole("region", { name: "Filter games" });
+    expect(filter.closest(".pinned-bar")).not.toBeNull();
+    expect(filter.closest(".stats-bar-slot")).not.toBeNull();
+    // The summary and the rows stay on the page.
+    expect(document.querySelector(".games-summary")!.closest(".pinned-bar")).toBeNull();
   });
 
   it("twenty newest first, finished games only", () => {

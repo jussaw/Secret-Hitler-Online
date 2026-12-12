@@ -10,6 +10,7 @@ import { ratingGameLine } from "../overview";
 import { computePlayer } from "../player";
 import { navigate } from "../routes";
 import StatsApp from "../StatsApp";
+import { renderWithSlot } from "../testPinnedSlot";
 import { TROPHIES } from "../trophies";
 import { buildStats } from "../useStats";
 import PlayerPage, { PlayerView } from "./PlayerPage";
@@ -256,6 +257,15 @@ describe("PlayerPage", () => {
       resetDiscordPlayersForTests();
       vi.stubGlobal("scrollTo", vi.fn());
       stubRoutes();
+    });
+
+    it("theSwitchIsPinned", async () => {
+      history.replaceState(null, "", "/players/1");
+      renderWithSlot(<PlayerPage data={data} route={{ page: "player", number: 1 }} />);
+      const name = await screen.findByRole("heading", { level: 1 });
+      const bar = document.querySelector(".stats-bar-slot > .pinned-bar")!;
+      expect(bar).toContainElement(screen.getByRole("switch", { name: "Include games with Bots" }));
+      expect(bar).not.toContainElement(name);
     });
 
     it("aSignedInVisitorSeesThePillOnceTheListComes", async () => {

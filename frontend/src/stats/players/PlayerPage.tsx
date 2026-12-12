@@ -5,6 +5,7 @@ import { ELO_START, PROVISIONAL_GAMES } from "../elo";
 import { OUTCOME_LABELS } from "../endings";
 import { useDiscordPlayer, type DiscordPlayer } from "../discord";
 import { FilterBar } from "../FilterBar";
+import { PinnedBar } from "../PinnedBar";
 import { botsLabel, plural } from "../format";
 import { RoleWord } from "../game/text";
 import { gamesFilterSearch, NO_GAMES_FILTER } from "../games/gamesFilter";
@@ -491,7 +492,10 @@ export function PlayerView(props: {
   );
 }
 
-/** A known player's page: the CPU switch on its own (the player filter does not apply), then their numbers. */
+/**
+ * A known player's page: the CPU switch on its own (the player filter does not apply), pinned under
+ * the header (`PinnedBar`), then their numbers.
+ */
 function KnownPlayer({ number }: { number: number }): JSX.Element {
   const stats = useStats();
   const { pathname } = useLocation();
@@ -501,12 +505,14 @@ function KnownPlayer({ number }: { number: number }): JSX.Element {
   if (!stats || !player) return <></>; // the records are on their way (StatsApp shows them once they come)
   return (
     <div className="player-page">
-      <FilterBar
-        players={stats.data.players}
-        filter={stats.filter}
-        onChange={(next) => navigate(pathname + filterSearch(next))}
-        showPlayers={false}
-      />
+      <PinnedBar>
+        <FilterBar
+          players={stats.data.players}
+          filter={stats.filter}
+          onChange={(next) => navigate(pathname + filterSearch(next))}
+          showPlayers={false}
+        />
+      </PinnedBar>
       <PlayerView player={player} cpu={stats.filter.cpu} now={now} discord={discord} />
     </div>
   );

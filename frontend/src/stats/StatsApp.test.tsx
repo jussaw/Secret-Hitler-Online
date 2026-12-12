@@ -114,6 +114,27 @@ describe("StatsApp", () => {
     }
   });
 
+  it("pins the header and an empty slot", async () => {
+    stubFetch(json(data));
+    const { container } = openAt("/stats");
+    await overviewTab();
+    const top = container.querySelector(".stats-top")!;
+    expect(Array.from(top.children, (el) => el.className)).toEqual(["site-header", "stats-bar-slot"]);
+    expect(top.querySelector(".stats-bar-slot")).toBeEmptyDOMElement();
+    expect(top.nextElementSibling).toBe(container.querySelector("main.stats-main"));
+  });
+
+  it("GAMES leaves no bar behind for a game's page", async () => {
+    stubFetch(json(data));
+    const { container } = openAt("/games");
+    expect(await screen.findByText("25 games recorded · showing 1–20")).toBeInTheDocument();
+    const slot = container.querySelector(".stats-bar-slot")!;
+    expect(slot.querySelector(".pinned-bar")).not.toBeNull();
+    moveTo("/games/g25");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(outcomeLabel(games[24]));
+    expect(slot).toBeEmptyDOMElement();
+  });
+
   it("the page title follows the page", async () => {
     stubFetch(json(data));
     openAt("/stats");
