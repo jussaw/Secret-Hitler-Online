@@ -12,9 +12,12 @@ html,body {
 }
 
 /* A scroll into view, a keyboard focus and an in-page link land below what is pinned at the top:
-   the page's header, and on the stats pages the bar under it (usePinnedTop measures it). */
+   the page's header, and on the stats pages the bar under it (usePinnedTop measures it), with 8px
+   to spare. The bar's shadow reaches about that far below it, and Firefox leaves an element the
+   keyboard focuses where it is while any of it shows below this edge, so at least 8px of it shows
+   below what is pinned. */
 html {
-    scroll-padding-top: var(--pinned-top, 0px);
+    scroll-padding-top: calc(var(--pinned-top, 0px) + 8px);
 }
 
 div {
@@ -22,7 +25,7 @@ div {
 }
 
 header { /*This is the bar that appears at the top of the game.*/
-    position: relative; /* for the spectator count at its left (SpectatorCount.css) */
+    position: relative; /* holds what sits at a header's sides (the pinned headers' sticky does too) */
     background-color: #E05B2B; /*var(--headerFill);*/
     min-height: 6vh; /*This means 8% of the viewport height.*/
     display: flex;
