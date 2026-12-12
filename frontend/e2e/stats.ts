@@ -412,6 +412,17 @@ export function bigStatsData(): StatsData {
   return { players, games };
 }
 
+/** The player in the most of the data's games (the lowest number of a tie). */
+export function busiestPlayer(stats: StatsData): number {
+  const games = new Map<number, number>();
+  for (const game of stats.games) {
+    for (const seat of game.seats) {
+      if (seat.player !== null && !seat.cpu) games.set(seat.player, (games.get(seat.player) ?? 0) + 1);
+    }
+  }
+  return Array.from(games.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+}
+
 // ---------------------------------------------------------------------------------------------
 // The page check.
 

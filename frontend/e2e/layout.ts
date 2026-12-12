@@ -40,6 +40,10 @@ export const NARROW_WINDOWS = [
   { width: 990, height: 793 },
 ];
 
+/** Two frames, so what a scroll, a resize or a ResizeObserver changed is drawn. */
+export const twoFrames = (page: Page): Promise<void> =>
+  page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+
 /** The narrowest phone supported, where the page may scroll down (but never sideways). */
 export const NARROW_PHONE = { width: 320, height: 568 };
 

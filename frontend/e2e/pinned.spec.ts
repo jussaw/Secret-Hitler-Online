@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { StatsData } from "../src/stats/record";
+import { PHONE_LAYOUT_QUERY } from "../src/game/phoneLayout";
 import { routePath } from "../src/stats/routes";
 import { LobbyState } from "../src/types";
 import { TEN, discordAccounts, gamePacket, openFakeGame } from "./fakeGame";
-import { NARROW_PHONE, overflowX, rosterPillProblems } from "./layout";
+import { NARROW_PHONE, overflowX, rosterPillProblems, twoFrames as frames } from "./layout";
 import { longestLogin, settle } from "./lobby";
-import { bigStatsData, checkStatsPage, statsPageProblems, statsSizesFor, stubStats, type Size } from "./stats";
+import { bigStatsData, busiestPlayer, checkStatsPage, statsPageProblems, statsSizesFor, stubStats, type Size } from "./stats";
 
 /*
  * Phase 29A's pins (#140): every page's header stays at the top of the window while the page
@@ -19,31 +19,12 @@ const data = bigStatsData();
 const DAY = 24 * 60 * 60 * 1000;
 const LAST_END = Math.max(...data.games.map((g) => g.endedAt));
 
-/** The player in the most of the data's games (the lowest number of a tie). */
-function busiestPlayer(stats: StatsData): number {
-  const games = new Map<number, number>();
-  for (const game of stats.games) {
-    for (const seat of game.seats) {
-      if (seat.player !== null && !seat.cpu) games.set(seat.player, (games.get(seat.player) ?? 0) + 1);
-    }
-  }
-  return Array.from(games.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
-}
-
 const BUSIEST = busiestPlayer(data);
 const PHONES = ["phone-360", "phone-412"];
 const isPhone = () => PHONES.includes(test.info().project.name);
 const project = () => test.info().project.name;
 
-/** The phone-only query, the game's stacked query less tall windows (GameScreen.css). */
-const PHONE_ONLY =
-  "((max-width: 768px) or (aspect-ratio < 5/4) or (max-height: 500px)) and (not ((min-width: 700px) and (aspect-ratio < 5/4)))";
-
 type Box = { top: number; bottom: number; left: number; right: number; height: number };
-
-/** Two frames, so a scroll's handlers have run and what they changed is drawn. */
-const frames = (page: Page) =>
-  page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 
 /**
  * Scrolls the window by `by` pixels (up when negative), at most 100px a step with two frames after
@@ -64,17 +45,7 @@ async function scrollPage(page: Page, by: number): Promise<void> {
 }
 
 /** Scrolls the window down to the page's end, 100px a step. */
-async function scrollToEnd(page: Page): Promise<void> {
-  for (let i = 0; i < 1000; i++) {
-    const moved = await page.evaluate(() => {
-      const before = window.scrollY;
-      window.scrollBy(0, 100);
-      return window.scrollY !== before;
-    });
-    await frames(page);
-    if (!moved) return;
-  }
-}
+const scrollToEnd = (page: Page): Promise<void> => scrollPage(page, 100_000);
 
 /** Back to the top of the page in one move (a pinned bar shows again there). */
 async function scrollToTop(page: Page): Promise<void> {
@@ -96,7 +67,7 @@ const pinnedTop = (page: Page): Promise<number> =>
 const scrollY = (page: Page): Promise<number> => page.evaluate(() => window.scrollY);
 
 /** Whether the window matches the phone-only query, where a pinned bar slides away. */
-const phoneLayout = (page: Page): Promise<boolean> => page.evaluate((query) => matchMedia(query).matches, PHONE_ONLY);
+const phoneLayout = (page: Page): Promise<boolean> => page.evaluate((query) => matchMedia(query).matches, PHONE_LAYOUT_QUERY);
 
 /** Opens a stats page with the big response stubbed, two days after its last game, settled. */
 async function openStats(page: Page, path: string): Promise<void> {
@@ -141,8 +112,8 @@ test("the site header stays put on the login page", async ({ page }) => {
   const top = await boxOf(page, ".site-header");
   await scrollPage(page, 600);
   const scrolled = await boxOf(page, ".site-header");
-  expect(scrolled.top, `the header's top, scrolled ${await scrollY(page)}px`).toBeCloseTo(0, 0);
-  expect(Math.abs(scrolled.top), "the header's top").toBeLessThanOrEqual(0.5);
+  expect(await scrollY(page), "the page scrolled").toBeGreaterThan(0);
+  expect(Math.abs(scrolled.top), `the header's top, scrolled ${await scrollY(page)}px`).toBeLessThanOrEqual(0.5);
   expect(scrolled.height, "the header's height").toBeCloseTo(top.height, 1);
 });
 
@@ -150,12 +121,20 @@ for (const [name, path] of STATS_PAGES) {
   test(`the site header stays put on ${name}`, async ({ page }) => {
     test.setTimeout(300_000);
     await openStats(page, path);
+    let scrolledAt = 0;
     for (const size of statsSizesFor(project(), page.viewportSize()!)) {
       const at = `${size.width}x${size.height}`;
       await page.setViewportSize(size);
       await scrollToTop(page);
       const top = await boxOf(page, ".site-header");
       await scrollPage(page, 600);
+      // Where the page is taller than the window it has scrolled, so the header's place says
+      // something.
+      const room = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+      if (room > 1) {
+        expect(await scrollY(page), `the page scrolled at ${at}`).toBeGreaterThan(0);
+        scrolledAt++;
+      }
       const header = await boxOf(page, ".site-header");
       expect(Math.abs(header.top), `the header's top at ${at}, scrolled ${await scrollY(page)}px`).toBeLessThanOrEqual(0.5);
       expect(header.height, `the header's height at ${at}`).toBeCloseTo(top.height, 1);
@@ -165,10 +144,12 @@ for (const [name, path] of STATS_PAGES) {
       }
       await checkStatsPage(page, size);
     }
+    // Every page but the one-line not-found page is taller than the window somewhere.
+    if (name !== "a page not found") expect(scrolledAt, "the sizes the page scrolled at").toBeGreaterThan(0);
   });
 }
 
-/** The sizes the lobby's and the game's header are scrolled at in this project, from its own viewport. */
+/** The sizes this project scrolls the lobby's and the game's header at, from its viewport. */
 function scriptedSizes(page: Page): Size[] {
   const own = page.viewportSize()!;
   const sideways = { width: own.height, height: own.width };
@@ -271,7 +252,13 @@ test("a tall bar scrolls inside itself", async ({ page }) => {
   }
 });
 
-test("a focused control lands below what is pinned", async ({ page }) => {
+/*
+ * The scroll padding is 8px more than what is pinned (App.css). A control the keyboard focuses
+ * from out of view comes in below it in both browsers. One partly in view: Chromium brings it down
+ * to the padding's edge, wholly below what is pinned, while Firefox leaves it where it is as long
+ * as any of it shows below that edge, so at least 8px of it shows below what is pinned.
+ */
+test("a focused control lands below what is pinned", async ({ page, browserName }) => {
   test.setTimeout(180_000);
   const sizes: Size[] = isPhone() ? [page.viewportSize()!] : [{ width: 1600, height: 900 }, { width: 360, height: 740 }];
   test.skip(project() === "phone-412", "phone-360 and the desktop projects cover it");
@@ -288,9 +275,15 @@ test("a focused control lands below what is pinned", async ({ page }) => {
       await frames(page);
       const focused = await page.evaluate(() => {
         const el = document.activeElement!;
-        return { top: el.getBoundingClientRect().top, what: `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}"` };
+        const { top, bottom } = el.getBoundingClientRect();
+        return { top, bottom, what: `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}"` };
       });
-      expect(focused.top, `${focused.what} below what is pinned at ${at}`).toBeGreaterThanOrEqual((await pinnedTop(page)) - 0.5);
+      const pinned = await pinnedTop(page);
+      if (browserName === "firefox") {
+        expect(focused.bottom, `8px of ${focused.what} below what is pinned at ${at}`).toBeGreaterThanOrEqual(pinned + 8 - 0.5);
+      } else {
+        expect(focused.top, `${focused.what} below what is pinned at ${at}`).toBeGreaterThanOrEqual(pinned - 0.5);
+      }
       const now = await scrollY(page);
       if (now < last) ups++;
       last = now;
@@ -354,6 +347,27 @@ test("the bar slides away on phones", async ({ page }) => {
   await expect(cpuSwitch).toBeFocused();
   await scrollPage(page, 600);
   await hiddenRight("the switch tapped, then down 600px");
+});
+
+test("a text field's focus keeps the bar shown on phones", async ({ page }) => {
+  test.skip(!isPhone(), "the phones' bar slides away");
+  // As short as the narrowest phone, so PLAYERS scrolls well past its bar.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: NARROW_PHONE.height });
+  await openStats(page, routePath({ page: "players" }));
+  const bar = page.locator(".pinned-bar");
+  const search = page.locator('.pinned-bar input[type="search"]');
+  await search.tap();
+  await expect(search, "the tapped search box").toBeFocused();
+  await scrollPage(page, 600);
+  const band = await boxOf(page, ".pinned-bar");
+  expect(await scrollY(page), "scrolled past where the bar would hide").toBeGreaterThan(band.height + 16);
+  await expect(bar, "the bar stays while its field has the focus").not.toHaveClass(/is-hidden/);
+
+  // Once the field lets the focus go, a move down hides it.
+  await search.blur();
+  await scrollPage(page, -40);
+  await scrollPage(page, 40);
+  await expect(bar, "the field blurred, then down 40px").toHaveClass(/is-hidden/);
 });
 
 test("a roster pill never covers the header", async ({ page }) => {

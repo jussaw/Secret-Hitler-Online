@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { StatsData } from "../src/stats/record";
 import { routePath } from "../src/stats/routes";
 import { LONGEST_DISCORD_NAME } from "./accounts";
 import { settle } from "./lobby";
 import {
   bigStatsData,
+  busiestPlayer,
   checkStatsPage,
   CROSSHAIR_GAME,
   crosshairTooltip,
@@ -24,17 +24,6 @@ import {
  */
 
 const data = bigStatsData();
-
-/** The player in the most of the data's games (the lowest number of a tie). */
-function busiestPlayer(stats: StatsData): number {
-  const games = new Map<number, number>();
-  for (const game of stats.games) {
-    for (const seat of game.seats) {
-      if (seat.player !== null && !seat.cpu) games.set(seat.player, (games.get(seat.player) ?? 0) + 1);
-    }
-  }
-  return Array.from(games.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
-}
 
 const busiest = busiestPlayer(data);
 const busiestName = data.players.find((p) => p.number === busiest)!.name;

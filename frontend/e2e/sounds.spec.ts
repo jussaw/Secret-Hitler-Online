@@ -1,7 +1,7 @@
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { LobbyState, type PolicyType, type Role } from "../src/types";
 import { LOBBY_GONE, PROMPTS, TEN, answerPings, gamePacket, openFakeGame } from "./fakeGame";
-import { DESKTOP_SIZES, NARROW_WINDOWS, overflowX, overlaps, smallTargets } from "./layout";
+import { DESKTOP_SIZES, NARROW_WINDOWS, overflowX, overlaps, smallTargets, twoFrames } from "./layout";
 import { signedInMe, stubMe } from "./accounts";
 import { settle, waitForPlayers, waitForPrompt } from "./lobby";
 import { heard, recordSounds, soundLog } from "./soundLog";
@@ -192,7 +192,7 @@ test("each sound waits for its animation", async ({ page, browserName, isMobile 
  * tall as the header.
  */
 async function headerFit(page: Page) {
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await twoFrames(page);
   return page.evaluate(() => {
     const box = (el: Element | Range) => {
       const r = el.getBoundingClientRect();
@@ -280,16 +280,26 @@ test("the control fits every header", async ({ page, isMobile }) => {
 });
 
 test("the speaker stays usable over a prompt on a scrolled page", async ({ page, isMobile }) => {
+  // Sizes where the game page scrolls: a short desktop window (the phone layout, from 500px tall
+  // down), the narrowest phone, and a phone held sideways.
   const project = test.info().project.name;
   if (project === "phone-360") await page.setViewportSize({ width: 320, height: 568 });
-  else if (!isMobile) await page.setViewportSize({ width: 1280, height: 600 });
+  else if (isMobile) {
+    const { width, height } = page.viewportSize()!;
+    await page.setViewportSize({ width: height, height: width });
+  } else await page.setViewportSize({ width: 900, height: 480 });
   const game = await openFakeGame(page);
   game.send(PROMPTS.find((p) => p.name === "role")!.packets[0]);
   await page.locator(".game-screen").waitFor();
   await waitForPrompt(page);
+  // The page at its full height (settle would hide the prompt): its fonts and images in.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await page.waitForFunction(() => Array.from(document.images).every((img) => img.complete));
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  const at = `${page.viewportSize()!.width}x${page.viewportSize()!.height}, scrolled ${await page.evaluate(() => window.scrollY)}px`;
+  await twoFrames(page);
+  const scrolled = await page.evaluate(() => window.scrollY);
+  const at = `${page.viewportSize()!.width}x${page.viewportSize()!.height}, scrolled ${scrolled}px`;
+  expect(scrolled, `the page scrolls, ${at}`).toBeGreaterThan(0);
   const hits = await page.evaluate(() => {
     const header = document.querySelector(".App-header")!.getBoundingClientRect();
     const speaker = document.querySelector(".sound-toggle")!.getBoundingClientRect();
@@ -297,11 +307,15 @@ test("the speaker stays usable over a prompt on a scrolled page", async ({ page,
     const middle = document.elementFromPoint((speaker.left + speaker.right) / 2, (speaker.top + speaker.bottom) / 2);
     return {
       headerTop: header.top,
+      headerBottom: header.bottom,
+      cardTop: document.querySelector("#alert-box")!.getBoundingClientRect().top,
       dimmed: !!left?.closest("#alert"),
       speaker: !!middle?.closest(".sound-toggle"),
     };
   });
   expect(Math.abs(hits.headerTop), `the header at the top, ${at}`).toBeLessThanOrEqual(0.5);
+  // The prompt's card keeps clear of the pinned header (--alert-header), as on a page at its top.
+  expect(hits.cardTop, `the card 16px below the header, ${at}`).toBeGreaterThanOrEqual(hits.headerBottom + 16 - 0.5);
   expect(hits.dimmed, `the header under the prompt's dim, ${at}`).toBe(true);
   expect(hits.speaker, `the speaker over it, ${at}`).toBe(true);
   const button = page.getByRole("button", { name: "Mute sounds" });

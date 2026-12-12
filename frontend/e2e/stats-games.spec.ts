@@ -35,7 +35,7 @@ test.describe("the links in", () => {
   test("the lobby links to the stats only from the victory screen", async ({ page }) => {
     desktopOnly();
     await openFakeGame(page);
-    // The lobby keeps its own header (the title, and the speaker fixed over it), with no stats links.
+    // The lobby keeps its own header (the title, the speaker fixed over it): no stats links.
     const header = page.locator(".lobby-screen > header");
     await expect(header).toHaveText(/^SECRET-HITLER/);
     await expect(page.locator(".lobby-screen > .sound-control")).toHaveCount(1);
