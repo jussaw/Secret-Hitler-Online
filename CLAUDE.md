@@ -760,7 +760,9 @@ keeps credit to upstream and to the board game's creators.
   `.stats-card-title`, the game's card look, and `.stats-link`, a 44px target in the stacked
   query, and `.stats-top`, below); PLAYERS and a player's page are `players/` (Phase 22B,
   below). App.css still styles the stats pages' `header`, `a`, `p`, `h2` and `div`, and the stats
-  CSS sets what it needs over it. The stats pages' pinned top (#140, Phase 29A): `.stats-top`,
+  CSS sets what it needs over it (the tabs' sub-headings by their classes, each stating its
+  font, weight, style, size, line height and margin, since Phase 29C-A, so a heading looks alike
+  as an `h2` or an `h3`, where App.css's `h2` rule does not reach). The stats pages' pinned top (#140, Phase 29A): `.stats-top`,
   sticky at the window's top at z-index 30 (the site header inside it `position: relative; top:
   auto` at z-index 1, so it is not sticky itself and stands over the bar sliding under it), whose
   height is
@@ -857,8 +859,16 @@ keeps credit to upstream and to the board game's creators.
   `formatPercent`, and both go through `wholePercent`, so a cell's text and its figure come from
   one rule), and `rateFigure`, a `Rate`'s `percentFigure`, null for one with
   no value; counts are `format.ts`'s `plural`), `StatCard` (a `section.stats-card`
-  region named by its `h3` title, the definition, then the stat, or for `empty` `NO_GAMES`, "No
-  games yet with these players.", or `empty`'s own line), `sorting.ts` (#109, Phase 27A: the rules
+  region named by its title, `.stats-card-title`, the definition, then the stat, or for `empty`
+  `NO_GAMES`, "No games yet with these players.", or `empty`'s own line; the title's level is
+  `TitleLevelContext`'s (Phase 29C-A: a `TitleLevel`, `3 | 4`, 3 unless a page provides 4, as the
+  one stats page will, so a player's page and PLAYERS keep `h3`), and its class states its whole
+  look, whatever its element), `StatGroup` (Phase 29C-A, `StatGroup.tsx`: a tab's sub-heading and
+  the cards under it in one `section`, a region named by its `heading` (`aria-labelledby`) or,
+  with `label` and no heading, by `aria-label`, as OVERVIEW's "At a glance" is; its heading one
+  level above its cards' titles, `h2` over `h3` titles and `h3` over `h4`; `className` on the
+  `section` and `headingClassName` on the heading, whose class gives it its look at either level),
+  `sorting.ts` (#109, Phase 27A: the rules
   every sortable stats table shares, pure, importing only `compareNames`: `SortDirection`,
   `SortValue` (a number, a string compared as `compareNames` does, or null for a missing value,
   shown "—"), `SortColumn` (its `key`, the direction a first press sorts in, `first`, and `value`,
@@ -1017,8 +1027,10 @@ keeps credit to upstream and to the board game's creators.
   look carrying the filter, the current one orange and `aria-current="page"`, which the row (never
   the page) scrolls to show, again once the web fonts load; it wraps on desktop and in tall windows and scrolls sideways in one row on phones, 44px targets in
   the stacked query) and `tabs/` (`tabs/tabs.ts`'s `TABS`, the seven tabs in order with their
-  labels, OVERVIEW to RECORDS, each a file of its own, `OverviewTab` to `RecordsTab`, every one
-  filled). `TabsPage` shows
+  labels, OVERVIEW to RECORDS, and (Phase 29C-A) each one's `heading`, its name in words as a
+  section of the one stats page ("Overview", "Roles & cards", "Votes & powers", "Rivals",
+  "Endings", "Activity", "Records"), each a file of its own, `OverviewTab` to `RecordsTab`, every
+  one filled). `TabsPage` shows
   the filter, the tab row and the route's tab, and a filter change stays on the tab (`navigate`).
   `testGames.ts` holds test builders the browser tests may import too (`ROLES` per seat count,
   `seatsOf`, `game`, `match`, and `generateData`, seeded). The stats tests hold on a busy machine
@@ -1068,7 +1080,10 @@ keeps credit to upstream and to the board game's creators.
   `ratingGameLine`, the 1500 line, and the days under the plot by `formatShortDate` at the tab's
   `now`),
   Headline (five `RankedTable`s and Liberal / Fascist wins) and Games (the latest games, each a
-  link of its start and result, no names in it). Each card says `NO_GAMES` with no counted games,
+  link of its start and result, no names in it). Each part is a `StatGroup` (Phase 29C-A): "At a
+  glance" the dashboard's grid itself (`label`, no heading), and Ratings, Headline and Games each
+  an `.overview-group`, a flex column with the tab's 16px gap (8px in the phone-only query), of
+  its heading, `.overview-heading`, and its grid or card. Each card says `NO_GAMES` with no counted games,
   and the win streak, hot hand and month say why when they have no one. Power-ranking rows and
   game links are 44px in the stacked query. `testOverview.ts` is its test fixture
   (`overviewFixture`, `OVERVIEW_NOW`, `overviewDay`).
@@ -1082,7 +1097,7 @@ keeps credit to upstream and to the board game's creators.
   `oneOfEach` and `enacted` per role that game, `vetoes` by the two cards, `fascistChoices` from
   each round's `blame`, and `forced`), both memoized per counted games; `byPlayer` never has a key
   for a CPU seat, whose choices credit no one. Four sections (Roles, As president, As chancellor,
-  Blame, each an `h2` over `.roles-grid`) hold seventeen `StatCard`s: one number per player through
+  Blame, each a `StatGroup`, `.roles-section`, its heading, `.roles-heading`, over `.roles-grid`) hold seventeen `StatCard`s: one number per player through
   `rankRows` and `RankedTable` (a rate shown as its `rateCellText`, except Deep cover
   (president), which shows two shares, "63% · 37%"), and every split through
   `SplitTable`, each cell's `value` the figure its text shows (a rate's `rateCell` and a count's
@@ -1136,8 +1151,10 @@ keeps credit to upstream and to the board game's creators.
   and End too, `ChartFocus.tsx`'s `stepTo`, which the line chart shares; the heatmap's up and down
   a day, left and right a week), cleared when it loses the focus. `tabs/ActivityTab.tsx` takes optional `now` (else the tab's first draw) and
   `timeZone` for its tests, memoizes both modules per counted set, and has four sections (Games,
-  When, Sessions and gaps, Timing), each a heading over a grid of cards (`tabs/sectionGrid.css`,
-  which RECORDS shares: columns at least 300px wide, the Germania One heading across the row;
+  When, Sessions and gaps, Timing), each a `StatGroup` (`.activity-section`, the grid itself) of
+  its heading over its cards (`tabs/sectionGrid.css`, which RECORDS shares: columns at least 300px
+  wide, the Germania One heading, `.activity-heading`, across the row, its class stating its whole
+  look, so it draws alike as an `h2` or an `h3`;
   `div.activity-cell` with
   `data-card`, `.activity-wide` across the grid, the rest packed `dense` within their section, each
   its own height): games over time with PER WEEK and PER MONTH (`button.activity-choice`,
@@ -1211,7 +1228,8 @@ keeps credit to upstream and to the board game's creators.
   `nominated`, `statsOf`) and `testEndings.ts` (`ended`, `failed`, `chaosRun`, `vetoed`) are
   test-only.
   VOTES & POWERS (`/stats/votes`, Phase 19) fills `tabs/VotesTab.tsx`: two sections, ELECTIONS AND
-  VOTES and POWERS AND SURVIVAL, of 26 `StatCard`s (`.votes-card`) in a grid. `votes.ts`
+  VOTES and POWERS AND SURVIVAL (each a `StatGroup`, `.votes-section`, its heading
+  `.votes-heading`), of 26 `StatCard`s (`.votes-card`) in a grid. `votes.ts`
   (`computeVotes`) and `powers.ts` (`computePowers`) read `rounds(record)` and the seats of every
   counted game, never the raw events, and key `byPlayer` by player number from `humanSeats`: a CPU
   seat gets no entry, but its vote counts in an election's totals, its role decides who is a
@@ -1275,7 +1293,10 @@ keeps credit to upstream and to the board game's creators.
   tests, memoizes the module per counted set and Elo, and lays out ten `StatCard`s, each in a
   `div.records-cell` with `data-card`, in one grid of `tabs/sectionGrid.css`'s columns (ACTIVITY's,
   though not packed `dense`, which could lift a card above its heading) under five
-  `h2.records-heading`s (Streaks, Wins, Sessions, Ratings, Trophies): the longest win and losing streaks (a
+  `.records-heading`s (Streaks, Wins, Sessions, Ratings, Trophies), each heading and the cells
+  under it a `StatGroup`, `.records-group` (Phase 29C-A), which takes no box of its own
+  (`display: contents`), so the cards stay in the tab's one grid, `.records-group > *` keeping
+  their `min-width: 0`: the longest win and losing streaks (a
   line per first and last day naming every tied holder), current streaks (a `RankedTable`, "3
   wins" or "2 losses", under Streak, sorting by the signed run (`countFigure`), losses below 0),
   the most wins in a week and in a month (`PeriodTable`, a table in `RankedTable`'s classes, as
@@ -2078,28 +2099,44 @@ keeps credit to upstream and to the board game's creators.
   `enact`; and both record formats, as an upgraded database holds them: `big-001` to `big-200`
   format 1 with no `botSkill` key, `big-201` to `big-400` format 2, `botSkill` null without bots
   and otherwise `BOT_SKILLS[floor(number / 42) % 3]`, the levels in turn by sixes of CPU games,
-  drawing nothing from the random source; later phases assume nothing else about it), `statsPageProblems(page)` (what is wrong at
-  the current size: `sideways`, anything past either side but inside a box that scrolls sideways
+  drawing nothing from the random source; later phases assume nothing else about it), `statsPageProblems(page, scope?)` (what is wrong at
+  the current size: `sideways`, the page's own `scrollWidth` past the window, and anything past
+  either side but inside a box that scrolls sideways
   itself, never `body`, `.stats-screen` or `.stats-main`; `outsideCards` (#109), every shown
   `table.ranked-table` in a `.stats-card` more than 1px past that card's content box (its box less
   its border and padding), which no scroll region excuses, so a ranked table that makes one scroll
-  counts too; and in the stacked query, controls under 44px, but for a
-  link inline in a sentence of a `p` and never one in a table cell, and field text under 16px),
-  `checkStatsPage(page, size)` (sets the size, waits two frames, and expects none; every stats spec
+  counts too, named by the card's `.stats-card-title` at any level; and in the stacked query,
+  controls under 44px, but for a
+  link inline in a sentence of a `p` and never one in a table cell, and field text under 16px;
+  with `scope` (Phase 29C-A), a CSS selector that must match an element, every check but the
+  `scrollWidth` looks only inside `.stats-top`, the pinned header and bar, and the scope, while
+  the `scrollWidth` counts wherever it comes from, though App.css's `clip` keeps a real page's
+  from passing the window: a part of the page outside the scope is that part's own spec's to
+  check),
+  `checkStatsPage(page, size, scope?)` (sets the size, waits two frames, and expects none; every stats spec
   checks its pages with it and writes no sideways or fit check of its own but the one below and
   the Players panel's, which lies over the page, where no page check looks: `stats-engine.spec.ts`
   holds it inside the window and the column),
-  `WholeTable` and `expectWholeTables(page, tables, size)` (#109: each table's `ScrollRegion` no
+  `WholeTable` and `expectWholeTables(page, tables, size, scope?)` (#109: each table's `ScrollRegion`,
+  found inside `scope` where one is given, no
   wider inside than its box at `size`, but at the table's `scrollsAt` sizes, `WxH`, those it
   scrolled at before its heads sorted (#99 dropped the phone projects' own sizes, which only the
   phones' other font build had made scroll on Linux); `checkStatsPage` lets a region scroll, so a
   table whose arrows took the room it fitted in would pass it: the tables that did so are held
   by it, after
-  `checkStatsPage`, in their tabs' specs, below), `STATS_ONLY_STRINGS` and
+  `checkStatsPage`, in their tabs' specs, below), `card(page, name, scope = ".stats-main")`
+  (Phase 29C-A: the region named `name` exactly inside `scope`, as a card's title can repeat
+  across a page or hold another's as a part; each tab's spec, `stats-overview`, `-roles`,
+  `-votes`, `-rivals`, `-activity` and `-records`, and `stats-sort`, declares `const SCOPE =
+  ".stats-main"` and passes it to every `checkStatsPage`, `expectWholeTables` and card look-up, a
+  `[data-card]` one too), `STATS_ONLY_STRINGS` and
   `downloads(page, path)` (every same-origin response of a load, with scripts' and stylesheets'
   text). `stats-shell.spec.ts` checks `bigStatsData` (its formats and levels too) and the page
   check itself (a ranked table over its card's padding or in a scroll region it makes scroll
-  among what it catches, one within 1px of its card's content box, hidden or in no card not), every shell page at
+  among what it catches, one within 1px of its card's content box, hidden or in no card not, a
+  card whose title is an `h4` named; with a scope, a wide element or a ranked table over its card
+  caught inside the scope and in the pinned top and not outside them, a page without `clip` that
+  scrolls sideways caught whatever the scope, and a scope that matches nothing refused), every shell page at
   every size (the loading and error lines too), a twelve-character name of wide letters inside its
   line at 320px, that the game's first download holds no stats code and fetches the clips while the
   stats fetch their chunk and no clip, the header moving in place, the login page's header
