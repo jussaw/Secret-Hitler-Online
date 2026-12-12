@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { routePath } from "../src/stats/routes";
 import { MIN_TARGET } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, checkStatsPage, expectWholeTables, statsSizesFor, stubStats, type WholeTable } from "./stats";
+import { bigStatsData, card, checkStatsPage, expectWholeTables, statsSizesFor, stubStats, type WholeTable } from "./stats";
 
 /**
  * RIVALS and ENDINGS against the big response, at every stats size: the page never scrolls
@@ -11,6 +11,9 @@ import { bigStatsData, checkStatsPage, expectWholeTables, statsSizesFor, stubSta
  * phones every target and every table row is 44px. This spec imports only `./stats`, `./lobby`,
  * `./layout` and `routes.ts`, none of which reads the browser.
  */
+
+/** The part of the page RIVALS' and ENDINGS' checks and card look-ups look inside. */
+const SCOPE = ".stats-main";
 
 const data = bigStatsData();
 const isPhone = () => test.info().project.name.startsWith("phone");
@@ -34,7 +37,7 @@ const TABS = [
 async function open(page: Page, path: string, ready: string): Promise<void> {
   await stubStats(page, data);
   await page.goto(path);
-  await expect(page.getByRole("region", { name: ready })).toBeVisible();
+  await expect(card(page, ready, SCOPE)).toBeVisible();
   await settle(page);
 }
 
@@ -74,11 +77,11 @@ for (const tab of TABS) {
     test.slow();
     await open(page, tab.path, tab.ready);
     for (const size of statsSizesFor(test.info().project.name, page.viewportSize()!)) {
-      await checkStatsPage(page, size);
+      await checkStatsPage(page, size, SCOPE);
       const at = `${size.width}x${size.height}`;
       expect(await stuckChildren(page), `flex and grid children that cannot shrink at ${at}`).toEqual([]);
       if (isPhone()) expect(await shortRows(page), `rows under ${MIN_TARGET}px at ${at}`).toEqual([]);
-      await expectWholeTables(page, tab.whole, size);
+      await expectWholeTables(page, tab.whole, size, SCOPE);
     }
   });
 }
@@ -92,14 +95,14 @@ test("RIVALS' matrices scroll inside their cards", async ({ page }) => {
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     for (const label of ["Teammates table", "Opponents table", "Who trusts whom table"]) {
       const at = `${label} at ${size.width}x${size.height}`;
-      const region = page.getByRole("region", { name: label });
+      const region = card(page, label, SCOPE);
       await region.scrollIntoViewIfNeeded();
       const result = await region.evaluate((el) => {
-        const card = el.closest("section")!.getBoundingClientRect();
+        const cardBox = el.closest("section")!.getBoundingClientRect();
         const box = el.getBoundingClientRect();
         const head = el.querySelector('th[scope="row"]')!;
         const name = () => head.getBoundingClientRect().left;
-        const before = { left: box.left, right: box.right, card: { left: card.left, right: card.right } };
+        const before = { left: box.left, right: box.right, card: { left: cardBox.left, right: cardBox.right } };
         const widths = { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth };
         const nameBefore = name();
         el.scrollLeft = el.scrollWidth;

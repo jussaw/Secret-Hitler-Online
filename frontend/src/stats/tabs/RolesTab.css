@@ -23,8 +23,10 @@
 }
 
 /* App.css sizes every h2 by the window; a section's heading is the lobby roster heading's look,
-   colour included: LobbyScreen.css's own #b9ab9f, which no variable in variables.css holds. */
-.stats-screen .roles-section > h2 {
+   colour included: LobbyScreen.css's own #b9ab9f, which no variable in variables.css holds. Its
+   class states its whole look, as it is an h2 here and an h3 under the one stats page's section
+   headings. */
+.stats-screen .roles-heading {
     font-family: var(--headerFont);
     font-weight: normal;
     font-style: normal;
@@ -65,7 +67,7 @@
         gap: 8px;
     }
 
-    .stats-screen .roles-section > h2 {
+    .stats-screen .roles-heading {
         font-size: 18px;
     }
 }

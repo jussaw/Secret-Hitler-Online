@@ -1,7 +1,9 @@
 /* OVERVIEW (OverviewTab; PowerRanking has its own file): the dashboard, then the Ratings, Headline and Games
-   sections, each a grid of StatCards. App.css styles every h2, p and a, so these set their own
-   sizes and margins. Every grid and flex child has min-width: 0, so a twelve-character name of
-   wide letters wraps inside its column (PlayerName wraps anywhere) instead of widening the page. */
+   groups (StatGroup), each its heading over a grid of StatCards. App.css styles every h2, p and a,
+   so these set their own sizes and margins, and a heading's class states its whole look, as it is
+   an h2 here and an h3 under the one stats page's section headings. Every grid and flex child has
+   min-width: 0, so a twelve-character name of wide letters wraps inside its column (PlayerName
+   wraps anywhere) instead of widening the page. */
 
 .overview-tab {
     display: flex;
@@ -11,6 +13,17 @@
 }
 
 .overview-tab > * {
+    min-width: 0;
+}
+
+/* A heading and what is under it, as far apart as the tab's own parts. */
+.overview-group {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.overview-group > * {
     min-width: 0;
 }
 
@@ -37,7 +50,7 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 17em), 1fr));
 }
 
-.stats-screen h2.overview-heading {
+.stats-screen .overview-heading {
     font-family: var(--headerFont);
     font-weight: normal;
     font-style: normal;
@@ -155,6 +168,7 @@
    a lone last card across both columns. */
 @media ((max-width: 768px) or (aspect-ratio < 5/4) or (max-height: 500px)) and (not ((min-width: 700px) and (aspect-ratio < 5/4))) {
     .overview-tab,
+    .overview-group,
     .overview-grid {
         gap: 8px;
     }
@@ -167,7 +181,7 @@
         grid-column: 1 / -1;
     }
 
-    .stats-screen h2.overview-heading {
+    .stats-screen .overview-heading {
         font-size: 22px;
         margin: 4px 0 0;
     }

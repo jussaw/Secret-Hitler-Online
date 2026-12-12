@@ -6,6 +6,7 @@ import type { StatsData } from "../record";
 import { NO_GAMES } from "../StatCard";
 import { computeOverview } from "../overview";
 import { formatShortDate } from "../players/playerText";
+import { cardTitlesIn } from "../testGroups";
 import { overviewFixture } from "../testOverview";
 import { buildStats } from "../useStats";
 import { OverviewTab } from "./OverviewTab";
@@ -209,6 +210,24 @@ describe("OverviewTab", () => {
       expect(card(title)).toHaveTextContent(definition);
     }
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Ratings", "Headline", "Games"]);
+  });
+
+  it("eachHeadingGroupsItsCards", () => {
+    tab();
+    /** The titles of the cards inside the region `name`, in order. */
+    const ratings = screen.getByRole("region", { name: "Ratings" });
+    expect(within(ratings).getByRole("heading", { level: 2 })).toHaveTextContent(/^Ratings$/);
+    expect(cardTitlesIn("Ratings")).toEqual(["Power ranking", "Rating history"]);
+    expect(cardTitlesIn("Headline")).toEqual([
+      "Games played",
+      "Wins",
+      "Win rate",
+      "Current streak",
+      "Longest streak",
+      "Liberal / Fascist wins",
+    ]);
+    expect(cardTitlesIn("Games")).toEqual(["Latest games"]);
+    expect(cardTitlesIn("At a glance")).toEqual(["Since last game", "Last game", "Win streak", "Hot hand", "Player of the month"]);
   });
 
   it("latestGamesLink", () => {

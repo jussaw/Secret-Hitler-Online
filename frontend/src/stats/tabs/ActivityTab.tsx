@@ -11,6 +11,7 @@ import PlayerName from "../PlayerName";
 import { RankedTable } from "../RankedTable";
 import { SplitTable, type SplitCell, type SplitColumn } from "../SplitTable";
 import { StatCard } from "../StatCard";
+import { StatGroup } from "../StatGroup";
 import { averageTimeTenths, computeTiming, DECISIONS, fastestVoter, formatAverageTime, type Decision } from "../timing";
 import type { StatsContext } from "../useStats";
 import { NO_VALUE } from "./cellText";
@@ -76,10 +77,9 @@ function Cell({ slug, wide = false, children }: { slug: string; wide?: boolean; 
 /** A section of the tab: its heading across the grid, then its cards. */
 function Section({ title, children }: { title: string; children: ReactNode }): JSX.Element {
   return (
-    <div className="activity-section">
-      <h2 className="activity-heading">{title}</h2>
+    <StatGroup heading={title} className="activity-section" headingClassName="activity-heading">
       {children}
-    </div>
+    </StatGroup>
   );
 }
 

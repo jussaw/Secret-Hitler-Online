@@ -1,10 +1,11 @@
-import { fireEvent, render, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { replayElo } from "../elo";
 import type { GameRecord, Role, Side } from "../record";
 import { DEFAULT_FILTER } from "../counting";
 import { SAMPLE_NOW, sampleData, TZ } from "../players/testStats";
 import { NO_GAMES } from "../StatCard";
+import { cardTitlesIn } from "../testGroups";
 import { TROPHIES } from "../trophies";
 import { buildStats } from "../useStats";
 import { makeRecord, makeSeats } from "../testRecords";
@@ -319,6 +320,27 @@ describe("RecordsTab", () => {
     // The CPU seats lost b: only the winners' side is named.
     tab([played("a", "2026-11-01T20:00:00Z", [1, 2, 3], [4, 5]), played("b", "2026-11-02T20:00:00Z", [4, 5], [], "FASCIST")]);
     expect(card("rating-records").querySelector(".records-upset")).toHaveTextContent(/chance · Di, Ed \+\d+$/);
+  });
+
+  it("eachHeadingGroupsItsCards", () => {
+    tab(MONTHS);
+    /** The titles of the cards inside the region `name`, in order. */
+    expect(within(screen.getByRole("region", { name: "Streaks" })).getByRole("heading", { level: 2 })).toHaveTextContent(
+      /^Streaks$/
+    );
+    expect(cardTitlesIn("Streaks")).toEqual(["Longest win streak", "Longest losing streak", "Current streaks"]);
+    expect(cardTitlesIn("Wins")).toEqual(["Most wins in a week", "Most wins in a month", "Player of the month", "Players of the month"]);
+    expect(cardTitlesIn("Sessions")).toEqual(["Most games in one session"]);
+    expect(cardTitlesIn("Ratings")).toEqual(["Rating records"]);
+    expect(cardTitlesIn("Trophies")).toEqual(["Trophy holders"]);
+    for (const name of ["Streaks", "Wins", "Sessions", "Ratings", "Trophies"]) {
+      expect(screen.getByRole("region", { name })).toHaveClass("records-group");
+    }
+    // Every card is in a group, and the groups are the tab's own children, in its one grid.
+    const groups = Array.from(document.querySelectorAll(".records-tab > section.records-group"));
+    expect(groups).toHaveLength(5);
+    expect(document.querySelectorAll(".records-group .records-cell")).toHaveLength(SLUGS.length);
+    expect(Array.from(document.querySelector(".records-tab")!.children)).toEqual(groups);
   });
 
   it("trophyHoldersIsTheLastCard", () => {

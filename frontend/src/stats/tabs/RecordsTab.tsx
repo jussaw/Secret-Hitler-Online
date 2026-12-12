@@ -20,6 +20,7 @@ import {
 import { TrophyBadge } from "../players/TrophyBadge";
 import { routePath } from "../routes";
 import { StatCard } from "../StatCard";
+import { StatGroup } from "../StatGroup";
 import StatsLink from "../StatsLink";
 import { computeTrophies, trophyHolders } from "../trophies";
 import type { StatsContext } from "../useStats";
@@ -45,6 +46,15 @@ function Cell({ slug, children }: { slug: string; children: ReactNode }): JSX.El
     <div className="records-cell" data-card={slug}>
       {children}
     </div>
+  );
+}
+
+/** A part of the tab: its heading and the cards under it, which stay in the tab's one grid. */
+function Section({ title, children }: { title: string; children: ReactNode }): JSX.Element {
+  return (
+    <StatGroup heading={title} className="records-group" headingClassName="records-heading">
+      {children}
+    </StatGroup>
   );
 }
 
@@ -236,162 +246,167 @@ export function RecordsTab(props: { stats: StatsContext; now?: number; timeZone?
   const { highestPeak, biggestUpset } = records;
   return (
     <div className="records-tab">
-      <h2 className="records-heading">Streaks</h2>
-      <Cell slug="longest-win-streak">
-        <StatCard
-          title="Longest win streak"
-          definition="The most counted wins in a row; a tie goes to the later streak."
-          empty={empty || (records.longestWin === null && "No wins in these games.")}
-        >
-          <StreakLines records={records} which="longestWin" nouns={WIN_NOUNS} order={byGamesThenName} names={names} />
-        </StatCard>
-      </Cell>
-      <Cell slug="longest-losing-streak">
-        <StatCard
-          title="Longest losing streak"
-          definition="The most counted losses in a row; a tie goes to the later streak."
-          empty={empty || (records.longestLoss === null && "No losses in these games.")}
-        >
-          <StreakLines records={records} which="longestLoss" nouns={LOSS_NOUNS} order={byGamesThenName} names={names} />
-        </StatCard>
-      </Cell>
-      <Cell slug="current-streaks">
-        <StatCard title="Current streaks" definition="Each player's run as of their last counted game." empty={empty}>
-          <RankedTable rows={current} format={streakText} names={names} valueHead="Streak" sortValue={countFigure} />
-        </StatCard>
-      </Cell>
+      <Section title="Streaks">
+        <Cell slug="longest-win-streak">
+          <StatCard
+            title="Longest win streak"
+            definition="The most counted wins in a row; a tie goes to the later streak."
+            empty={empty || (records.longestWin === null && "No wins in these games.")}
+          >
+            <StreakLines records={records} which="longestWin" nouns={WIN_NOUNS} order={byGamesThenName} names={names} />
+          </StatCard>
+        </Cell>
+        <Cell slug="longest-losing-streak">
+          <StatCard
+            title="Longest losing streak"
+            definition="The most counted losses in a row; a tie goes to the later streak."
+            empty={empty || (records.longestLoss === null && "No losses in these games.")}
+          >
+            <StreakLines records={records} which="longestLoss" nouns={LOSS_NOUNS} order={byGamesThenName} names={names} />
+          </StatCard>
+        </Cell>
+        <Cell slug="current-streaks">
+          <StatCard title="Current streaks" definition="Each player's run as of their last counted game." empty={empty}>
+            <RankedTable rows={current} format={streakText} names={names} valueHead="Streak" sortValue={countFigure} />
+          </StatCard>
+        </Cell>
+      </Section>
 
-      <h2 className="records-heading">Wins</h2>
-      <Cell slug="most-wins-week">
-        <StatCard
-          title="Most wins in a week"
-          definition="Each player's best week, Monday to Sunday; a tie goes to the later week."
-          empty={empty || (bestWeeks.length === 0 && "No wins in these games.")}
-        >
-          <PeriodTable rows={bestWeeks} names={names} />
-        </StatCard>
-      </Cell>
-      <Cell slug="most-wins-month">
-        <StatCard
-          title="Most wins in a month"
-          definition="Each player's best month; a tie goes to the later month."
-          empty={empty || (bestMonths.length === 0 && "No wins in these games.")}
-        >
-          <PeriodTable rows={bestMonths} names={names} />
-        </StatCard>
-      </Cell>
-      <Cell slug="player-of-the-month">
-        <StatCard
-          title="Player of the month"
-          definition={`The most counted wins this month (${month.long}); ties all shown.`}
-          empty={empty || (month.players.length === 0 && "No wins yet this month.")}
-        >
-          <p className="records-line">
-            <Names players={inTitleOrder(month.players)} names={names} />
-            {DOT}
-            <Whole className="records-count">{countLabel(month.wins, WIN_NOUNS)}</Whole>
-          </p>
-        </StatCard>
-      </Cell>
-      <Cell slug="players-of-the-month">
-        <StatCard
-          title="Players of the month"
-          definition="Each completed month's player of the month."
-          empty={empty || (records.monthHistory.length === 0 && "No completed months yet.")}
-        >
-          <MonthsTable months={records.monthHistory} names={names} holders={inTitleOrder} />
-        </StatCard>
-      </Cell>
-
-      <h2 className="records-heading">Sessions</h2>
-      <Cell slug="most-games-session">
-        <StatCard title="Most games in one session" definition="The longest game nights; a tie goes to the later one." empty={empty}>
-          <ol className="records-sessions">
-            {records.topSessions.map((session) => (
-              <li key={session.startedAt}>
-                <Whole>{countLabel(session.games, GAME_NOUNS)}</Whole>
-                {DOT}
-                <Whole>{session.day}</Whole>
-                {DOT}
-                <Whole>{formatDuration(session.endedAt - session.startedAt)}</Whole>
-              </li>
-            ))}
-          </ol>
-        </StatCard>
-      </Cell>
-
-      <h2 className="records-heading">Ratings</h2>
-      <Cell slug="rating-records">
-        <StatCard
-          title="Rating records"
-          definition="The highest Elo reached, and the win least expected, under this filter."
-          empty={empty || (highestPeak === null && biggestUpset === null && "No ratings in these games.")}
-        >
-          {highestPeak && (
-            <p className="records-line records-peak">
-              Highest peak: <Names players={inTitleOrder(highestPeak.players)} names={names} />
+      <Section title="Wins">
+        <Cell slug="most-wins-week">
+          <StatCard
+            title="Most wins in a week"
+            definition="Each player's best week, Monday to Sunday; a tie goes to the later week."
+            empty={empty || (bestWeeks.length === 0 && "No wins in these games.")}
+          >
+            <PeriodTable rows={bestWeeks} names={names} />
+          </StatCard>
+        </Cell>
+        <Cell slug="most-wins-month">
+          <StatCard
+            title="Most wins in a month"
+            definition="Each player's best month; a tie goes to the later month."
+            empty={empty || (bestMonths.length === 0 && "No wins in these games.")}
+          >
+            <PeriodTable rows={bestMonths} names={names} />
+          </StatCard>
+        </Cell>
+        <Cell slug="player-of-the-month">
+          <StatCard
+            title="Player of the month"
+            definition={`The most counted wins this month (${month.long}); ties all shown.`}
+            empty={empty || (month.players.length === 0 && "No wins yet this month.")}
+          >
+            <p className="records-line">
+              <Names players={inTitleOrder(month.players)} names={names} />
               {DOT}
-              <Whole className="records-count">{formatRating(highestPeak.rating)}</Whole>
+              <Whole className="records-count">{countLabel(month.wins, WIN_NOUNS)}</Whole>
             </p>
-          )}
-          {biggestUpset && (
-            <>
-              <p className="records-line records-upset">
-                Biggest upset: <span className={roleClass(biggestUpset.winner)}>{sideWord(biggestUpset.winner)}</span> won
-                with a <Whole>{formatPercent(biggestUpset.chance)} chance</Whole>
-                {DOT}
-                <Names players={[...biggestUpset.winners].sort(byName)} names={names} />
-                {" "}
-                <Whole className="records-change">{formatSigned(biggestUpset.change)}</Whole>
-                {biggestUpset.losers.length > 0 && (
-                  <>
-                    {DOT}
-                    <Names players={[...biggestUpset.losers].sort(byName)} names={names} />
-                    {" "}
-                    <Whole className="records-change">{formatSigned(-biggestUpset.change)}</Whole>
-                  </>
-                )}
-              </p>
-              <StatsLink href={routePath({ page: "game", id: biggestUpset.gameId })} className="records-game-link">
-                See the game
-              </StatsLink>
-            </>
-          )}
-        </StatCard>
-      </Cell>
+          </StatCard>
+        </Cell>
+        <Cell slug="players-of-the-month">
+          <StatCard
+            title="Players of the month"
+            definition="Each completed month's player of the month."
+            empty={empty || (records.monthHistory.length === 0 && "No completed months yet.")}
+          >
+            <MonthsTable months={records.monthHistory} names={names} holders={inTitleOrder} />
+          </StatCard>
+        </Cell>
+      </Section>
 
-      <h2 className="records-heading">Trophies</h2>
-      <Cell slug="trophy-holders">
-        <StatCard title="Trophy holders" definition="Worked out from the counted games. Most need 8 of them." empty={empty}>
-          <table className="ranked-table trophy-holders">
-            <tbody>
-              {trophies.map(({ trophy, players: holders }) => (
-                <tr key={trophy.id}>
-                  <th scope="row" className="trophy-holders-trophy">
-                    <TrophyBadge trophy={trophy} />
-                    <span className="records-sub trophy-rule">{trophy.rule}</span>
-                  </th>
-                  <td className="trophy-holders-names">
-                    {holders.length === 0 ? (
-                      <span className="trophy-holders-none">No one yet.</span>
-                    ) : (
-                      holders.map((player, i) => (
-                        <Fragment key={player}>
-                          {i > 0 && " "}
-                          <span className="trophy-holder">
-                            <PlayerName player={player} name={name(player)} />
-                            {i < holders.length - 1 && ","}
-                          </span>
-                        </Fragment>
-                      ))
-                    )}
-                  </td>
-                </tr>
+      <Section title="Sessions">
+        <Cell slug="most-games-session">
+          <StatCard title="Most games in one session" definition="The longest game nights; a tie goes to the later one." empty={empty}>
+            <ol className="records-sessions">
+              {records.topSessions.map((session) => (
+                <li key={session.startedAt}>
+                  <Whole>{countLabel(session.games, GAME_NOUNS)}</Whole>
+                  {DOT}
+                  <Whole>{session.day}</Whole>
+                  {DOT}
+                  <Whole>{formatDuration(session.endedAt - session.startedAt)}</Whole>
+                </li>
               ))}
-            </tbody>
-          </table>
-        </StatCard>
-      </Cell>
+            </ol>
+          </StatCard>
+        </Cell>
+      </Section>
+
+      <Section title="Ratings">
+        <Cell slug="rating-records">
+          <StatCard
+            title="Rating records"
+            definition="The highest Elo reached, and the win least expected, under this filter."
+            empty={empty || (highestPeak === null && biggestUpset === null && "No ratings in these games.")}
+          >
+            {highestPeak && (
+              <p className="records-line records-peak">
+                Highest peak: <Names players={inTitleOrder(highestPeak.players)} names={names} />
+                {DOT}
+                <Whole className="records-count">{formatRating(highestPeak.rating)}</Whole>
+              </p>
+            )}
+            {biggestUpset && (
+              <>
+                <p className="records-line records-upset">
+                  Biggest upset: <span className={roleClass(biggestUpset.winner)}>{sideWord(biggestUpset.winner)}</span> won
+                  with a <Whole>{formatPercent(biggestUpset.chance)} chance</Whole>
+                  {DOT}
+                  <Names players={[...biggestUpset.winners].sort(byName)} names={names} />
+                  {" "}
+                  <Whole className="records-change">{formatSigned(biggestUpset.change)}</Whole>
+                  {biggestUpset.losers.length > 0 && (
+                    <>
+                      {DOT}
+                      <Names players={[...biggestUpset.losers].sort(byName)} names={names} />
+                      {" "}
+                      <Whole className="records-change">{formatSigned(-biggestUpset.change)}</Whole>
+                    </>
+                  )}
+                </p>
+                <StatsLink href={routePath({ page: "game", id: biggestUpset.gameId })} className="records-game-link">
+                  See the game
+                </StatsLink>
+              </>
+            )}
+          </StatCard>
+        </Cell>
+      </Section>
+
+      <Section title="Trophies">
+        <Cell slug="trophy-holders">
+          <StatCard title="Trophy holders" definition="Worked out from the counted games. Most need 8 of them." empty={empty}>
+            <table className="ranked-table trophy-holders">
+              <tbody>
+                {trophies.map(({ trophy, players: holders }) => (
+                  <tr key={trophy.id}>
+                    <th scope="row" className="trophy-holders-trophy">
+                      <TrophyBadge trophy={trophy} />
+                      <span className="records-sub trophy-rule">{trophy.rule}</span>
+                    </th>
+                    <td className="trophy-holders-names">
+                      {holders.length === 0 ? (
+                        <span className="trophy-holders-none">No one yet.</span>
+                      ) : (
+                        holders.map((player, i) => (
+                          <Fragment key={player}>
+                            {i > 0 && " "}
+                            <span className="trophy-holder">
+                              <PlayerName player={player} name={name(player)} />
+                              {i < holders.length - 1 && ","}
+                            </span>
+                          </Fragment>
+                        ))
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </StatCard>
+        </Cell>
+      </Section>
     </div>
   );
 }

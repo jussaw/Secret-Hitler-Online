@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { useMemo } from "react";
 import { compareNames, MIN_CHANCES, nameOf, rankRows, type Rate } from "../counting";
 import { countFigure, rateFigure } from "../numbers";
 import { computePowers, type PlayerPowers, type VetoAnswers } from "../powers";
@@ -6,6 +6,7 @@ import { RankedTable, type RankedHeads } from "../RankedTable";
 import type { Role, Side } from "../record";
 import { countCell, rateCell, SplitTable, type SplitCell, type SplitColumn } from "../SplitTable";
 import { StatCard } from "../StatCard";
+import { StatGroup } from "../StatGroup";
 import type { StatsContext } from "../useStats";
 import { computeVotes, type PlayerVotes } from "../votes";
 import { rateCellText } from "./cellText";
@@ -357,10 +358,8 @@ function sections(votes: Entries<PlayerVotes>, powers: Entries<PlayerPowers>, na
 
 /** A heading and its cards. */
 function Section({ heading, cards, noGames }: { heading: string; cards: CardSpec[]; noGames: boolean }): JSX.Element {
-  const headingId = useId();
   return (
-    <section className="votes-section" aria-labelledby={headingId}>
-      <h2 id={headingId}>{heading}</h2>
+    <StatGroup heading={heading} className="votes-section" headingClassName="votes-heading">
       <div className="votes-grid">
         {cards.map((c) => (
           <StatCard
@@ -374,7 +373,7 @@ function Section({ heading, cards, noGames }: { heading: string; cards: CardSpec
           </StatCard>
         ))}
       </div>
-    </section>
+    </StatGroup>
   );
 }
 

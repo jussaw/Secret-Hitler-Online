@@ -1,4 +1,4 @@
-import { useId, useMemo, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { computeCards, HAND_LABELS, type CardStats } from "../cards";
 import { MIN_CHANCES, MIN_GAMES, rankRows, rate, type Rate } from "../counting";
 import { plural } from "../format";
@@ -9,6 +9,7 @@ import { ROLES, type Role } from "../record";
 import { byRole, computeRoles, TABLE_SIZES, type RoleStats } from "../roles";
 import { countCell, rateCell, SplitTable, type SplitCell, type SplitColumn } from "../SplitTable";
 import { StatCard } from "../StatCard";
+import { StatGroup } from "../StatGroup";
 import type { StatsContext } from "../useStats";
 import { rateCellText } from "./cellText";
 import "./RolesTab.css";
@@ -371,10 +372,8 @@ function blameCards(names: Map<number, string>, roles: RoleStats, cards: CardSta
 
 /** A section: its heading over its cards in a grid. */
 function Section({ title, cards, noGames }: { title: string; cards: CardSpec[]; noGames: boolean }): JSX.Element {
-  const headingId = useId();
   return (
-    <section className="roles-section" aria-labelledby={headingId}>
-      <h2 id={headingId}>{title}</h2>
+    <StatGroup heading={title} className="roles-section" headingClassName="roles-heading">
       <div className="roles-grid">
         {cards.map((card) => (
           <StatCard
@@ -388,7 +387,7 @@ function Section({ title, cards, noGames }: { title: string; cards: CardSpec[]; 
           </StatCard>
         ))}
       </div>
-    </section>
+    </StatGroup>
   );
 }
 

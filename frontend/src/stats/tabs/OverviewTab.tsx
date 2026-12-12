@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { LineChart, SERIES_COLORS, type LineSeries } from "../charts/LineChart";
 import { MIN_GAMES, nameOf, type Rate } from "../counting";
 import { ELO_START, PROVISIONAL_GAMES } from "../elo";
@@ -18,6 +18,7 @@ import { RankedTable } from "../RankedTable";
 import type { GameRecord } from "../record";
 import { routePath } from "../routes";
 import { StatCard } from "../StatCard";
+import { StatGroup } from "../StatGroup";
 import StatsLink from "../StatsLink";
 import type { StatsContext } from "../useStats";
 import { PowerRanking } from "./PowerRanking";
@@ -33,6 +34,15 @@ function GameResult({ record }: { record: GameRecord }): JSX.Element {
       <span className={roleClass(record.winner)}>{winners}</span>
       {label.slice(winners.length)}
     </>
+  );
+}
+
+/** A part of the tab under its heading: the heading over its grid or card. */
+function Section({ title, children }: { title: string; children: ReactNode }): JSX.Element {
+  return (
+    <StatGroup heading={title} className="overview-group" headingClassName="overview-heading">
+      {children}
+    </StatGroup>
   );
 }
 
@@ -108,7 +118,7 @@ export function OverviewTab(props: { stats: StatsContext; now?: number; timeZone
   const { daysSinceLastGame, lastGame, winStreak, hotHand, playerOfMonth, headline } = overview;
   return (
     <div className="overview-tab">
-      <section className="overview-grid overview-dashboard" aria-label="At a glance">
+      <StatGroup label="At a glance" className="overview-grid overview-dashboard">
         <StatCard
           title="Since last game"
           definition="Whole days since the last counted game ended."
@@ -139,96 +149,99 @@ export function OverviewTab(props: { stats: StatsContext; now?: number; timeZone
         >
           {playerOfMonth && <LeadersValue leaders={playerOfMonth} names={names} note={plural(playerOfMonth.value, "win")} />}
         </StatCard>
-      </section>
+      </StatGroup>
 
-      <h2 className="overview-heading">Ratings</h2>
-      <div className="overview-grid overview-ratings">
-        <StatCard
-          title="Power ranking"
-          definition={COPY.powerRanking}
-          empty={overview.powerRanking.length === 0}
-        >
-          <PowerRanking rows={overview.powerRanking} names={names} />
-        </StatCard>
-        <StatCard
-          title="Rating history"
-          definition="Each player's rating after every counted game, dashed while provisional."
-          empty={series.length === 0}
-        >
-          <LineChart
-            series={series}
-            label="Rating history"
-            colors={colors}
-            title={gameTitle}
-            day={gameDay}
-            baseline={ELO_START}
-          />
-        </StatCard>
-      </div>
+      <Section title="Ratings">
+        <div className="overview-grid overview-ratings">
+          <StatCard
+            title="Power ranking"
+            definition={COPY.powerRanking}
+            empty={overview.powerRanking.length === 0}
+          >
+            <PowerRanking rows={overview.powerRanking} names={names} />
+          </StatCard>
+          <StatCard
+            title="Rating history"
+            definition="Each player's rating after every counted game, dashed while provisional."
+            empty={series.length === 0}
+          >
+            <LineChart
+              series={series}
+              label="Rating history"
+              colors={colors}
+              title={gameTitle}
+              day={gameDay}
+              baseline={ELO_START}
+            />
+          </StatCard>
+        </div>
+      </Section>
 
-      <h2 className="overview-heading">Headline</h2>
-      <div className="overview-grid overview-headline">
-        <StatCard title="Games played" definition="Counted games each player played." empty={headline.games.length === 0}>
-          <RankedTable rows={headline.games} format={showNumber} names={names} valueHead="Games" sortValue={countFigure} />
-        </StatCard>
-        <StatCard title="Wins" definition="Counted games each player won." empty={headline.wins.length === 0}>
-          <RankedTable rows={headline.wins} format={showNumber} names={names} valueHead="Wins" sortValue={countFigure} />
-        </StatCard>
-        <StatCard
-          title="Win rate"
-          definition={COPY.winRate}
-          empty={headline.winRate.length === 0}
-        >
-          <RankedTable
-            rows={headline.winRate}
-            format={showRate}
-            names={names}
-            valueHead="Win rate"
-            sortValue={rateFigure}
-            countHead="Games"
-          />
-        </StatCard>
-        <StatCard
-          title="Current streak"
-          definition="Wins in a row up to each player's latest game."
-          empty={headline.currentStreak.length === 0}
-        >
-          <RankedTable rows={headline.currentStreak} format={showNumber} names={names} valueHead="Streak" sortValue={countFigure} />
-        </StatCard>
-        <StatCard
-          title="Longest streak"
-          definition="The most wins in a row each player has had."
-          empty={headline.longestStreak.length === 0}
-        >
-          <RankedTable rows={headline.longestStreak} format={showNumber} names={names} valueHead="Streak" sortValue={countFigure} />
-        </StatCard>
-        <StatCard title="Liberal / Fascist wins" definition="Counted games won by each side." empty={none}>
-          <p className="overview-value">
-            <span className="stats-liberal">{headline.liberalWins}</span> /{" "}
-            <span className="stats-fascist">{headline.fascistWins}</span>
-          </p>
-        </StatCard>
-      </div>
+      <Section title="Headline">
+        <div className="overview-grid overview-headline">
+          <StatCard title="Games played" definition="Counted games each player played." empty={headline.games.length === 0}>
+            <RankedTable rows={headline.games} format={showNumber} names={names} valueHead="Games" sortValue={countFigure} />
+          </StatCard>
+          <StatCard title="Wins" definition="Counted games each player won." empty={headline.wins.length === 0}>
+            <RankedTable rows={headline.wins} format={showNumber} names={names} valueHead="Wins" sortValue={countFigure} />
+          </StatCard>
+          <StatCard
+            title="Win rate"
+            definition={COPY.winRate}
+            empty={headline.winRate.length === 0}
+          >
+            <RankedTable
+              rows={headline.winRate}
+              format={showRate}
+              names={names}
+              valueHead="Win rate"
+              sortValue={rateFigure}
+              countHead="Games"
+            />
+          </StatCard>
+          <StatCard
+            title="Current streak"
+            definition="Wins in a row up to each player's latest game."
+            empty={headline.currentStreak.length === 0}
+          >
+            <RankedTable rows={headline.currentStreak} format={showNumber} names={names} valueHead="Streak" sortValue={countFigure} />
+          </StatCard>
+          <StatCard
+            title="Longest streak"
+            definition="The most wins in a row each player has had."
+            empty={headline.longestStreak.length === 0}
+          >
+            <RankedTable rows={headline.longestStreak} format={showNumber} names={names} valueHead="Streak" sortValue={countFigure} />
+          </StatCard>
+          <StatCard title="Liberal / Fascist wins" definition="Counted games won by each side." empty={none}>
+            <p className="overview-value">
+              <span className="stats-liberal">{headline.liberalWins}</span> /{" "}
+              <span className="stats-fascist">{headline.fascistWins}</span>
+            </p>
+          </StatCard>
+        </div>
+      </Section>
 
-      <h2 className="overview-heading">Games</h2>
-      <StatCard
-        title="Latest games"
-        definition="The ten most recent counted games."
-        empty={overview.latestGames.length === 0}
-      >
-        <ul className="overview-games">
-          {overview.latestGames.map((record) => (
-            <li key={record.id}>
-              <StatsLink href={routePath({ page: "game", id: record.id })} className="overview-game-link">
-                <span className="overview-game-when">{formatLocalDateTime(record.startedAt, timeZone)}</span>{" "}
-                <span className="overview-game-result">
-                  <GameResult record={record} />
-                </span>
-              </StatsLink>
-            </li>
-          ))}
-        </ul>
-      </StatCard>
+      <Section title="Games">
+        <StatCard
+          title="Latest games"
+          definition="The ten most recent counted games."
+          empty={overview.latestGames.length === 0}
+        >
+          <ul className="overview-games">
+            {overview.latestGames.map((record) => (
+              <li key={record.id}>
+                <StatsLink href={routePath({ page: "game", id: record.id })} className="overview-game-link">
+                  <span className="overview-game-when">{formatLocalDateTime(record.startedAt, timeZone)}</span>{" "}
+                  <span className="overview-game-result">
+                    <GameResult record={record} />
+                  </span>
+                </StatsLink>
+              </li>
+            ))}
+          </ul>
+        </StatCard>
+      </Section>
     </div>
   );
 }

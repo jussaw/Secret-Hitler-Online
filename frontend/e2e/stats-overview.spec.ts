@@ -4,6 +4,7 @@ import { NARROW_PHONE } from "./layout";
 import { settle } from "./lobby";
 import {
   bigStatsData,
+  card,
   checkStatsPage,
   CROSSHAIR_GAME,
   crosshairTooltip,
@@ -17,6 +18,9 @@ import {
  * OVERVIEW in the browser: it fits every stats size, follows the filter, and its rating history has
  * a crosshair, a legend that hides lines, the keys and a tap outside that clears it.
  */
+
+/** The part of the page OVERVIEW's checks and card look-ups look inside. */
+const SCOPE = ".stats-main";
 
 /** A `GET /api/stats/games` response (this spec imports only `./stats`, `./lobby`, `./layout` and `testGames`). */
 type StatsData = ReturnType<typeof bigStatsData>;
@@ -34,11 +38,9 @@ async function twoDaysOn(page: Page, data: StatsData): Promise<void> {
 async function open(page: Page, data: StatsData, path: string): Promise<void> {
   await stubStats(page, data);
   await page.goto(path);
-  await expect(page.getByRole("region", { name: "At a glance" })).toBeVisible();
+  await expect(card(page, "At a glance", SCOPE)).toBeVisible();
   await settle(page);
 }
-
-const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 
 /** A card's table rows, each as its cells' text. */
 function rows(table: Locator): Promise<string[][]> {
@@ -54,10 +56,10 @@ test("OVERVIEW fits every stats size", async ({ page }) => {
   for (const path of ["/stats", "/stats?cpu=1"]) {
     await open(page, data, path);
     // The dashboard names its leaders (twelve-character names) and the chart is drawn.
-    await expect(card(page, "Win streak").locator(".player-name").first()).toBeVisible();
-    await expect(card(page, "Rating history").getByRole("img", { name: "Rating history" })).toBeVisible();
+    await expect(card(page, "Win streak", SCOPE).locator(".player-name").first()).toBeVisible();
+    await expect(card(page, "Rating history", SCOPE).getByRole("img", { name: "Rating history" })).toBeVisible();
     for (const size of statsSizesFor(test.info().project.name, page.viewportSize()!)) {
-      await checkStatsPage(page, size);
+      await checkStatsPage(page, size, SCOPE);
     }
   }
 });
@@ -83,7 +85,7 @@ const FILTERED: StatsData = {
 
 test("the numbers follow the filter and the toggle", async ({ page }) => {
   test.slow();
-  const gamesPlayed = card(page, "Games played");
+  const gamesPlayed = card(page, "Games played", SCOPE);
   /** Opens the filter's Players panel from its button. */
   const openPanel = async () => {
     const summary = page.locator(".filter-summary");
@@ -116,17 +118,17 @@ test("the numbers follow the filter and the toggle", async ({ page }) => {
       ["1.", "Ann", "2"],
       ["1.", "Cy", "2"],
     ]);
-    await expect(card(page, "Liberal / Fascist wins"), at).toContainText("0 / 2");
+    await expect(card(page, "Liberal / Fascist wins", SCOPE), at).toContainText("0 / 2");
 
     // Review Focus 3: back follows the address, and so does every number.
     await page.goBack();
     await expect(page, at).toHaveURL(/\/stats\?cpu=1$/);
     await expect.poll(async () => (await rows(gamesPlayed))[0], at).toEqual(["1.", "Ann", "8"]);
-    await expect(card(page, "Liberal / Fascist wins"), at).toContainText("6 / 2");
+    await expect(card(page, "Liberal / Fascist wins", SCOPE), at).toContainText("6 / 2");
 
     // A fresh load of the filtered address.
     await page.goto("/stats?players=1,3&cpu=1");
-    await expect(page.getByRole("region", { name: "At a glance" })).toBeVisible();
+    await expect(card(page, "At a glance", SCOPE)).toBeVisible();
     await expect.poll(async () => (await rows(gamesPlayed))[0], at).toEqual(["1.", "Ann", "2"]);
   }
 });
@@ -144,7 +146,7 @@ function expectRatingRows(rows: string[][], at: string): void {
 
 /** The Rating history card's parts. */
 function ratingHistory(page: Page) {
-  const ratings = card(page, "Rating history");
+  const ratings = card(page, "Rating history", SCOPE);
   const chart = ratings.getByRole("img", { name: "Rating history" });
   return {
     chart,
@@ -152,7 +154,7 @@ function ratingHistory(page: Page) {
     legend: ratings.getByRole("list", { name: "Rating history legend" }),
     tooltip: ratings.locator(".line-chart-tooltip"),
     crosshair: chart.locator(".chart-crosshair"),
-    title: ratings.locator("h3"),
+    title: ratings.locator(".stats-card-title"),
   };
 }
 
@@ -187,7 +189,7 @@ test("the rating history's crosshair shows every shown player's rating at a game
     // A dot on every shown line at that game.
     await expect(chart.locator(".chart-marker"), at).toHaveCount(rows.length);
     // The tooltip stays inside the page.
-    await checkStatsPage(page, size);
+    await checkStatsPage(page, size, SCOPE);
   }
 
   // Review Focus 5: the rightmost game's tooltip at 320px pushes nothing past the page's edge.
@@ -199,7 +201,7 @@ test("the rating history's crosshair shows every shown player's rating at a game
   await expect(tooltip).toBeVisible();
   expectRatingRows((await crosshairTooltip(tooltip)).rows, "at the right edge");
   await expectTooltipInsideChart(tooltip, chart, "at the right edge");
-  await checkStatsPage(page, NARROW_PHONE);
+  await checkStatsPage(page, NARROW_PHONE, SCOPE);
 });
 
 test("a press on a name in the rating history's legend hides its line, and another brings it back", async ({ page }) => {
@@ -224,7 +226,7 @@ test("a press on a name in the rating history's legend hides its line, and anoth
   const { rows } = await crosshairTooltip(tooltip);
   expect(rows.map(([name]) => name)).not.toContain(names[0]);
   // With a name crossed out, the page still fits.
-  for (const size of statsSizesFor(test.info().project.name, page.viewportSize()!)) await checkStatsPage(page, size);
+  for (const size of statsSizesFor(test.info().project.name, page.viewportSize()!)) await checkStatsPage(page, size, SCOPE);
   await first.click();
   await expect(first).toHaveAttribute("aria-pressed", "true");
   await expect(chart.locator(".chart-series")).toHaveCount(names.length);

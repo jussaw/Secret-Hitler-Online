@@ -71,7 +71,7 @@ Every phase ends with a **Start Phase N** block. A phase is not finished until t
 | 28. Discord accounts on player pages | `phase-28-discord-pill` | done |
 | 29A. Pinned headers and bars | `phase-29a-pinned-headers` | done |
 | 29B. Players dropdown | `phase-29b-players-dropdown` | done |
-| 29C-A. Stat groups and scopes | `phase-29c-a-stat-groups` | not started |
+| 29C-A. Stat groups and scopes | `phase-29c-a-stat-groups` | done |
 | 29C-B. One stats page | `phase-29c-b-one-stats-page` | not started |
 | 29D. Stat search | `phase-29d-stat-search` | not started |
 
@@ -1354,14 +1354,14 @@ Breakdown: [`docs/superpowers/plans/2026-12-11-phase-29c-a-stat-groups.md`](supe
 
 Issue #140, third part. Starts once 29A and 29B have merged (#144 has). Nothing on screen changes.
 
-- [ ] The tabs' sub-headings and their cards grouped in named regions (`StatGroup`), the card titles' level from a context, and `TABS` naming each section's heading; every heading looks as before
-- [ ] `checkStatsPage`, `statsPageProblems` and `expectWholeTables` take a scope, `e2e/stats.ts` a shared `card`, and each tab's spec and `stats-sort` pass their `SCOPE`, still `.stats-main`
-- [ ] `CLAUDE.md` updated; the pull request says it changes nothing on screen, with the seven tabs drawn alike before and after at 1600x900, 820x1180 and 412x915, and with the card titles a level lower
+- [x] The tabs' sub-headings and their cards grouped in named regions (`StatGroup`), the card titles' level from a context, and `TABS` naming each section's heading; every heading looks as before
+- [x] `checkStatsPage`, `statsPageProblems` and `expectWholeTables` take a scope, `e2e/stats.ts` a shared `card`, and each tab's spec and `stats-sort` pass their `SCOPE`, still `.stats-main`
+- [x] `CLAUDE.md` updated; the pull request says it changes nothing on screen, with the seven tabs drawn alike before and after at 1600x900, 820x1180 and 412x915, and with the card titles a level lower
 
 **Phase 29C-A acceptance**
 
-- [ ] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
-- [ ] PR merged into `development`
+- [x] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
+- [x] PR merged into `development`
 
 ---
 

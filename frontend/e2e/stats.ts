@@ -430,16 +430,22 @@ export function busiestPlayer(stats: StatsData): number {
 export const STACKED_QUERY = "(max-width: 768px), (aspect-ratio < 5/4), (max-height: 500px)";
 
 /**
- * What is wrong with the stats page at its current size, as `tag#id "text" WxH` (or `… 14px`):
- * - `sideways`: the page scrolls sideways (`scrollWidth <W>`), or a visible element reaches more
- *   than 1px past either side, unless it is inside a box that scrolls sideways itself (computed
- *   `overflow-x` `auto` or `scroll`, other than `body`, `.stats-screen` and `.stats-main`, the
- *   page itself, which App.css's `clip` keeps from scrolling, and a test page may make a
- *   vertical scroller). That box itself still counts.
+ * What is wrong with the stats page at its current size, as `tag#id "text" WxH` (or `… 14px`).
+ * With `scope`, a CSS selector (`".stats-main"`, `"#stats-roles"`), every check but the page's
+ * own `scrollWidth` looks only inside the pinned top (`.stats-top`: the header and the bar) and
+ * the elements `scope` matches, of which there must be one at least. The `scrollWidth` counts
+ * wherever its cause, but App.css's `clip` keeps a real page's inside the window, so a scoped
+ * check holds its part of the page alone, and a check of the whole page passes no scope:
+ * - `sideways`: the page scrolls sideways (`scrollWidth <W>`, wherever the cause), or a visible
+ *   element reaches more than 1px past either side, unless it is inside a box that scrolls
+ *   sideways itself (computed `overflow-x` `auto` or `scroll`, other than `body`, `.stats-screen`
+ *   and `.stats-main`, the page itself, which App.css's `clip` keeps from scrolling, and a test
+ *   page may make a vertical scroller). That box itself still counts.
  * - `outsideCards`: every visible `table.ranked-table` in a `.stats-card` that reaches more than
  *   1px past that card's content box (its box less its border and padding), as `title: [left,
- *   right] outside [left, right]`, by the card's `h3`. A box that scrolls sideways excuses none:
- *   a ranked table that makes one scroll is wider than the card's content box.
+ *   right] outside [left, right]`, by the card's `.stats-card-title`, whatever its level. A box
+ *   that scrolls sideways excuses none: a ranked table that makes one scroll is wider than the
+ *   card's content box.
  * - `smallTargets`, only where the stacked query matches: every visible link, button, select,
  *   input, summary and `[role="button"]` narrower or shorter than MIN_TARGET, but for a link
  *   inline in a sentence of a `p` (never one in a table cell). A checkbox or radio is measured by
@@ -448,10 +454,11 @@ export const STACKED_QUERY = "(max-width: 768px), (aspect-ratio < 5/4), (max-hei
  *   and textarea whose text is below MIN_FIELD_TEXT (no field, no check).
  */
 export function statsPageProblems(
-  page: Page
+  page: Page,
+  scope?: string
 ): Promise<{ sideways: string[]; outsideCards: string[]; smallTargets: string[]; smallText: string[] }> {
   return page.evaluate(
-    ({ stacked, minTarget, minText }) => {
+    ({ stacked, minTarget, minText, scope }) => {
       const describe = (el: Element, extra: string) => {
         const id = el.id ? `#${el.id}` : "";
         const text = (el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 24);
@@ -462,6 +469,11 @@ export function statsPageProblems(
         const r = el.getBoundingClientRect();
         return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility === "visible";
       };
+      // Where the per-element checks look: the whole page, or the pinned top and the scope.
+      const roots = scope === null ? [] : Array.from(document.querySelectorAll(scope));
+      if (scope !== null && roots.length === 0) throw new Error(`no element matches the scope ${scope}`);
+      roots.push(...Array.from(document.querySelectorAll(".stats-top")));
+      const inScope = (el: Element) => scope === null || roots.some((root) => root.contains(el));
 
       const width = document.documentElement.clientWidth;
       const sideways: string[] = [];
@@ -477,7 +489,7 @@ export function statsPageProblems(
         return false;
       };
       for (const el of Array.from(document.querySelectorAll("body *"))) {
-        if (!shown(el)) continue;
+        if (!inScope(el) || !shown(el)) continue;
         const r = el.getBoundingClientRect();
         if ((r.left < -1 || r.right > width + 1) && !insideScroller(el)) {
           sideways.push(describe(el, `[${Math.round(r.left)}, ${Math.round(r.right)}]`));
@@ -489,7 +501,7 @@ export function statsPageProblems(
       // made a scroll region of its own scroll, as its box is then wider than the card's.
       const outsideCards: string[] = [];
       for (const table of Array.from(document.querySelectorAll(".stats-card table.ranked-table"))) {
-        if (!shown(table)) continue;
+        if (!inScope(table) || !shown(table)) continue;
         const card = table.closest(".stats-card")!;
         const style = getComputedStyle(card);
         const edges = card.getBoundingClientRect();
@@ -497,7 +509,7 @@ export function statsPageProblems(
         const right = edges.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
         const r = table.getBoundingClientRect();
         if (r.left < left - 1 || r.right > right + 1) {
-          const title = (card.querySelector("h3")?.textContent ?? "").trim();
+          const title = (card.querySelector(".stats-card-title")?.textContent ?? "").trim();
           outsideCards.push(`${title}: [${r.left.toFixed(1)}, ${r.right.toFixed(1)}] outside [${left.toFixed(1)}, ${right.toFixed(1)}]`);
         }
       }
@@ -521,6 +533,7 @@ export function statsPageProblems(
           '.stats-screen :is(a, button, select, input:not([type="hidden"]), summary, [role="button"])'
         );
         for (const el of Array.from(controls)) {
+          if (!inScope(el)) continue;
           const input = el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio") ? el : null;
           const measured = input ? (input.labels?.[0] ?? input.closest("label") ?? input) : el;
           if (!shown(measured) || inSentence(el)) continue;
@@ -531,6 +544,7 @@ export function statsPageProblems(
         const typed = ["text", "search", "url", "tel", "email", "password", "number", "date", "datetime-local", "month", "week", "time"];
         const fields = document.querySelectorAll<HTMLElement>(".stats-screen :is(input, select, textarea)");
         for (const el of Array.from(fields)) {
+          if (!inScope(el)) continue;
           if (el instanceof HTMLInputElement && !typed.includes(el.type)) continue;
           if (!shown(el)) continue;
           const px = parseFloat(getComputedStyle(el).fontSize);
@@ -539,23 +553,24 @@ export function statsPageProblems(
       }
       return { sideways, outsideCards, smallTargets, smallText };
     },
-    { stacked: STACKED_QUERY, minTarget: MIN_TARGET, minText: MIN_FIELD_TEXT }
+    { stacked: STACKED_QUERY, minTarget: MIN_TARGET, minText: MIN_FIELD_TEXT, scope: scope ?? null }
   );
 }
 
 /**
  * Sets the page to `size`, lets it lay itself out again, and expects `statsPageProblems` to find
  * nothing: no sideways scroll, no ranked table past its card's content box and, where the stacked
- * query matches, 44px targets and 16px field text. Every stats spec checks its pages with it, and
- * writes no sideways check of its own but the Players panel's (`stats-engine.spec.ts`), which lies
- * over the page, where nothing here looks.
+ * query matches, 44px targets and 16px field text, only inside the pinned top and `scope` where
+ * one is given (`statsPageProblems`). Every stats spec checks its pages with it, and writes no
+ * sideways check of its own but the Players panel's (`stats-engine.spec.ts`), which lies over the
+ * page, where nothing here looks.
  */
-export async function checkStatsPage(page: Page, size: Size): Promise<void> {
+export async function checkStatsPage(page: Page, size: Size, scope?: string): Promise<void> {
   await page.setViewportSize(size);
   // Two frames, so anything that sizes itself from its box (a chart) has drawn at the new size.
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const at = `${size.width}x${size.height}`;
-  const problems = await statsPageProblems(page);
+  const problems = await statsPageProblems(page, scope);
   expect(problems.sideways, `sideways at ${at}`).toEqual([]);
   expect(problems.outsideCards, `ranked tables outside their cards at ${at}`).toEqual([]);
   expect(problems.smallTargets, `small targets at ${at}`).toEqual([]);
@@ -602,17 +617,37 @@ export type WholeTable = { region: string; scrollsAt: string[] };
 /**
  * Expects each of `tables` whole in its card at `size`, its region no wider inside than its box,
  * but at its `scrollsAt` sizes: `checkStatsPage` lets a `ScrollRegion` scroll, so a table whose
- * heads (#109) took the room it fitted in would pass it. Call it after `checkStatsPage(page, size)`.
+ * heads (#109) took the room it fitted in would pass it. Each region is looked for inside `scope`
+ * (a CSS selector) where one is given, as a name can repeat across the page. Call it after
+ * `checkStatsPage(page, size, scope)`.
  */
-export async function expectWholeTables(page: Page, tables: WholeTable[], size: Size): Promise<void> {
+export async function expectWholeTables(page: Page, tables: WholeTable[], size: Size, scope?: string): Promise<void> {
   const at = `${size.width}x${size.height}`;
+  const within = scope === undefined ? page : page.locator(scope);
   for (const { region, scrollsAt } of tables) {
     if (scrollsAt.includes(at)) continue;
-    const { scrollWidth, clientWidth } = await page
+    const { scrollWidth, clientWidth } = await within
       .getByRole("region", { name: region, exact: true })
       .evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
     expect(scrollWidth, `${region} whole at ${at}`).toBeLessThanOrEqual(clientWidth);
   }
+}
+
+/**
+ * The region named `name` exactly (a card, a group or a scroll region) inside `scope`, a CSS
+ * selector, `.stats-main` by default: a card's title can repeat across the page, or hold another
+ * card's as a part, so each spec looks inside its own part of it.
+ */
+export function card(page: Page, name: string, scope = ".stats-main"): Locator {
+  return page.locator(scope).getByRole("region", { name, exact: true });
+}
+
+/**
+ * The cell `[data-card="slug"]` (an ACTIVITY or RECORDS card's wrapper) inside `scope`, a CSS
+ * selector, `.stats-main` by default, as `card` looks for a region.
+ */
+export function dataCard(page: Page, slug: string, scope = ".stats-main"): Locator {
+  return page.locator(scope).locator(`[data-card="${slug}"]`);
 }
 
 // ---------------------------------------------------------------------------------------------
