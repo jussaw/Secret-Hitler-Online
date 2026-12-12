@@ -69,7 +69,7 @@ Every phase ends with a **Start Phase N** block. A phase is not finished until t
 | 27A. Sortable ranked tables | `phase-27a-sortable-tables` | done |
 | 27B. Sortable split and other tables | `phase-27b-other-tables` | done |
 | 28. Discord accounts on player pages | `phase-28-discord-pill` | done |
-| 29A. Pinned headers and bars | `phase-29a-pinned-headers` | in progress |
+| 29A. Pinned headers and bars | `phase-29a-pinned-headers` | done |
 | 29B. Players dropdown | `phase-29b-players-dropdown` | done |
 | 29C-A. Stat groups and scopes | `phase-29c-a-stat-groups` | not started |
 | 29C-B. One stats page | `phase-29c-b-one-stats-page` | not started |
@@ -1327,7 +1327,7 @@ Issue #140, first part. Its branch starts from the plans' commit on 29B's branch
 **Phase 29A acceptance**
 
 - [x] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects, the phones' also with Linux fonts
-- [ ] PR merged into `development`
+- [x] PR merged into `development`
 
 ---
 
