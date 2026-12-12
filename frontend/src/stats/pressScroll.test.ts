@@ -85,6 +85,26 @@ describe("followPressScroll", () => {
     }
   });
 
+  it("anElementsScrollNeitherMovesNorEndsIt", () => {
+    // A phone's row of buttons, scrolled sideways to show the one pressed, as the page scrolls.
+    const row = document.createElement("nav");
+    document.body.append(row);
+    try {
+      const onScroll = vi.fn();
+      const onEnd = vi.fn();
+      followPressScroll(onScroll, onEnd);
+      scroll();
+      row.dispatchEvent(new Event("scroll"));
+      row.dispatchEvent(new Event("scrollend"));
+      expect(onScroll, "the window's scroll only").toHaveBeenCalledTimes(1);
+      expect(onEnd, "the row's end is not the page's").not.toHaveBeenCalled();
+      scrollEnd();
+      expect(onEnd).toHaveBeenCalledTimes(1);
+    } finally {
+      row.remove();
+    }
+  });
+
   it("aStopEndsItQuietly", () => {
     const onScroll = vi.fn();
     const onEnd = vi.fn();
