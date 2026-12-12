@@ -422,8 +422,9 @@ export const STACKED_QUERY = "(max-width: 768px), (aspect-ratio < 5/4), (max-hei
  * What is wrong with the stats page at its current size, as `tag#id "text" WxH` (or `… 14px`):
  * - `sideways`: the page scrolls sideways (`scrollWidth <W>`), or a visible element reaches more
  *   than 1px past either side, unless it is inside a box that scrolls sideways itself (computed
- *   `overflow-x` `auto` or `scroll`, other than `body`, `.stats-screen` and `.stats-main`, which
- *   compute it for a vertical scroller too). That box itself still counts.
+ *   `overflow-x` `auto` or `scroll`, other than `body`, `.stats-screen` and `.stats-main`, the
+ *   page itself, which App.css's `clip` keeps from scrolling, and a test page may make a
+ *   vertical scroller). That box itself still counts.
  * - `outsideCards`: every visible `table.ranked-table` in a `.stats-card` that reaches more than
  *   1px past that card's content box (its box less its border and padding), as `title: [left,
  *   right] outside [left, right]`, by the card's `h3`. A box that scrolls sideways excuses none:

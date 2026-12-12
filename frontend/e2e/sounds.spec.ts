@@ -1,9 +1,9 @@
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { LobbyState, type PolicyType, type Role } from "../src/types";
-import { LOBBY_GONE, TEN, answerPings, gamePacket, openFakeGame } from "./fakeGame";
+import { LOBBY_GONE, PROMPTS, TEN, answerPings, gamePacket, openFakeGame } from "./fakeGame";
 import { DESKTOP_SIZES, NARROW_WINDOWS, overflowX, overlaps, smallTargets } from "./layout";
 import { signedInMe, stubMe } from "./accounts";
-import { settle, waitForPlayers } from "./lobby";
+import { settle, waitForPlayers, waitForPrompt } from "./lobby";
 import { heard, recordSounds, soundLog } from "./soundLog";
 
 const audioContexts = (page: Page): Promise<number> =>
@@ -184,30 +184,33 @@ test("each sound waits for its animation", async ({ page, browserName, isMobile 
   expect(defeat.alert, "defeat").toContain("Liberals successfully executed Hitler!");
 });
 
-/** The control's button, its icon and the header title's text, measured on the current page. */
+/**
+ * The header, the control's button and icon, the header title's text, and the header's and the
+ * control's heights, measured on the current page two frames on, once the header's new height has
+ * reached the control (`--page-header-height`, which a ResizeObserver sets before the next paint).
+ * The control is fixed over the header's right end, beside it in the markup (SoundControl.css), as
+ * tall as the header.
+ */
 async function headerFit(page: Page) {
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   return page.evaluate(() => {
     const box = (el: Element | Range) => {
       const r = el.getBoundingClientRect();
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
     };
     const header = document.querySelector("header")!;
-    const control = header.querySelector<HTMLElement>(".sound-control")!;
+    const control = document.querySelector<HTMLElement>(".sound-control")!;
     const title = document.createRange();
     title.selectNodeContents(
       Array.from(header.childNodes).find((node) => node.nodeType === 3 && node.textContent!.trim())!
     );
-    const height = header.getBoundingClientRect().height;
-    control.style.display = "none";
-    const heightWithout = header.getBoundingClientRect().height;
-    control.style.display = "";
     return {
       header: box(header),
       button: box(control.querySelector("button")!),
       icon: box(control.querySelector("svg")!),
       title: box(title),
-      height,
-      heightWithout,
+      height: header.getBoundingClientRect().height,
+      controlHeight: control.getBoundingClientRect().height,
     };
   });
 }
@@ -215,8 +218,8 @@ async function headerFit(page: Page) {
 test("the control fits every header", async ({ page, isMobile }) => {
   test.setTimeout(240_000);
   const sizes = isMobile ? [page.viewportSize()!] : [...DESKTOP_SIZES, ...NARROW_WINDOWS];
-  const button = page.locator("header .sound-toggle");
-  const volume = page.locator("header .sound-volume");
+  const button = page.locator(".sound-toggle");
+  const volume = page.locator(".sound-volume");
   const check = async (where: string) => {
     for (const size of sizes) {
       if (!isMobile) await page.setViewportSize(size);
@@ -227,10 +230,13 @@ test("the control fits every header", async ({ page, isMobile }) => {
       expect(fit.icon.top, `icon inside the header, ${at}`).toBeGreaterThanOrEqual(fit.header.top - 0.5);
       expect(fit.icon.bottom, `icon inside the header, ${at}`).toBeLessThanOrEqual(fit.header.bottom + 0.5);
       expect(overlaps(fit.button, fit.title), `button clear of the title, ${at}`).toBe(false);
-      expect(fit.height, `header height, ${at}`).toBeCloseTo(fit.heightWithout, 1);
+      expect(fit.controlHeight, `the control as tall as the header, ${at}`).toBeCloseTo(fit.height, 1);
       // Phones and narrow windows (tablets held upright) are touch screens, as in no-scroll.spec.
       const touch = isMobile || size.width / size.height < 5 / 4;
-      if (touch) expect(await smallTargets(page, "header"), `small targets, ${at}`).toEqual([]);
+      if (touch) {
+        expect(await smallTargets(page, "header"), `small targets, ${at}`).toEqual([]);
+        expect(await smallTargets(page, ".sound-control"), `small targets, ${at}`).toEqual([]);
+      }
 
       // With the slider showing: on screen, and a large target on phones.
       if (isMobile) await button.tap();
@@ -241,7 +247,7 @@ test("the control fits every header", async ({ page, isMobile }) => {
         expect(await smallTargets(page, ".sound-control"), `small targets in the control, ${at}`).toEqual([]);
         // The open slider must not cover any of the button, or a tap there sets the volume.
         const reachable = await page.evaluate(() => {
-          const r = document.querySelector("header .sound-toggle")!.getBoundingClientRect();
+          const r = document.querySelector(".sound-toggle")!.getBoundingClientRect();
           return [r.top + 2, r.top + r.height / 2, r.bottom - 2].every(
             (y) => !!document.elementFromPoint(r.left + r.width / 2, y)?.closest(".sound-toggle")
           );
@@ -271,6 +277,37 @@ test("the control fits every header", async ({ page, isMobile }) => {
   await page.locator(".game-screen").waitFor();
   await settle(page);
   await check("game");
+});
+
+test("the speaker stays usable over a prompt on a scrolled page", async ({ page, isMobile }) => {
+  const project = test.info().project.name;
+  if (project === "phone-360") await page.setViewportSize({ width: 320, height: 568 });
+  else if (!isMobile) await page.setViewportSize({ width: 1280, height: 600 });
+  const game = await openFakeGame(page);
+  game.send(PROMPTS.find((p) => p.name === "role")!.packets[0]);
+  await page.locator(".game-screen").waitFor();
+  await waitForPrompt(page);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const at = `${page.viewportSize()!.width}x${page.viewportSize()!.height}, scrolled ${await page.evaluate(() => window.scrollY)}px`;
+  const hits = await page.evaluate(() => {
+    const header = document.querySelector(".App-header")!.getBoundingClientRect();
+    const speaker = document.querySelector(".sound-toggle")!.getBoundingClientRect();
+    const left = document.elementFromPoint(header.left + header.width / 3, (header.top + header.bottom) / 2);
+    const middle = document.elementFromPoint((speaker.left + speaker.right) / 2, (speaker.top + speaker.bottom) / 2);
+    return {
+      headerTop: header.top,
+      dimmed: !!left?.closest("#alert"),
+      speaker: !!middle?.closest(".sound-toggle"),
+    };
+  });
+  expect(Math.abs(hits.headerTop), `the header at the top, ${at}`).toBeLessThanOrEqual(0.5);
+  expect(hits.dimmed, `the header under the prompt's dim, ${at}`).toBe(true);
+  expect(hits.speaker, `the speaker over it, ${at}`).toBe(true);
+  const button = page.getByRole("button", { name: "Mute sounds" });
+  if (isMobile) await button.tap();
+  else await button.click();
+  await expect(button, `a press mutes, ${at}`).toHaveAttribute("aria-pressed", "true");
 });
 
 test("mute and volume survive a reload", async ({ page, browserName, isMobile }) => {

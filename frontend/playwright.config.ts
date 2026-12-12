@@ -32,7 +32,7 @@ export default defineConfig({
     {
       name: "firefox",
       use: devices["Desktop Firefox"],
-      testMatch: /(no-scroll|sounds|spectator|prompt-close|button-press|stats-[a-z-]+)\.spec/,
+      testMatch: /(no-scroll|sounds|spectator|prompt-close|button-press|pinned|stats-[a-z-]+)\.spec/,
     },
     // Phones in portrait, emulated with touch and their own pixel ratio. Held mouse presses
     // (button-press) are a desktop matter.

@@ -39,11 +39,14 @@ function busiestPlayer(stats: StatsData): number {
 const busiest = busiestPlayer(data);
 const busiestName = data.players.find((p) => p.number === busiest)!.name;
 
-/** Opens `path` with the big response stubbed, once its first card shows, and settles the page. */
+/**
+ * Opens `path` with the big response stubbed, once its first card (or GAMES' summary, as its filter
+ * is in the pinned bar) shows, and settles the page.
+ */
 async function open(page: Page, path: string): Promise<void> {
   await stubStats(page, data);
   await page.goto(path);
-  await expect(page.locator(".stats-main .stats-card").first()).toBeVisible();
+  await expect(page.locator(".stats-main .stats-card, .stats-main .games-summary").first()).toBeVisible();
   await settle(page);
 }
 
