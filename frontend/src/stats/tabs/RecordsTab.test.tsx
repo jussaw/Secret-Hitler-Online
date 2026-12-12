@@ -1,4 +1,4 @@
-import { fireEvent, render, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { replayElo } from "../elo";
 import type { GameRecord, Role, Side } from "../record";
@@ -319,6 +319,29 @@ describe("RecordsTab", () => {
     // The CPU seats lost b: only the winners' side is named.
     tab([played("a", "2026-11-01T20:00:00Z", [1, 2, 3], [4, 5]), played("b", "2026-11-02T20:00:00Z", [4, 5], [], "FASCIST")]);
     expect(card("rating-records").querySelector(".records-upset")).toHaveTextContent(/chance · Di, Ed \+\d+$/);
+  });
+
+  it("eachHeadingGroupsItsCards", () => {
+    tab(MONTHS);
+    /** The titles of the cards inside the region `name`, in order. */
+    const titles = (name: string) =>
+      Array.from(screen.getByRole("region", { name }).querySelectorAll(".stat-card .stats-card-title"), (t) => t.textContent);
+    expect(within(screen.getByRole("region", { name: "Streaks" })).getByRole("heading", { level: 2 })).toHaveTextContent(
+      /^Streaks$/
+    );
+    expect(titles("Streaks")).toEqual(["Longest win streak", "Longest losing streak", "Current streaks"]);
+    expect(titles("Wins")).toEqual(["Most wins in a week", "Most wins in a month", "Player of the month", "Players of the month"]);
+    expect(titles("Sessions")).toEqual(["Most games in one session"]);
+    expect(titles("Ratings")).toEqual(["Rating records"]);
+    expect(titles("Trophies")).toEqual(["Trophy holders"]);
+    for (const name of ["Streaks", "Wins", "Sessions", "Ratings", "Trophies"]) {
+      expect(screen.getByRole("region", { name })).toHaveClass("records-group");
+    }
+    // Every card is in a group, and the groups are the tab's own children, in its one grid.
+    const groups = Array.from(document.querySelectorAll(".records-tab > section.records-group"));
+    expect(groups).toHaveLength(5);
+    expect(document.querySelectorAll(".records-group .records-cell")).toHaveLength(SLUGS.length);
+    expect(Array.from(document.querySelector(".records-tab")!.children)).toEqual(groups);
   });
 
   it("trophyHoldersIsTheLastCard", () => {

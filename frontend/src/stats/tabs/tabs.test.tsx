@@ -15,6 +15,18 @@ describe("TABS", () => {
     ]);
   });
 
+  it("eachTabHasItsHeading", () => {
+    expect(TABS.map((tab) => tab.heading)).toEqual([
+      "Overview",
+      "Roles & cards",
+      "Votes & powers",
+      "Rivals",
+      "Endings",
+      "Activity",
+      "Records",
+    ]);
+  });
+
   it("cover every route's tab", () => {
     expect(TABS.map((tab) => tab.id)).toEqual(TAB_IDS);
   });

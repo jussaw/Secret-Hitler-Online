@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { NO_GAMES, StatCard } from "./StatCard";
+import { NO_GAMES, StatCard, TitleLevelContext } from "./StatCard";
 
 describe("StatCard", () => {
   it("showsItsTitleDefinitionAndContent", () => {
@@ -15,6 +15,17 @@ describe("StatCard", () => {
     expect(within(card).getByRole("heading", { level: 3, name: "Win rate" })).toHaveClass("stats-card-title");
     expect(within(card).getByText("Games won of games played.")).toHaveClass("stat-card-definition");
     expect(within(card).getByText("the table")).toBeInTheDocument();
+  });
+
+  it("takesItsTitleLevelFromTheContext", () => {
+    render(
+      <TitleLevelContext.Provider value={4}>
+        <StatCard title="Win rate" definition="Games won of games played." />
+      </TitleLevelContext.Provider>
+    );
+    const card = screen.getByRole("region", { name: "Win rate" });
+    expect(within(card).getByRole("heading", { level: 4, name: "Win rate" })).toHaveClass("stats-card-title");
+    expect(within(card).queryByRole("heading", { level: 3 })).toBeNull();
   });
 
   it("anEmptyCardSaysSoInstead", () => {

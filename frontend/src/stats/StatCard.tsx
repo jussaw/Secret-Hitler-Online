@@ -1,8 +1,17 @@
-import { useId, type ReactNode } from "react";
+import { createContext, useContext, useId, type ReactNode } from "react";
 import "./StatCard.css";
 
 /** What a card says when the filter leaves it no games. */
 export const NO_GAMES = "No games yet with these players.";
+
+/** The level of a card's title: 3 under a tab's `h2` sub-headings, 4 where those are `h3`. */
+export type TitleLevel = 3 | 4;
+
+/**
+ * The level every card's title takes below it, 3 unless a page provides another; a `StatGroup`'s
+ * heading takes the level above it. Each heading's look is its class's, whatever its element.
+ */
+export const TitleLevelContext = createContext<TitleLevel>(3);
 
 export interface StatCardProps {
   title: string;
@@ -18,17 +27,19 @@ export interface StatCardProps {
 }
 
 /**
- * One stat in the game's card look: a region named by its title, the definition, then the stat
- * (a table or a chart), or the empty line.
+ * One stat in the game's card look: a region named by its title (a heading at
+ * `TitleLevelContext`'s level), the definition, then the stat (a table or a chart), or the empty
+ * line.
  */
 export function StatCard({ title, definition, empty, className, children }: StatCardProps): JSX.Element {
   const titleId = useId();
+  const Title = useContext(TitleLevelContext) === 4 ? "h4" : "h3";
   const emptyLine = empty === true ? NO_GAMES : typeof empty === "string" ? empty : null;
   return (
     <section className={`stats-card stat-card${className ? ` ${className}` : ""}`} aria-labelledby={titleId}>
-      <h3 className="stats-card-title" id={titleId}>
+      <Title className="stats-card-title" id={titleId}>
         {title}
-      </h3>
+      </Title>
       <p className="stat-card-definition">{definition}</p>
       {emptyLine !== null ? <p className="stat-card-empty">{emptyLine}</p> : children}
     </section>

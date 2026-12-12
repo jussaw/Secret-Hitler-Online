@@ -22,7 +22,9 @@
     min-width: 0;
 }
 
-.votes-section > h2 {
+/* A section's heading: its class states its whole look, as it is an h2 here and an h3 under the
+   one stats page's section headings. */
+.votes-heading {
     font-family: var(--headerFont);
     font-weight: normal;
     font-style: normal;
@@ -73,7 +75,7 @@
         gap: 8px;
     }
 
-    .votes-section > h2 {
+    .votes-heading {
         font-size: 22px;
     }
 }

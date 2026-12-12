@@ -1354,7 +1354,7 @@ Breakdown: [`docs/superpowers/plans/2026-12-11-phase-29c-a-stat-groups.md`](supe
 
 Issue #140, third part. Starts once 29A and 29B have merged (#144 has). Nothing on screen changes.
 
-- [ ] The tabs' sub-headings and their cards grouped in named regions (`StatGroup`), the card titles' level from a context, and `TABS` naming each section's heading; every heading looks as before
+- [x] The tabs' sub-headings and their cards grouped in named regions (`StatGroup`), the card titles' level from a context, and `TABS` naming each section's heading; every heading looks as before
 - [ ] `checkStatsPage`, `statsPageProblems` and `expectWholeTables` take a scope, `e2e/stats.ts` a shared `card`, and each tab's spec and `stats-sort` pass their `SCOPE`, still `.stats-main`
 - [ ] `CLAUDE.md` updated; the pull request says it changes nothing on screen, with the seven tabs drawn alike before and after at 1600x900, 820x1180 and 412x915, and with the card titles a level lower
 

@@ -211,6 +211,26 @@ describe("OverviewTab", () => {
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Ratings", "Headline", "Games"]);
   });
 
+  it("eachHeadingGroupsItsCards", () => {
+    tab();
+    /** The titles of the cards inside the region `name`, in order. */
+    const titles = (name: string) =>
+      Array.from(screen.getByRole("region", { name }).querySelectorAll(".stat-card .stats-card-title"), (t) => t.textContent);
+    const ratings = screen.getByRole("region", { name: "Ratings" });
+    expect(within(ratings).getByRole("heading", { level: 2 })).toHaveTextContent(/^Ratings$/);
+    expect(titles("Ratings")).toEqual(["Power ranking", "Rating history"]);
+    expect(titles("Headline")).toEqual([
+      "Games played",
+      "Wins",
+      "Win rate",
+      "Current streak",
+      "Longest streak",
+      "Liberal / Fascist wins",
+    ]);
+    expect(titles("Games")).toEqual(["Latest games"]);
+    expect(titles("At a glance")).toEqual(["Since last game", "Last game", "Win streak", "Hot hand", "Player of the month"]);
+  });
+
   it("latestGamesLink", () => {
     tab();
     const latest = card("Latest games");
