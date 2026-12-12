@@ -21,9 +21,6 @@ import {
 /** A `GET /api/stats/games` response (this spec imports only `./stats`, `./lobby`, `./layout` and `testGames`). */
 type StatsData = ReturnType<typeof bigStatsData>;
 
-/** The game's phone-only query (GameScreen.css), where the filter folds into one line. */
-const PHONE_ONLY =
-  "((max-width: 768px) or (aspect-ratio < 5/4) or (max-height: 500px)) and (not ((min-width: 700px) and (aspect-ratio < 5/4)))";
 const DAY = 24 * 60 * 60 * 1000;
 const H = 60 * 60 * 1000;
 
@@ -42,7 +39,6 @@ async function open(page: Page, data: StatsData, path: string): Promise<void> {
 }
 
 const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
-const phoneLayout = (page: Page) => page.evaluate((query) => matchMedia(query).matches, PHONE_ONLY);
 
 /** A card's table rows, each as its cells' text. */
 function rows(table: Locator): Promise<string[][]> {
@@ -88,9 +84,8 @@ const FILTERED: StatsData = {
 test("the numbers follow the filter and the toggle", async ({ page }) => {
   test.slow();
   const gamesPlayed = card(page, "Games played");
-  /** On phones, opens the filter's panel from its line. */
+  /** Opens the filter's Players panel from its button. */
   const openPanel = async () => {
-    if (!(await phoneLayout(page))) return;
     const summary = page.locator(".filter-summary");
     if ((await summary.getAttribute("aria-expanded")) !== "true") await summary.click();
     await expect(page.locator(".filter-panel")).toBeVisible();

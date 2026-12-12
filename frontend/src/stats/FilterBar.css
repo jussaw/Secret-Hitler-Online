@@ -180,7 +180,7 @@
     transform: rotate(180deg);
 }
 
-/* Wherever the game's stacked query matches, chips, the switch and the line are 44px targets. */
+/* Wherever the game's stacked query matches, chips, the switch and the Players button are 44px targets. */
 @media (max-width: 768px), (aspect-ratio < 5/4), (max-height: 500px) {
     .stats-screen .filter-chip,
     .stats-screen .filter-switch,
