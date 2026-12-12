@@ -51,6 +51,7 @@ describe("TabsPage", () => {
     expect(screen.getByText("roles tab")).toBeInTheDocument();
     expect(tabRow().getByRole("link", { name: "ROLES & CARDS" })).toHaveAttribute("aria-current", "page");
     expect(cpuSwitch()).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(screen.getByRole("button", { name: /^Players: / }));
     expect(screen.getByRole("group", { name: "Players" })).toBeInTheDocument();
     const page = container.querySelector(".stats-tabs-page")!;
     expect(Array.from(page.children).map((child) => child.className || child.tagName)).toEqual([
@@ -85,6 +86,7 @@ describe("TabsPage", () => {
   it("aChipChangeKeepsTheRestOfTheFilter", () => {
     openTab("overview", "/stats", "?cpu=1");
     const first = data.players.find((p) => p.number === 1)!;
+    fireEvent.click(screen.getByRole("button", { name: /^Players: / }));
     fireEvent.click(within(screen.getByRole("group", { name: "Players" })).getByRole("button", { name: first.name }));
     expect(navigate).toHaveBeenCalledWith("/stats?players=2,3&cpu=1");
   });
