@@ -71,7 +71,7 @@ Every phase ends with a **Start Phase N** block. A phase is not finished until t
 | 28. Discord accounts on player pages | `phase-28-discord-pill` | done |
 | 29A. Pinned headers and bars | `phase-29a-pinned-headers` | done |
 | 29B. Players dropdown | `phase-29b-players-dropdown` | done |
-| 29C-A. Stat groups and scopes | `phase-29c-a-stat-groups` | not started |
+| 29C-A. Stat groups and scopes | `phase-29c-a-stat-groups` | in progress |
 | 29C-B. One stats page | `phase-29c-b-one-stats-page` | not started |
 | 29D. Stat search | `phase-29d-stat-search` | not started |
 
