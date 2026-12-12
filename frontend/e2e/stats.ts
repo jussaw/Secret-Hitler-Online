@@ -535,7 +535,8 @@ export function statsPageProblems(
  * Sets the page to `size`, lets it lay itself out again, and expects `statsPageProblems` to find
  * nothing: no sideways scroll, no ranked table past its card's content box and, where the stacked
  * query matches, 44px targets and 16px field text. Every stats spec checks its pages with it, and
- * writes no sideways check of its own.
+ * writes no sideways check of its own but the Players panel's (`stats-engine.spec.ts`), which lies
+ * over the page, where nothing here looks.
  */
 export async function checkStatsPage(page: Page, size: Size): Promise<void> {
   await page.setViewportSize(size);

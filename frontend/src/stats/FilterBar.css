@@ -1,4 +1,4 @@
-/* The stats' filter: the player chips and the CPU switch, in a dark box like the cards. App.css
+/* The stats' filter: the Players dropdown and the CPU switch, in a dark box like the cards. App.css
    gives every button its look and a big size and margin, so these set their own. */
 .filter-bar {
     box-sizing: border-box;
@@ -8,18 +8,11 @@
     padding: 8px 12px;
 }
 
-.filter-panel {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 16px;
-    min-width: 0;
-}
-
-/* The switch-only bar with something left of the switch (FilterBar's beforeSwitch: PLAYERS' search
-   box): one line where both fit, their tops in line (the switch's face is as tall as the field
-   beside it; its shadow hangs below), and wrapping where they do not. */
+/* One row: on desktop and in tall windows the Players button and then the switch, however many
+   people play; and the switch-only bar with something left of the switch (FilterBar's
+   beforeSwitch: PLAYERS' search box), one line where both fit, their tops in line (the switch's
+   face is as tall as the field beside it; its shadow hangs below), wrapping where they do not. */
+.filter-bar:not(.is-switch-only),
 .filter-bar.is-switch-only.has-before-switch {
     display: flex;
     flex-wrap: wrap;
@@ -27,8 +20,43 @@
     gap: 8px 16px;
 }
 
+.filter-bar:not(.is-switch-only) > *,
 .filter-bar.is-switch-only.has-before-switch > * {
     min-width: 0;
+}
+
+/* The button and its panel, which drops over the page from under it. */
+.filter-dropdown {
+    position: relative;
+    min-width: 0;
+}
+
+/* The open panel: as wide as its chips on one line, at most to the column's right edge, and no
+   taller than the room below it in the window (FilterBar sets both limits, and its top, PANEL_GAP
+   under the button), scrolling inside itself. It sits over the page's content, which stays at
+   z-index 2 or below. */
+.filter-panel {
+    position: absolute;
+    left: 0;
+    z-index: 10;
+    box-sizing: border-box;
+    width: max-content;
+    display: flex;
+    flex-direction: column;
+    gap: 8px 16px;
+    min-width: 0;
+    padding: 8px 12px;
+    border-radius: 0.6em;
+    background-color: var(--backgroundDark);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* Closed: its own display would otherwise win over the browser's for the hidden attribute. */
+.filter-panel[hidden] {
+    display: none;
 }
 
 .filter-players {
@@ -52,7 +80,7 @@
     margin-right: 4px;
 }
 
-/* Chips, the switch and the phone's line: the lobby's grey buttons (greyButtons.css). */
+/* Chips, the switch and the Players button: the lobby's grey buttons (greyButtons.css). */
 .stats-screen .filter-chip,
 .stats-screen .filter-switch,
 .stats-screen .filter-summary {
@@ -120,9 +148,12 @@
     background-color: var(--headerTextColor);
 }
 
-/* Desktop: the panel always shows, and the phone's line not at all. */
+/* The Players button: its words, then the chevron, which turns over while the panel is open. */
 .stats-screen .filter-summary {
-    display: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
 }
 
 .filter-summary-text {
@@ -139,7 +170,7 @@
     transform: rotate(180deg);
 }
 
-/* Wherever the game's stacked query matches, chips, the switch and the line are 44px targets. */
+/* Wherever the game's stacked query matches, chips, the switch and the Players button are 44px targets. */
 @media (max-width: 768px), (aspect-ratio < 5/4), (max-height: 500px) {
     .stats-screen .filter-chip,
     .stats-screen .filter-switch,
@@ -149,12 +180,17 @@
     }
 }
 
-/* Phones (the game's phone-only query): one line that opens the panel below it. */
+/* Phones (the game's phone-only query): one line, which also says the switch, that opens the
+   panel below it in the flow, the switch inside it. */
 @media ((max-width: 768px) or (aspect-ratio < 5/4) or (max-height: 500px)) and (not ((min-width: 700px) and (aspect-ratio < 5/4))) {
     /* The line stands on the page like the tabs; the open panel gets the dark box. */
     .filter-bar {
         background-color: transparent;
         padding: 0;
+    }
+
+    .filter-bar:not(.is-switch-only) {
+        display: block;
     }
 
     .filter-bar.is-switch-only {
@@ -172,16 +208,13 @@
     }
 
     .filter-panel {
-        display: none;
-        flex-direction: column;
+        position: static;
+        z-index: auto;
+        width: auto;
         align-items: stretch;
         margin-top: 8px;
         padding: 8px;
-        border-radius: 0.6em;
-        background-color: var(--backgroundDark);
-    }
-
-    .filter-panel.is-open {
-        display: flex;
+        box-shadow: none;
+        overflow: visible;
     }
 }
