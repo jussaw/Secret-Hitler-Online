@@ -129,6 +129,7 @@ describe("StatsApp", () => {
     const { container } = openAt("/games");
     expect(await screen.findByText("25 games recorded · showing 1–20")).toBeInTheDocument();
     const slot = container.querySelector(".stats-bar-slot")!;
+    expect(slot.querySelector(".pinned-bar")).not.toBeNull();
     moveTo("/games/g25");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(outcomeLabel(games[24]));
     expect(slot).toBeEmptyDOMElement();

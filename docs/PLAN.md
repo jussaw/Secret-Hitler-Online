@@ -1321,7 +1321,7 @@ Breakdown: [`docs/superpowers/plans/2026-12-11-phase-29a-pinned-headers.md`](sup
 Issue #140, first part. Its branch starts from the plans' commit on 29B's branch (#142 has merged); whichever of 29A and 29B merges second rebases onto the other.
 
 - [x] The site header and the lobby's and the game's header stay at the top of the window at every size (`overflow-x: clip`), the speaker fixed over the header's right end and usable above a prompt, a roster pill never over the header, and a focus or a scroll into view landing below what is pinned
-- [ ] GAMES' filter, PLAYERS' search box and switch and a player page's switch pinned under the site header in one bar look, sliding away on phones while the page scrolls down
+- [x] GAMES' filter, PLAYERS' search box and switch and a player page's switch pinned under the site header in one bar look, sliding away on phones while the page scrolls down
 - [ ] `CLAUDE.md` and `README.md` updated; the pull request shows GAMES, a player's page, the stats home and a game scrolled (PLAYERS on a phone, where it scrolls), before and after, on desktop and on a phone
 
 **Phase 29A acceptance**

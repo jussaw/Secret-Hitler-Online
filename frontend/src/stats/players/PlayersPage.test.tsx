@@ -4,8 +4,9 @@ import { resetStatsDataForTests } from "../api";
 import { DEFAULT_FILTER, parseFilter, type StatsFilter } from "../counting";
 import { NO_GAMES } from "../StatCard";
 import StatsApp from "../StatsApp";
+import { renderWithSlot } from "../testPinnedSlot";
 import { buildStats, type StatsContext } from "../useStats";
-import { PlayersList } from "./PlayersPage";
+import PlayersPage, { PlayersList } from "./PlayersPage";
 import { SAMPLE_NOW, sampleData, TZ, withRatings } from "./testStats";
 
 const data = sampleData();
@@ -147,6 +148,16 @@ describe("PlayersPage", () => {
 
   /** The player chooser: the chips' group and, on phones, its folded line. */
   const playerChooser = () => [screen.queryByRole("group", { name: "Players" }), screen.queryByRole("button", { name: /^Players:/ })];
+
+  it("theSearchAndSwitchArePinned", async () => {
+    history.replaceState(null, "", "/players");
+    renderWithSlot(<PlayersPage data={data} route={{ page: "players" }} />);
+    await screen.findByRole("region", { name: "Players" });
+    const bar = document.querySelector(".stats-bar-slot > .pinned-bar")!;
+    expect(bar).toContainElement(screen.getByRole("searchbox", { name: "Search players" }));
+    expect(bar).toContainElement(screen.getByRole("switch", { name: "Include games with Bots" }));
+    expect(bar).not.toContainElement(screen.getByRole("region", { name: "Players" }));
+  });
 
   it("theCpuSwitchAloneMovesTheAddress", async () => {
     history.replaceState(null, "", "/players");

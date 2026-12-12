@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { PinnedBar } from "../PinnedBar";
 import PlayerName from "../PlayerName";
 import { navigate, routePath, useLocation, type PageProps } from "../routes";
 import StatsLink from "../StatsLink";
@@ -125,7 +126,7 @@ function DisabledLink({ text }: { text: string }): JSX.Element {
 
 /**
  * GAMES (`/games`): every recorded game, newest first, under its own filter in the address
- * (`gamesFilter.ts`), 20, 50 or 100 to a page. Player numbers the response does not have are
+ * (`gamesFilter.ts`), pinned under the header (`PinnedBar`), 20, 50 or 100 to a page. Player numbers the response does not have are
  * dropped, and a page past the last shows the last. Every control moves to a new address, back to
  * page 1 for anything but a page link; a new page brings the summary line into view, since
  * `navigate` keeps the scroll position for a change of search.
@@ -182,89 +183,91 @@ export default function GamesPage({ data }: PageProps): JSX.Element {
 
   return (
     <div className="games-page">
-      <section className="stats-card games-filter" aria-label="Filter games">
-        <div className="games-players" role="group" aria-labelledby={playersLabel}>
-          <span className="games-field-label" id={playersLabel}>
-            Players
-          </span>
-          {filter.players.map((number) => {
-            const name = names.get(number)!;
-            return (
-              <button
-                key={number}
-                type="button"
-                className="games-chip"
-                aria-label={`Remove ${name}`}
-                onClick={() => applyFilter({ players: filter.players.filter((n) => n !== number) })}
-              >
-                <PlayerName player={number} name={name} link={false} />
-                <X aria-hidden="true" size={16} strokeWidth={2.5} />
-              </button>
-            );
-          })}
-          <select
-            className="games-add"
-            aria-label="Add a player"
-            value=""
-            disabled={others.length === 0}
-            onChange={(event) => {
-              const n = Number(event.target.value);
-              if (n > 0) applyFilter({ players: [...filter.players, n].sort((a, b) => a - b) });
-            }}
-          >
-            <option value="">Add a player</option>
-            {others.map((p) => (
-              <option key={p.number} value={p.number}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="games-controls">
-          <DateField label="From" value={filter.from} max={filter.to} onDay={(from) => applyFilter({ from })} />
-          <DateField label="To" value={filter.to} min={filter.from} onDay={(to) => applyFilter({ to })} />
-          <select
-            aria-label="Seats"
-            value={filter.size === null ? "" : String(filter.size)}
-            onChange={(event) => applyFilter({ size: event.target.value === "" ? null : Number(event.target.value) })}
-          >
-            <option value="">Any size</option>
-            {SEAT_COUNTS.map((size) => (
-              <option key={size} value={size}>
-                {`${size} seats`}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Ending"
-            value={ENDING_PARAM[filter.ending]}
-            onChange={(event) => applyFilter({ ending: endingFromParam(event.target.value) })}
-          >
-            {ENDING_CHOICES.map((choice) => (
-              <option key={choice} value={ENDING_PARAM[choice]}>
-                {ENDING_LABEL[choice]}
-              </option>
-            ))}
-          </select>
-          <select
-            className="games-cpu"
-            aria-label="Bots"
-            value={filter.cpu}
-            onChange={(event) => applyFilter({ cpu: event.target.value as CpuChoice })}
-          >
-            {CPU_CHOICES.map((cpu) => (
-              <option key={cpu} value={cpu}>
-                {CPU_LABEL[cpu]}
-              </option>
-            ))}
-          </select>
-          {filtered && (
-            <StatsLink href={gamesHref({ ...NO_GAMES_FILTER, per: filter.per })} className="stats-link games-clear">
-              Clear filters
-            </StatsLink>
-          )}
-        </div>
-      </section>
+      <PinnedBar>
+        <section className="stats-card games-filter" aria-label="Filter games">
+          <div className="games-players" role="group" aria-labelledby={playersLabel}>
+            <span className="games-field-label" id={playersLabel}>
+              Players
+            </span>
+            {filter.players.map((number) => {
+              const name = names.get(number)!;
+              return (
+                <button
+                  key={number}
+                  type="button"
+                  className="games-chip"
+                  aria-label={`Remove ${name}`}
+                  onClick={() => applyFilter({ players: filter.players.filter((n) => n !== number) })}
+                >
+                  <PlayerName player={number} name={name} link={false} />
+                  <X aria-hidden="true" size={16} strokeWidth={2.5} />
+                </button>
+              );
+            })}
+            <select
+              className="games-add"
+              aria-label="Add a player"
+              value=""
+              disabled={others.length === 0}
+              onChange={(event) => {
+                const n = Number(event.target.value);
+                if (n > 0) applyFilter({ players: [...filter.players, n].sort((a, b) => a - b) });
+              }}
+            >
+              <option value="">Add a player</option>
+              {others.map((p) => (
+                <option key={p.number} value={p.number}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="games-controls">
+            <DateField label="From" value={filter.from} max={filter.to} onDay={(from) => applyFilter({ from })} />
+            <DateField label="To" value={filter.to} min={filter.from} onDay={(to) => applyFilter({ to })} />
+            <select
+              aria-label="Seats"
+              value={filter.size === null ? "" : String(filter.size)}
+              onChange={(event) => applyFilter({ size: event.target.value === "" ? null : Number(event.target.value) })}
+            >
+              <option value="">Any size</option>
+              {SEAT_COUNTS.map((size) => (
+                <option key={size} value={size}>
+                  {`${size} seats`}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Ending"
+              value={ENDING_PARAM[filter.ending]}
+              onChange={(event) => applyFilter({ ending: endingFromParam(event.target.value) })}
+            >
+              {ENDING_CHOICES.map((choice) => (
+                <option key={choice} value={ENDING_PARAM[choice]}>
+                  {ENDING_LABEL[choice]}
+                </option>
+              ))}
+            </select>
+            <select
+              className="games-cpu"
+              aria-label="Bots"
+              value={filter.cpu}
+              onChange={(event) => applyFilter({ cpu: event.target.value as CpuChoice })}
+            >
+              {CPU_CHOICES.map((cpu) => (
+                <option key={cpu} value={cpu}>
+                  {CPU_LABEL[cpu]}
+                </option>
+              ))}
+            </select>
+            {filtered && (
+              <StatsLink href={gamesHref({ ...NO_GAMES_FILTER, per: filter.per })} className="stats-link games-clear">
+                Clear filters
+              </StatsLink>
+            )}
+          </div>
+        </section>
+      </PinnedBar>
 
       <div className="games-summary-row">
         <p className="games-summary" ref={summaryRef} aria-live="polite">

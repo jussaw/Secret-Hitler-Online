@@ -1,5 +1,5 @@
-/* GAMES (GamesPage, GameRow): the filter card, the summary line, the rows and the page links, in
-   the game's look (StatsApp.css's cards). Every grid and flex child has min-width: 0, so a
+/* GAMES (GamesPage, GameRow): the filter, pinned in the stats pages' bar (PinnedBar.css), then
+   the summary line, the rows and the page links, in the game's look (StatsApp.css's cards). Every grid and flex child has min-width: 0, so a
    twelve-character name of wide letters wraps inside its column (PlayerName wraps anywhere)
    instead of widening the page. StatsApp.css loads after this file, so a rule here that changes
    one of its rules is the more specific. */
@@ -16,8 +16,17 @@
 
 /* ---- The filter ---- */
 
+/* Pinned under the header in the stats pages' bar (PinnedBar), whose band is its box: the card's
+   own background, corners, shadow and padding go there. */
 .stats-card.games-filter {
     gap: 10px;
+}
+
+.pinned-bar .games-filter {
+    background-color: transparent;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
 }
 
 /* Desktop: the players on one wrapping line, the other controls on the next. */
@@ -55,8 +64,11 @@
     min-width: 0;
 }
 
-/* The selects and date fields, dark on the card. App.css sizes every input for the login page,
-   so these set their own size. */
+/* The selects and date fields, dark on the band and on the page (the filter's are in the pinned
+   bar, outside .games-page; Games a page is on the page). App.css sizes every input for the login
+   page, so these set their own size. */
+.stats-screen .games-filter select,
+.stats-screen .games-filter input,
 .stats-screen .games-page select,
 .stats-screen .games-page input {
     box-sizing: border-box;
@@ -78,12 +90,15 @@
     outline: none;
 }
 
+.stats-screen .games-filter select:focus-visible,
+.stats-screen .games-filter input:focus-visible,
 .stats-screen .games-page select:focus-visible,
 .stats-screen .games-page input:focus-visible {
     outline: 2px solid var(--headerTextColor);
     outline-offset: 1px;
 }
 
+.stats-screen .games-filter select:disabled,
 .stats-screen .games-page select:disabled {
     color: var(--textColorOnDark);
     cursor: not-allowed;
@@ -334,6 +349,8 @@
 /* Touch sizes follow the game's stacked query: every control a 44px target, every field and select
    16px text. */
 @media (max-width: 768px), (aspect-ratio < 5/4), (max-height: 500px) {
+    .stats-screen .games-filter select,
+    .stats-screen .games-filter input,
     .stats-screen .games-page select,
     .stats-screen .games-page input {
         min-height: 44px;
