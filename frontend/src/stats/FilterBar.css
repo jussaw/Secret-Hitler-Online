@@ -8,16 +8,20 @@
     padding: 8px 12px;
 }
 
-/* Desktop and tall windows: one row, the Players button and then the switch, however many people
-   play (never a rule that reaches the switch-only bar). */
-.filter-bar:not(.is-switch-only) {
+/* One row: on desktop and in tall windows the Players button and then the switch, however many
+   people play; and the switch-only bar with something left of the switch (FilterBar's
+   beforeSwitch: PLAYERS' search box), one line where both fit, their tops in line (the switch's
+   face is as tall as the field beside it; its shadow hangs below), wrapping where they do not. */
+.filter-bar:not(.is-switch-only),
+.filter-bar.is-switch-only.has-before-switch {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
     gap: 8px 16px;
 }
 
-.filter-bar:not(.is-switch-only) > * {
+.filter-bar:not(.is-switch-only) > *,
+.filter-bar.is-switch-only.has-before-switch > * {
     min-width: 0;
 }
 
@@ -28,11 +32,11 @@
 }
 
 /* The open panel: as wide as its chips on one line, at most to the column's right edge, and no
-   taller than the room below it in the window (FilterBar sets both limits), scrolling inside
-   itself. It sits over the page's content, which stays at z-index 2 or below. */
+   taller than the room below it in the window (FilterBar sets both limits, and its top, PANEL_GAP
+   under the button), scrolling inside itself. It sits over the page's content, which stays at
+   z-index 2 or below. */
 .filter-panel {
     position: absolute;
-    top: calc(100% + 6px); /* FilterBar's PANEL_GAP */
     left: 0;
     z-index: 10;
     box-sizing: border-box;
@@ -53,20 +57,6 @@
 /* Closed: its own display would otherwise win over the browser's for the hidden attribute. */
 .filter-panel[hidden] {
     display: none;
-}
-
-/* The switch-only bar with something left of the switch (FilterBar's beforeSwitch: PLAYERS' search
-   box): one line where both fit, their tops in line (the switch's face is as tall as the field
-   beside it; its shadow hangs below), and wrapping where they do not. */
-.filter-bar.is-switch-only.has-before-switch {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 8px 16px;
-}
-
-.filter-bar.is-switch-only.has-before-switch > * {
-    min-width: 0;
 }
 
 .filter-players {
@@ -90,7 +80,7 @@
     margin-right: 4px;
 }
 
-/* Chips, the switch and the phone's line: the lobby's grey buttons (greyButtons.css). */
+/* Chips, the switch and the Players button: the lobby's grey buttons (greyButtons.css). */
 .stats-screen .filter-chip,
 .stats-screen .filter-switch,
 .stats-screen .filter-summary {

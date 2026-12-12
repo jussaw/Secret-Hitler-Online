@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { usePhoneLayout } from "../game/phoneLayout";
 import { compareNames, togglePlayer, type StatsFilter } from "./counting";
 import type { Player } from "./record";
@@ -37,18 +37,23 @@ export const PANEL_GAP = 6;
 /** The room the open panel leaves below it in the window on desktop, in px. */
 export const PANEL_MARGIN = 8;
 
+/** The Players button's edges that place the open desktop panel (a `DOMRect` has them). */
 export interface Edges {
   left: number;
-  top: number;
-  right: number;
   bottom: number;
+}
+
+/** The open desktop panel's largest size, in px. */
+export interface PanelLimits {
+  maxWidth: number;
+  maxHeight: number;
 }
 
 /**
  * The open desktop panel's limits: from the button's left to the column's right, and from under
  * the button to the window's bottom less `PANEL_MARGIN`; never below 0.
  */
-export function panelLimits(button: Edges, columnRight: number, viewHeight: number): { maxWidth: number; maxHeight: number } {
+export function panelLimits(button: Edges, columnRight: number, viewHeight: number): PanelLimits {
   return {
     maxWidth: Math.max(0, columnRight - button.left),
     maxHeight: Math.max(0, viewHeight - (button.bottom + PANEL_GAP) - PANEL_MARGIN),
@@ -70,7 +75,8 @@ function columnRight(): number {
 
 const viewHeight = () => document.documentElement.clientHeight || window.innerHeight;
 
-type Limits = { maxWidth: number; maxHeight: number };
+/** The open panel's place under the button, which only the desktop's absolute panel reads. */
+const PANEL_TOP = `calc(100% + ${PANEL_GAP}px)`;
 
 /**
  * The filter at the top of the stats: the Players dropdown, a chip per player in its panel (on by
@@ -80,8 +86,9 @@ type Limits = { maxWidth: number; maxHeight: number };
  * windows the button reads "Players: 7 of 10" with the switch beside it and its panel drops over
  * the page; on phones it is one line that also says the switch, which is in its panel below it.
  * The panel stays open while chips are pressed and closes on the button, on Escape or on a press
- * outside the bar. Without the chips, the switch stands alone in its bar, after `beforeSwitch`
- * when there is one.
+ * outside the bar, or when the keyboard's focus moves to something outside the bar, which the
+ * desktop panel may lie over. Without the chips, the switch stands alone in its bar, after
+ * `beforeSwitch` when there is one.
  */
 export function FilterBar({
   players,
@@ -93,24 +100,35 @@ export function FilterBar({
 }: FilterBarProps): JSX.Element {
   const phone = usePhoneLayout();
   const [open, setOpenState] = useState(false);
-  const [limits, setLimits] = useState<Limits | null>(null);
+  const [limits, setLimits] = useState<PanelLimits | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const labelId = useId();
 
-  // The latest `onOpenChange`, so the listeners below need not be added again for a new one.
+  // The latest `onOpenChange`, so the listeners below need not be added again for a new one, and
+  // whether the panel is open, for the unmount below.
   const openChange = useRef(onOpenChange);
+  const isOpen = useRef(false);
   useLayoutEffect(() => {
     openChange.current = onOpenChange;
   });
   const setOpen = useCallback((next: boolean) => {
     setOpenState(next);
+    isOpen.current = next;
     openChange.current?.(next);
   }, []);
+  // A bar that goes while open (a page with no filter, say) says it closed.
+  useEffect(
+    () => () => {
+      if (isOpen.current) openChange.current?.(false);
+    },
+    []
+  );
 
-  // While open: Escape anywhere closes it and puts the focus on the button, and so does a press
-  // outside the bar (a click, so a finger that lands on the page to scroll it closes nothing).
+  // While open: Escape anywhere closes it and puts the focus on the button (unless something else
+  // took that Escape, such as a chart clearing its details), and so does a press outside the bar (a
+  // click, so a finger that lands on the page to scroll it closes nothing).
   useEffect(() => {
     if (!open) return undefined;
     const onClick = (event: MouseEvent) => {
@@ -118,7 +136,7 @@ export function FilterBar({
       if (bar && event.target instanceof Node && !bar.contains(event.target)) setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       setOpen(false);
       buttonRef.current?.focus();
     };
@@ -152,6 +170,14 @@ export function FilterBar({
     };
   }, [open, phone]);
 
+  // The keyboard's focus moving to something outside the bar closes it, as the desktop panel may
+  // lie over what it lands on; a blur with nothing new focused (the window left, or Safari's press
+  // on a chip, which takes no focus) closes nothing.
+  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget;
+    if (open && next instanceof Node && !event.currentTarget.contains(next)) setOpen(false);
+  };
+
   const all = players.map((player) => player.number);
   const sorted = [...players].sort((a, b) => compareNames(a.name, b.name) || a.number - b.number);
 
@@ -177,7 +203,7 @@ export function FilterBar({
     );
   }
   return (
-    <div className="filter-bar" ref={barRef}>
+    <div className="filter-bar" ref={barRef} onBlur={onBlur}>
       <div className="filter-dropdown">
         <button
           ref={buttonRef}
@@ -190,7 +216,7 @@ export function FilterBar({
           <span className="filter-summary-text">{phone ? filterSummary(players, filter) : playersSummary(players, filter)}</span>
           <ChevronDown className="filter-summary-chevron" aria-hidden="true" />
         </button>
-        <div id={panelId} className="filter-panel" hidden={!open} style={limits ?? undefined}>
+        <div id={panelId} className="filter-panel" hidden={!open} style={{ top: PANEL_TOP, ...limits }}>
           <div className="filter-players" role="group" aria-labelledby={labelId}>
             <span className="filter-label" id={labelId}>
               Players

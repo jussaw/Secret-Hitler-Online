@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PHONE_LAYOUT_QUERY } from "../game/phoneLayout";
+import { clearFakeLayout, fakeLayout } from "../game/testPhoneLayout";
 import type { StatsFilter } from "./counting";
-import { FilterBar, filterSummary, panelLimits, playersSummary } from "./FilterBar";
+import { FilterBar, filterSummary, PANEL_GAP, panelLimits, playersSummary } from "./FilterBar";
 import type { Player } from "./record";
 
 const players: Player[] = [
@@ -22,31 +22,9 @@ const panel = (container: HTMLElement) => container.querySelector<HTMLElement>("
 /** Opens the panel with the Players button, as a reader does before pressing a chip. */
 const openPanel = () => fireEvent.click(playersButton());
 
-/**
- * Stubs `matchMedia` so the game's phone-only query matches when `phone` is true (jsdom has no
- * `matchMedia`, which `usePhoneLayout` reads as the desktop layout), and returns a function that
- * flips the layout as a window crossing the query would. Installed before the render.
- */
-function fakeLayout(phone: boolean): (next: boolean) => void {
-  const listeners = new Set<() => void>();
-  let matches = phone;
-  window.matchMedia = ((media: string) => ({
-    media,
-    get matches() {
-      return media === PHONE_LAYOUT_QUERY && matches;
-    },
-    addEventListener: (_: string, listener: () => void) => listeners.add(listener),
-    removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
-  })) as unknown as typeof window.matchMedia;
-  return (next) =>
-    act(() => {
-      matches = next;
-      listeners.forEach((listener) => listener());
-    });
-}
-
+// Without fakeLayout, jsdom has no matchMedia, which usePhoneLayout reads as the desktop layout.
 afterEach(() => {
-  delete (window as { matchMedia?: unknown }).matchMedia;
+  clearFakeLayout();
   document.querySelectorAll(".stats-main").forEach((element) => element.remove());
   vi.restoreAllMocks();
 });
@@ -244,18 +222,58 @@ describe("FilterBar", () => {
     expect(panel(container)).toBeVisible();
   });
 
-  it("theFocusLeavingClosesNothing", () => {
-    // Safari's pressed buttons take no focus, so a press on a chip blurs the button.
+  it("aBlurWithNothingFocusedClosesNothing", () => {
+    // Safari's pressed buttons take no focus, so a press on a chip blurs the button; so does the
+    // window losing the focus.
+    const { container } = render(<FilterBar players={players} filter={everyone} onChange={() => undefined} />);
+    openPanel();
+    fireEvent.focusOut(playersButton(), { relatedTarget: null });
+    expect(panel(container)).toBeVisible();
+    fireEvent.focusOut(chip("ann"), { relatedTarget: cpuSwitch() });
+    expect(panel(container)).toBeVisible();
+  });
+
+  it("theFocusMovingOutsideClosesIt", () => {
+    // The desktop panel may lie over what the keyboard's focus lands on next, such as the tab row.
+    const onOpenChange = vi.fn();
     const { container } = render(
       <div>
-        <FilterBar players={players} filter={everyone} onChange={() => undefined} />
+        <FilterBar players={players} filter={everyone} onChange={() => undefined} onOpenChange={onOpenChange} />
         <button type="button">Outside</button>
       </div>
     );
     openPanel();
-    fireEvent.focusOut(chip("ann"), { relatedTarget: screen.getByRole("button", { name: "Outside" }) });
-    fireEvent.focusOut(playersButton(), { relatedTarget: null });
+    fireEvent.focusOut(cpuSwitch(), { relatedTarget: screen.getByRole("button", { name: "Outside" }) });
+    expect(panel(container)).not.toBeVisible();
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("anEscapeTakenElsewhereClosesNothing", () => {
+    // A chart clears its details on Escape and says so with preventDefault.
+    const { container } = render(
+      <div>
+        <FilterBar players={players} filter={everyone} onChange={() => undefined} />
+        <div role="group" aria-label="Chart" tabIndex={0} onKeyDown={(event) => event.key === "Escape" && event.preventDefault()} />
+      </div>
+    );
+    openPanel();
+    const chart = screen.getByRole("group", { name: "Chart" });
+    fireEvent.keyDown(chart, { key: "Escape" });
     expect(panel(container)).toBeVisible();
+    expect(document.activeElement).not.toBe(playersButton());
+  });
+
+  it("aBarThatGoesWhileOpenSaysItClosed", () => {
+    const onOpenChange = vi.fn();
+    const { unmount } = render(<FilterBar players={players} filter={everyone} onChange={() => undefined} onOpenChange={onOpenChange} />);
+    openPanel();
+    unmount();
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+    expect(onOpenChange).toHaveBeenCalledTimes(2);
+    // Closed, it says nothing more.
+    const closed = vi.fn();
+    render(<FilterBar players={players} filter={everyone} onChange={() => undefined} onOpenChange={closed} />).unmount();
+    expect(closed).not.toHaveBeenCalled();
   });
 
   it("onOpenChangeFollowsTheState", () => {
@@ -282,7 +300,7 @@ describe("FilterBar", () => {
   });
 
   it("panelLimitsFitsTheRoom", () => {
-    const button = { left: 100, top: 50, right: 260, bottom: 90 };
+    const button = { left: 100, bottom: 90 };
     expect(panelLimits(button, 1084, 720)).toEqual({ maxWidth: 984, maxHeight: 616 });
     expect(panelLimits(button, 50, 720).maxWidth).toBe(0);
     expect(panelLimits(button, 1084, 60).maxHeight).toBe(0);
@@ -295,6 +313,7 @@ describe("FilterBar", () => {
       { left: 100, top: 50, right: 260, bottom: 90, x: 100, y: 50, width: 160, height: 40 } as DOMRect
     );
     openPanel();
+    expect(panel(container).style.top).toBe(`calc(100% + ${PANEL_GAP}px)`);
     expect(panel(container).style.maxWidth).toBe("908px");
     expect(panel(container).style.maxHeight).toBe("664px");
     // The page's column, where there is one: its right edge less its right padding.

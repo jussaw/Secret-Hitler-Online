@@ -2,9 +2,9 @@ import { act, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiscordAccount } from "../discord/discord";
 import LobbyRoster from "../lobby/LobbyRoster";
-import { PHONE_LAYOUT_QUERY } from "./phoneLayout";
 import PlayerRoster from "./PlayerRoster";
 import { makeGameState } from "./testGameState";
+import { clearFakeLayout, fakeLayout } from "./testPhoneLayout";
 import { DISCORD_CLOSE_DELAY_MS } from "./useRosterDiscord";
 
 /** The Discord account each person is shown with, by the name the roster shows. */
@@ -20,33 +20,10 @@ const PEOPLE = ["Ann", "Bob", "Cat"]; // Ann hosts; Cat is a test account: no Di
 const mouse = { pointerType: "mouse" };
 const touch = { pointerType: "touch" };
 
-/**
- * The window's media queries, which jsdom lacks: the phones' compact rows' matches `phone`, and
- * any other query nothing. Gives a function that changes it, as resizing the window across the
- * query would.
- */
-function fakeLayout(phone: boolean): (next: boolean) => void {
-  const listeners = new Set<() => void>();
-  let matches = phone;
-  window.matchMedia = ((media: string) => ({
-    media,
-    get matches() {
-      return media === PHONE_LAYOUT_QUERY && matches;
-    },
-    addEventListener: (_: string, listener: () => void) => listeners.add(listener),
-    removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
-  })) as unknown as typeof window.matchMedia;
-  return (next) =>
-    act(() => {
-      matches = next;
-      listeners.forEach((listener) => listener());
-    });
-}
-
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   vi.useRealTimers();
-  delete (window as { matchMedia?: unknown }).matchMedia;
+  clearFakeLayout();
 });
 
 function renderLobby(discord: Record<string, DiscordAccount> = DISCORD) {
