@@ -30,9 +30,10 @@ The spec settles what players see; these settle what it leaves to the build.
   `usePhoneLayout()` from `src/game/phoneLayout.ts` (a leaf module: `PHONE_LAYOUT_QUERY`, the
   game's phone-only query, followed as the window changes). Without `matchMedia` (jsdom) it is the
   desktop layout. `usePhoneLayout` subscribes once, at mount, and only where `matchMedia` exists,
-  so a unit test that needs the phone layout, or a change of layout, copies
-  `src/game/RosterDiscord.test.tsx`' `fakeLayout(phone)` into `FilterBar.test.tsx`, installed
-  before the render, and flips the layout with the function it returns. The stats chunk may import
+  so a unit test that needs the phone layout, or a change of layout, installs `fakeLayout(phone)`
+  before the render and flips the layout with the function it returns. The review moved
+  `fakeLayout` out of `src/game/RosterDiscord.test.tsx` into `src/game/testPhoneLayout.ts`, with
+  `clearFakeLayout`, which both test files import, rather than copy it. The stats chunk may import
   that leaf module: it imports only React, and nothing of the game's pages.
 - **Markup.** `div.filter-bar` holds `div.filter-dropdown` (the button and the panel) and, on
   desktop and in tall windows, the switch after it. The panel, `div.filter-panel`, is always
@@ -44,15 +45,19 @@ The spec settles what players see; these settle what it leaves to the build.
 - **Words.** `playersSummary(players, filter)` gives "Players: 7 of 10" (people on of people,
   counting only numbers some player has, as `filterSummary` counts); `filterSummary`, the phone
   line, becomes `` `${playersSummary(…)} · Bots ${on|off}` `` and keeps its export and its words.
-- **What closes it: the spec's three, and nothing else.** The button (a second press), Escape
-  anywhere on the page while it is open (a `keydown` listener on `document`; the focus then goes to
-  the button), and a press outside the whole `div.filter-bar`: a `click` on `document` in the
+- **What closes it: the spec's three, and (the review's) the focus moving out.** The button (a
+  second press), Escape anywhere on the page while it is open (a `keydown` listener on
+  `document`; the focus then goes to the button), and a press outside the whole `div.filter-bar`: a `click` on `document` in the
   capture phase whose target is outside it. A `click` and not a `pointerdown`, so a finger landing
   on the page to scroll a phone, which makes no click, never collapses the in-flow phone panel under
   it (#142's list of watchers closes on a `pointerdown` outside, but it hangs over the page and
-  moves nothing as it closes; this panel, on phones, is in the flow). The focus leaving the bar
-  closes nothing (the spec lists no such rule, and Safari's pressed buttons take no focus anyway): a
-  keyboard reader closes it with Escape or the button. Inside the bar nothing closes it: chips, and
+  moves nothing as it closes; this panel, on phones, is in the flow). The review added a fourth,
+  the keyboard's counterpart of a press outside: the focus moving to something outside the bar
+  (a `focusout` whose `relatedTarget` is outside it), since a Tab from the switch lands on the tab
+  row under the open desktop panel; a blur with nothing new focused closes nothing (Safari's
+  pressed buttons take no focus, and the window losing the focus). An Escape another handler took
+  first (`defaultPrevented`, as a chart clearing its details does) closes nothing either, and a
+  bar unmounted while open calls `onOpenChange(false)`. Inside the bar nothing closes it: chips, and
   on desktop the switch beside the button, so a filter change never closes it, whether by a press, a
   chip or back and forward (the bar stays mounted). Read the spec's "a press outside it" as outside
   the filter bar.
@@ -72,7 +77,8 @@ The spec settles what players see; these settle what it leaves to the build.
   hidden; overflow-y: auto; overscroll-behavior: contain`: `hidden` and not `auto` sideways, so
   `statsPageProblems` excuses nothing inside it). Its chips wrap. In the phone layout no inline
   limit is set (the state is cleared), so the in-flow panel is as tall as its chips. `PANEL_GAP` is
-  6 and `PANEL_MARGIN` 8, exported.
+  6 and `PANEL_MARGIN` 8, exported; the panel's `top` is inline, from `PANEL_GAP`, so the gap is
+  written once (the review's).
 - **The desktop panel's look.** `--backgroundDark`, `border-radius: 0.6em`, padding 8px 12px, the
   shadow `0 6px 16px rgba(0, 0, 0, 0.4)`, `z-index: 10` (above the page's content, which stays at 2
   or below; in Phase 29C-B the bar's own stacking context lifts it over the page as a whole). The
@@ -88,9 +94,9 @@ The spec settles what players see; these settle what it leaves to the build.
 - **The tests that read the chips outside `FilterBar`.** `src/stats/TabsPage.test.tsx` and
   `frontend/e2e/stats-overview.spec.ts` press chips without opening the panel on desktop; this
   phase opens it there first and changes nothing else in them. In `e2e/stats-overview.spec.ts`
-  only its `openPanel` helper's phone-only early return goes; `phoneLayout` and `PHONE_ONLY`, which
-  it then no longer uses, stay as they are (the e2e config has no `noUnusedLocals`), so the edit
-  stays one line inside a file issue #144 rewrote.
+  its `openPanel` helper's phone-only early return goes, and with it `phoneLayout` and
+  `PHONE_ONLY`, which nothing then uses: they were to stay, to keep the edit one line inside a
+  file issue #144 rewrote, but #144 merged before this phase's tests were written.
 - **Screenshots:** against `bigStatsData()` (ten twelve-character names) at `/stats`, the clock an
   hour after its last game, viewport shots at 1600x900 (`desktop`) and 412x915 (`phone-412`):
   `top` (the page as it opens) and `open` (after pressing the Players button; on `development`'s
@@ -141,8 +147,8 @@ The spec settles what players see; these settle what it leaves to the build.
 
 1. **Safari's press on a chip** takes no focus and blurs the button: the panel must stay open,
    and so must a finger that lands outside the bar to scroll a phone. Task 2
-   (`theFocusLeavingClosesNothing`, `aPointerdownOutsideClosesNothing`) and Task 3 (the phone
-   drag).
+   (`aBlurWithNothingFocusedClosesNothing`, `aPointerdownOutsideClosesNothing`) and Task 3 (the
+   phone drag).
 2. **A chip pressed in the open panel changes the address**, which renders `FilterBar` again with
    the new filter: the panel stays open and the chips show the new filter. Task 2
    (`aFilterChangeClosesNothing`) and Task 3 (the e2e address test).
@@ -215,9 +221,10 @@ The spec settles what players see; these settle what it leaves to the build.
   export function filterSummary(players: Player[], filter: StatsFilter): string;   // "Players: 7 of 8 · Bots off", as today
   export const PANEL_GAP = 6;
   export const PANEL_MARGIN = 8;
-  export interface Edges { left: number; top: number; right: number; bottom: number }
+  export interface Edges { left: number; bottom: number }  // the review narrowed it to what panelLimits reads
+  export interface PanelLimits { maxWidth: number; maxHeight: number }
   /** The open desktop panel's limits: from the button's left to the column's right, and from under the button to the window's bottom less PANEL_MARGIN; never below 0. */
-  export function panelLimits(button: Edges, columnRight: number, viewHeight: number): { maxWidth: number; maxHeight: number };
+  export function panelLimits(button: Edges, columnRight: number, viewHeight: number): PanelLimits;
   export function FilterBar(props: FilterBarProps): JSX.Element;
   ```
   `panelLimits` gives `maxWidth = columnRight − button.left` and `maxHeight = viewHeight −
@@ -240,7 +247,10 @@ The spec settles what players see; these settle what it leaves to the build.
   it("escapeClosesItFromAnywhere")            // open, fire keyDown Escape on document.body: closed, document.activeElement is the button
   it("aPressOutsideClosesIt")                 // open, click on a sibling of the bar: closed; reopened, click on a chip: still open
   it("aPointerdownOutsideClosesNothing")      // open, pointerDown on a sibling of the bar with no click after it (a finger starting a scroll): still open
-  it("theFocusLeavingClosesNothing")          // open, focusOut from a chip with relatedTarget an outside button, and from the button with relatedTarget null: still open
+  it("aBlurWithNothingFocusedClosesNothing")  // open, focusOut from the button with relatedTarget null, and from a chip to the switch: still open (the review's, in place of theFocusLeavingClosesNothing)
+  it("theFocusMovingOutsideClosesIt")         // open, focusOut from the switch with relatedTarget an outside button: closed, onOpenChange(false) (the review's)
+  it("anEscapeTakenElsewhereClosesNothing")   // open, Escape on an element whose handler calls preventDefault: still open, the focus not moved (the review's)
+  it("aBarThatGoesWhileOpenSaysItClosed")     // open, unmount: onOpenChange(false); unmounted closed: never called (the review's)
   it("onOpenChangeFollowsTheState")           // called with true on open, false on Escape; never on mount
   it("theLayoutChangeMovesTheSwitch")         // open on desktop, then the stub flips to phone and fires "change": still open, exactly one switch, now inside the panel
   it("panelLimitsFitsTheRoom")                // panelLimits({left:100, top:50, right:260, bottom:90}, 1084, 720) → { maxWidth: 984, maxHeight: 616 }; a column right of 50 → maxWidth 0
@@ -292,6 +302,9 @@ The spec settles what players see; these settle what it leaves to the build.
     `clientWidth`, bottom ≤ `clientHeight` + 0.5 where the phone-only query does not match); where
     it does not match, its left equal to the button's (±0.5px) and its right edge at most
     `.stats-main`'s content box's right + 0.5; and every chip's left and right inside the panel's.
+    The review added, where the phone-only query does not match: the tab row's top the same with
+    the panel open as closed (it lies over the page), its top `PANEL_GAP` under the button and its
+    bottom at most the window's height less `PANEL_MARGIN`.
   - `a long list scrolls inside the panel` (`desktop` and `firefox`, at 1280x720 and 820x1180):
     `bigStatsData()` with its seats spread over 60 players, `WWWWWWWWWW01` to `WWWWWWWWWW60`, each
     in at least one counted game (built in the test by renumbering seats round-robin): open, the
@@ -304,31 +317,39 @@ The spec settles what players see; these settle what it leaves to the build.
     `SMALL`'s three; and where the phone-only query does not match, the button and the switch on
     one line (tops within 1px).
   - `the switch-only bars do not change`: at every `statsSizesFor` size, PLAYERS' (`/players`) and
-    the busiest player's page's `.filter-bar` box, its switch's box and PLAYERS' search box are
+    a player's page's `.filter-bar` box, its switch's box and PLAYERS' search box are
     the boxes `development` draws, kept as literals in the test from Task 1, Step 3's recording,
-    each to ±0.5px.
+    each to ±0.5px. As built (the review's): the height of the bar's content box and the places in
+    it, by layout, and the bar's place and padding in the column only while the bar is in it, as
+    29A moves these bars into its band; neither the switch's width nor the desktop search box's
+    height, which each browser's text sets (Firefox's search box is 32px, Chromium's 30.8px); and
+    player 1's page, as every player's page draws the same bar.
   - `the filter and the CPU toggle change the address` as today, plus: after the chip press the
     panel is still open (`toBeVisible`), and after `page.goBack()` too.
   - `the Players dropdown opens and closes`, in place of `phones fold the filter into one line`,
-    at the project's own viewport (and `NARROW_PHONE` in `phone-360`): the button reads
+    at every `statsSizesFor` size (the review's: first at the project's own viewport, and
+    `NARROW_PHONE` in `phone-360`): the button reads
     `/^Players: \d+ of \d+$/` where the phone-only query does not match and `/^Players: \d+ of \d+ ·
     Bots (off|on)$/` where it does; the group is hidden until the button is pressed; the switch is
     visible while closed except on phones, where it shows once the panel is open; a chip press
     keeps the panel open; Escape closes it and the button is focused; reopened, a click on the
-    region "At a glance" closes it. In the phone projects, reopened, a finger drag that starts
+    region "At a glance" closes it; reopened, a Tab from the switch reaches the tab row and closes
+    it (the review's). In the phone projects, reopened, a finger drag that starts
     outside the bar (Playwright's `touchscreen` only taps, so send `Input.dispatchTouchEvent`'s
     `touchStart`, `touchMove` steps and `touchEnd` through a CDP session) scrolls the page and
-    leaves the panel open. In `desktop` and `firefox`, the same page at 412x915 reads the phone
-    line.
+    leaves the panel open. (Its sizes cover the phone line in `desktop` and `firefox`, which a
+    412x915 check of its own did before the review.)
   - `every flex and grid child with text can shrink` and `the grey controls share one look` open
     the panel at every size first. In the second, the button's face at rest is `#6e655e` at every
     size; the keyboard part starts from the switch (focused with `focus()`) and `Shift+Tab`
     reaches the last chip "Cy" with the panel open (on desktop the panel sits before the switch
     in the bar). Where the test pressed the folded line closed before pressing the Bo chip, it now
     presses `Escape`, checks the panel is closed and the button focused, and opens it again with
-    the button before the Bo chip.
-  In `stats-overview.spec.ts`, its `openPanel` helper drops its phone-only early return, and
-  nothing else in the file changes (Decisions).
+    the button before the Bo chip. As built (the review's): the Tab from the switch to the tab
+    row has closed the panel by then, so it checks the panel is closed and opens it again with
+    the button; the dropdown's own test presses Escape.
+  In `stats-overview.spec.ts`, its `openPanel` helper drops its phone-only early return, and with
+  it the helpers nothing else used (Decisions).
 - [ ] **Step 2: Run** `cd frontend && E2E_PORT=<port> npm run e2e -- --project=desktop
   --project=phone-360 --project=phone-412 e2e/stats-engine.spec.ts e2e/stats-overview.spec.ts`.
   Expected: PASS. Then every stats spec in those three projects (`e2e/stats-`). Expected: PASS.
