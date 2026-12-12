@@ -6,7 +6,11 @@ import {
   parseRoute,
   resetNavigationForTests,
   routePath,
+  savedScrollPlace,
+  saveScrollPlace,
   SCROLL_STATE_KEY,
+  sectionHeadingId,
+  sectionId,
   TAB_IDS,
   useLocation,
   type StatsRoute,
@@ -163,6 +167,31 @@ describe("navigate and useLocation", () => {
     act(() => navigate(location.pathname + location.search));
     expect(replace).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe("the scroll place and the sections' ids", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    history.replaceState(null, "", "/stats");
+  });
+
+  it("savesAndReadsThePlaceKeepingTheRestOfTheState", () => {
+    history.replaceState({ kept: "yes" }, "", "/stats");
+    expect(savedScrollPlace(), "none yet").toBeNull();
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(321);
+    saveScrollPlace();
+    expect(history.state).toEqual({ kept: "yes", [SCROLL_STATE_KEY]: 321 });
+    expect(savedScrollPlace()).toBe(321);
+    for (const state of [null, "a string", { [SCROLL_STATE_KEY]: "12" }, { [SCROLL_STATE_KEY]: Number.NaN }]) {
+      history.replaceState(state, "", "/stats");
+      expect(savedScrollPlace(), JSON.stringify(state)).toBeNull();
+    }
+  });
+
+  it("namesEachSectionAndItsHeading", () => {
+    expect(TAB_IDS.map(sectionId)).toEqual(TAB_IDS.map((tab) => `stats-${tab}`));
+    expect(sectionHeadingId("votes")).toBe("stats-votes-heading");
   });
 });
 

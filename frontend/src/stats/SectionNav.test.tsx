@@ -124,6 +124,20 @@ describe("SectionNav", () => {
     }
   });
 
+  it("tellsThePageWhenTheLatestPressHasEnded", () => {
+    const onPressEnd = vi.fn();
+    render(<SectionNav lit="overview" search="" onPress={() => undefined} onPressEnd={onPressEnd} />);
+    const scrollEnd = () => fireEvent(document, new Event("scrollend", { bubbles: true }));
+    fireEvent.click(within(nav()).getByRole("link", { name: "RIVALS" }));
+    // A second press before the first's scroll ends: only its end is told.
+    fireEvent.click(within(nav()).getByRole("link", { name: "RECORDS" }));
+    expect(onPressEnd).not.toHaveBeenCalled();
+    scrollEnd();
+    expect(onPressEnd).toHaveBeenCalledTimes(1);
+    scrollEnd();
+    expect(onPressEnd, "once a press").toHaveBeenCalledTimes(1);
+  });
+
   it("aModifiedClickIsTheBrowsers", () => {
     const onPress = vi.fn();
     render(<SectionNav lit="overview" search="" onPress={onPress} />);

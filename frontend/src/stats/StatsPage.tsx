@@ -3,28 +3,34 @@ import { HOLD_QUIET_MS } from "../pinned/useSlideAway";
 import { filterSearch } from "./counting";
 import { FilterBar } from "./FilterBar";
 import { PinnedBar } from "./PinnedBar";
-import { followPressScroll } from "./pressScroll";
-import { lastNavigation, navigate, routePath, SCROLL_STATE_KEY, useLocation, type PageProps, type TabId } from "./routes";
+import {
+  lastNavigation,
+  navigate,
+  routePath,
+  savedScrollPlace,
+  saveScrollPlace,
+  sectionHeadingId,
+  sectionId,
+  useLocation,
+  type PageProps,
+  type TabId,
+} from "./routes";
 import { litSection, SectionNav, type SectionTop } from "./SectionNav";
 import { TitleLevelContext } from "./StatCard";
 import { TABS, type StatsTab } from "./tabs/tabs";
 import { useStats, type StatsContext } from "./useStats";
 import "./StatsPage.css";
 
-/** A section's element (`section#stats-<id>`) and its heading's. */
-const sectionId = (id: TabId) => `stats-${id}`;
-const headingId = (id: TabId) => `stats-${id}-heading`;
-
 /**
  * One section of the stats page: a region named by its heading, the section's name in words
  * (`TABS`' `heading`), then its tab's cards. Drawn again only for a new tab or new stats, so the
  * bar's own changes (a press, an open panel) draw no section.
  */
-export const StatsSection = memo(function StatsSection({ tab, stats }: { tab: StatsTab; stats: StatsContext }) {
+const StatsSection = memo(function StatsSection({ tab, stats }: { tab: StatsTab; stats: StatsContext }) {
   const Tab = tab.Component;
   return (
-    <section id={sectionId(tab.id)} className="stats-section" aria-labelledby={headingId(tab.id)}>
-      <h2 id={headingId(tab.id)} className="stats-section-heading">
+    <section id={sectionId(tab.id)} className="stats-section" aria-labelledby={sectionHeadingId(tab.id)}>
+      <h2 id={sectionHeadingId(tab.id)} className="stats-section-heading">
         {tab.heading}
       </h2>
       <Tab stats={stats} />
@@ -35,25 +41,10 @@ export const StatsSection = memo(function StatsSection({ tab, stats }: { tab: St
 /** Where the page lands: a section's heading under the bar, or a place the reader left. */
 type Landing = { section: TabId } | { y: number };
 
-/** The place an entry was left at (`SCROLL_STATE_KEY` in its state), or null. */
-function savedPlace(): number | null {
-  const state: unknown = window.history.state;
-  if (state === null || typeof state !== "object") return null;
-  const y = (state as Record<string, unknown>)[SCROLL_STATE_KEY];
-  return typeof y === "number" && Number.isFinite(y) ? y : null;
-}
-
-/** Writes the window's `scrollY` in the current entry's state, keeping the rest of it. */
-function savePlace(): void {
-  const state: unknown = window.history.state;
-  const kept = state !== null && typeof state === "object" ? state : {};
-  window.history.replaceState({ ...kept, [SCROLL_STATE_KEY]: window.scrollY }, "");
-}
-
 /** Goes to `landing` at once. */
 function goTo(landing: Landing): void {
   if ("y" in landing) window.scrollTo(0, landing.y);
-  else document.getElementById(headingId(landing.section))?.scrollIntoView({ block: "start", behavior: "auto" });
+  else document.getElementById(sectionHeadingId(landing.section))?.scrollIntoView({ block: "start", behavior: "auto" });
 }
 
 /** The pinned top's height (`--pinned-top`, which `usePinnedTop` sets on the root), 0 without it. */
@@ -77,13 +68,50 @@ function sectionOnScreen(): TabId {
 const READER_MOVES = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
 
 /**
+ * Keeps the place fresh: the window's `scrollY` written in the current entry (`saveScrollPlace`)
+ * once the scroll has been still for `HOLD_QUIET_MS` (one write a pause), at once when the page is
+ * left for another document, and forgotten when back or forward has made another entry the
+ * current one.
+ */
+function useFreshPlace(): void {
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const stop = () => {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    };
+    const onScroll = () => {
+      stop();
+      timer = setTimeout(() => {
+        timer = null;
+        saveScrollPlace();
+      }, HOLD_QUIET_MS);
+    };
+    const onLeave = () => {
+      if (timer === null) return;
+      stop();
+      saveScrollPlace();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("popstate", stop);
+    window.addEventListener("pagehide", onLeave);
+    return () => {
+      stop();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("popstate", stop);
+      window.removeEventListener("pagehide", onLeave);
+    };
+  }, []);
+}
+
+/**
  * The stats' home, `/stats` and `/stats/<tab>`: every tab as a section of one page, in `TABS`'
  * order, under a pinned bar (`PinnedBar`) of the filter, which lives in the address, and the
  * section buttons (`SectionNav`), which carry it. Around the sections the card titles are `h4`
  * (`TitleLevelContext`), under each tab's `h3` groups and the sections' `h2` headings.
  *
  * - A press of a section's button lights it at once and keeps it lit until the scroll it makes
- *   has ended (`followPressScroll`), puts its address in the history (`navigate`, leaving the
+ *   has ended (`SectionNav`'s `onPressEnd`), puts its address in the history (`navigate`, leaving the
  *   scroll to the page) and scrolls its heading to just under the bar (OVERVIEW to the top),
  *   smoothly unless the reader asks for less motion.
  * - Otherwise the lit button is the section on screen (`litSection`), followed as the page
@@ -105,41 +133,41 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
   const [panelOpen, setPanelOpen] = useState(false);
   const routed: TabId = route.page === "tab" ? route.tab : "overview";
   const [lit, setLit] = useState<TabId>(routed);
-  const drawn = stats !== null;
+  const hasStats = stats !== null;
 
-  // A press's hold: its button stays lit until the scroll it made has ended (`followPressScroll`;
-  // the follower's stop while it lasts, else null).
-  const hold = useRef<(() => void) | null>(null);
+  // Whether a press's scroll is under way: its button stays lit until SectionNav says the scroll
+  // has ended (`onPressEnd`).
+  const pressScrolling = useRef(false);
   // A landing waiting for its frames, its frames' cancel, the count of landings and presses (only
-  // the latest lands again when the fonts come), and whether the reader has moved the page since
-  // the last landing.
+  // the latest lands again when the fonts come), whether the reader has moved the page since the
+  // last landing, and the stop of the listeners that tell.
   const pending = useRef<Landing | null>(null);
   const cancelFrames = useRef<() => void>(() => undefined);
   const landings = useRef(0);
   const moved = useRef(false);
+  const stopWatchingReader = useRef<() => void>(() => undefined);
   // The section and filter the page last decided where to land for, null before the first draw.
   const scrolledFor = useRef<{ routed: TabId; search: string } | null>(null);
   const live = useRef(true);
 
   const updateLit = useCallback(() => {
-    if (hold.current === null) setLit(sectionOnScreen());
+    if (!pressScrolling.current) setLit(sectionOnScreen());
   }, []);
 
   useEffect(() => {
     live.current = true;
     return () => {
       live.current = false;
-      hold.current?.();
-      hold.current = null;
       cancelFrames.current();
+      stopWatchingReader.current();
     };
   }, []);
 
-  // The lit button follows the page, once a frame at most, but through a press's hold.
+  // The lit button follows the page, once a frame at most, but not through a press's scroll.
   useEffect(() => {
     let frame = 0;
     const onMove = () => {
-      if (hold.current !== null) return;
+      if (pressScrolling.current) return;
       if (frame === 0) {
         frame = requestAnimationFrame(() => {
           frame = 0;
@@ -158,40 +186,10 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
 
   // And after each draw (the first, a deferred one, a new filter's).
   useLayoutEffect(() => {
-    if (drawn) updateLit();
+    if (hasStats) updateLit();
   });
 
-  // The place stays fresh: written in the current entry once the scroll has been still a while
-  // (one write a pause), at once when the page is left for another document, and forgotten when
-  // back or forward has made another entry the current one.
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const stop = () => {
-      if (timer !== null) clearTimeout(timer);
-      timer = null;
-    };
-    const onScroll = () => {
-      stop();
-      timer = setTimeout(() => {
-        timer = null;
-        savePlace();
-      }, HOLD_QUIET_MS);
-    };
-    const onLeave = () => {
-      if (timer === null) return;
-      stop();
-      savePlace();
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("popstate", stop);
-    window.addEventListener("pagehide", onLeave);
-    return () => {
-      stop();
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("popstate", stop);
-      window.removeEventListener("pagehide", onLeave);
-    };
-  }, []);
+  useFreshPlace();
 
   /** Lands once two frames have passed, and again when the web fonts come unless the reader moves. */
   const landSoon = useCallback((landing: Landing) => {
@@ -209,10 +207,12 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
           moved.current = true;
         };
         const options = { capture: true, passive: true };
+        stopWatchingReader.current();
         for (const kind of READER_MOVES) window.addEventListener(kind, onMove, options);
         const done = () => {
           for (const kind of READER_MOVES) window.removeEventListener(kind, onMove, options);
         };
+        stopWatchingReader.current = done;
         const fonts = document.fonts?.ready;
         if (!fonts) {
           done();
@@ -237,7 +237,7 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
   const search = stats ? filterSearch(stats.filter) : "";
   const caughtUp = stats !== null && (deferred ?? stats) === stats;
   useLayoutEffect(() => {
-    if (!drawn) return undefined;
+    if (!hasStats) return undefined;
     const before = scrolledFor.current;
     scrolledFor.current = { routed, search };
     if (before === null || before.routed !== routed || before.search !== search) {
@@ -246,14 +246,14 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
       if (before !== null && kind !== "pop") {
         pending.current = null;
       } else {
-        const y = kind === "pop" ? savedPlace() : null;
+        const y = kind === "pop" ? savedScrollPlace() : null;
         pending.current = y !== null ? { y } : routed === "overview" || !newSection ? null : { section: routed };
       }
     }
     // A landing still waiting (for the sections, or StrictMode's second run) is scheduled again.
     if (pending.current !== null && caughtUp) landSoon(pending.current);
     return () => cancelFrames.current();
-  }, [drawn, routed, search, caughtUp, landSoon]);
+  }, [hasStats, routed, search, caughtUp, landSoon]);
 
   const onPress = useCallback(
     (id: TabId) => {
@@ -263,22 +263,20 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
       landings.current += 1;
       moved.current = true;
       setLit(id);
-      hold.current?.();
-      hold.current = followPressScroll(
-        () => undefined,
-        () => {
-          hold.current = null;
-          updateLit();
-        }
-      );
+      pressScrolling.current = true;
       navigate(routePath({ page: "tab", tab: id }) + search, { scroll: "none" });
       const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const behavior: ScrollBehavior = reduced ? "auto" : "smooth";
       if (id === "overview") window.scrollTo({ top: 0, behavior });
-      else document.getElementById(headingId(id))?.scrollIntoView({ block: "start", behavior });
+      else document.getElementById(sectionHeadingId(id))?.scrollIntoView({ block: "start", behavior });
     },
-    [search, updateLit]
+    [search]
   );
+
+  const onPressEnd = useCallback(() => {
+    pressScrolling.current = false;
+    updateLit();
+  }, [updateLit]);
 
   if (!stats) return <></>; // the records are on their way (StatsApp shows them once they come)
   const shown = deferred ?? stats;
@@ -294,7 +292,7 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
               onOpenChange={setPanelOpen}
             />
           </div>
-          <SectionNav lit={lit} search={search} onPress={onPress} />
+          <SectionNav lit={lit} search={search} onPress={onPress} onPressEnd={onPressEnd} />
         </div>
       </PinnedBar>
       <TitleLevelContext.Provider value={4}>

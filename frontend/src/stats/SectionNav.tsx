@@ -2,7 +2,7 @@ import { useEffect, useRef, type MouseEvent } from "react";
 import { followPressScroll } from "./pressScroll";
 import { usePinnedBar } from "./PinnedBar";
 import { routePath, type TabId } from "./routes";
-import StatsLink from "./StatsLink";
+import StatsLink, { isPlainClick } from "./StatsLink";
 import { TABS } from "./tabs/tabs";
 import "./greyButtons.css";
 import "./SectionNav.css";
@@ -14,6 +14,8 @@ export interface SectionNavProps {
   search: string;
   /** A plain press of a section's button: the page scrolls there and puts it in the address. */
   onPress: (id: TabId) => void;
+  /** The end of the scroll the latest press made (`followPressScroll`), when the page's lit rule takes over again. */
+  onPressEnd?: () => void;
 }
 
 /** A shown section and the top of its box in the window, in px. */
@@ -38,20 +40,17 @@ export function litSection(tops: SectionTop[], pinnedTop: number, atEnd: boolean
   return lit;
 }
 
-/** A click the browser keeps: another button, a modifier key (a new tab or window, a download). */
-const isPlainClick = (event: MouseEvent) =>
-  event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
-
 /**
  * The stats page's section buttons, in the pinned bar: a link per section in the button look, to
  * the section's own address carrying the filter (`search`), so a modified or middle click opens
- * that section in a new tab. A plain press is the page's (`onPress`), after holding the bar shown
- * through the scroll it makes (`usePinnedBar`, held again at each move until `followPressScroll`
- * says the scroll has ended). The lit one, the section on screen, has the orange
+ * that section in a new tab (`isPlainClick`). A plain press is the page's (`onPress`), after
+ * holding the bar shown through the scroll it makes (`usePinnedBar`, held again at each move until
+ * `followPressScroll` says the scroll has ended, then `onPressEnd`; a newer press ends the last
+ * one's quietly). The lit one, the section on screen, has the orange
  * face (`aria-current="location"`), the others the grey; when it changes the row, which scrolls
  * sideways on phones, scrolls to show it.
  */
-export function SectionNav({ lit, search, onPress }: SectionNavProps): JSX.Element {
+export function SectionNav({ lit, search, onPress, onPressEnd }: SectionNavProps): JSX.Element {
   const row = useRef<HTMLElement>(null);
   const bar = usePinnedBar();
   // The latest press's follower of its scroll (its stop), which holds the bar through all of it.
@@ -97,6 +96,7 @@ export function SectionNav({ lit, search, onPress }: SectionNavProps): JSX.Eleme
           following.current?.();
           following.current = followPressScroll(bar.hold, () => {
             following.current = null;
+            onPressEnd?.();
           });
           onPress(tab.id);
         };

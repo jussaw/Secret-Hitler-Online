@@ -25,6 +25,12 @@ export type StatsRoute =
  */
 export const TAB_IDS: TabId[] = ["overview", "roles", "votes", "rivals", "endings", "activity", "records"];
 
+/** The id of a tab's section on the stats page (`section#stats-<tab>`), which the browser tests look inside. */
+export const sectionId = (tab: TabId): string => `stats-${tab}`;
+
+/** The id of that section's heading, which a press or a landing scrolls to just under the bar. */
+export const sectionHeadingId = (tab: TabId): string => `stats-${tab}-heading`;
+
 /** The props of every stats page component. */
 export interface PageProps {
   data: StatsData;
@@ -102,6 +108,21 @@ const LOCATION_EVENT = "stats-location";
  */
 export const SCROLL_STATE_KEY = "statsScrollY";
 
+/** The place the current entry was left at (`SCROLL_STATE_KEY` in its state), or null for none. */
+export function savedScrollPlace(): number | null {
+  const state: unknown = window.history.state;
+  if (state === null || typeof state !== "object") return null;
+  const y = (state as Record<string, unknown>)[SCROLL_STATE_KEY];
+  return typeof y === "number" && Number.isFinite(y) ? y : null;
+}
+
+/** Writes the window's `scrollY` in the current entry's state (`SCROLL_STATE_KEY`), keeping the rest of it. */
+export function saveScrollPlace(): void {
+  const state: unknown = window.history.state;
+  const kept = state !== null && typeof state === "object" ? state : {};
+  window.history.replaceState({ ...kept, [SCROLL_STATE_KEY]: window.scrollY }, "");
+}
+
 /** How the page came to its address: a load or reload, `navigate`, or back or forward. */
 export type NavigationKind = "load" | "push" | "pop";
 
@@ -146,14 +167,12 @@ export interface NavigateOptions {
  * page is at), then the scroll back to the top for a new page, unless `options.scroll` is
  * `"none"` (the stats page's section buttons, which scroll the page themselves). A change of the
  * search alone, such as a filter, keeps the scroll position. Before it pushes, it saves the
- * window's `scrollY` in the entry it leaves (`SCROLL_STATE_KEY`), keeping the rest of its state.
+ * window's `scrollY` in the entry it leaves (`saveScrollPlace`).
  */
 export function navigate(pathAndSearch: string, options: NavigateOptions = {}): void {
   const before = window.location.pathname;
   if (pathAndSearch === before + window.location.search) return;
-  const state: unknown = window.history.state;
-  const kept = state !== null && typeof state === "object" ? state : {};
-  window.history.replaceState({ ...kept, [SCROLL_STATE_KEY]: window.scrollY }, "");
+  saveScrollPlace();
   window.history.pushState(null, "", pathAndSearch);
   navigation = "push";
   window.dispatchEvent(new Event(LOCATION_EVENT));

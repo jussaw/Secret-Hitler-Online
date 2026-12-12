@@ -191,6 +191,22 @@ describe("StatsPage", () => {
     expect(window.scrollTo).not.toHaveBeenCalled();
   });
 
+  it("aPressHoldsItsButtonUntilItsScrollEnds", () => {
+    openAt("/stats");
+    // ACTIVITY on screen once the scroll is done, and on the way there.
+    placeSections({ overview: -3000, roles: -2000, votes: -1000, rivals: -500, endings: -200, activity: 0 });
+    fireEvent.click(button("VOTES & POWERS"));
+    fireEvent.scroll(window);
+    frames(1);
+    expect(litLabels(), "held through the scroll").toEqual(["VOTES & POWERS"]);
+    // A phone's row of buttons ending its own sideways scroll is not the page's end.
+    fireEvent(nav().getByRole("link", { name: "RECORDS" }).parentElement!, new Event("scrollend"));
+    frames(1);
+    expect(litLabels(), "held past the row's scroll").toEqual(["VOTES & POWERS"]);
+    fireEvent(document, new Event("scrollend", { bubbles: true }));
+    expect(litLabels(), "the lit rule once the scroll ends").toEqual(["ACTIVITY"]);
+  });
+
   it("overviewsPressGoesToTheTop", () => {
     openAt("/stats/endings");
     frames(2);
