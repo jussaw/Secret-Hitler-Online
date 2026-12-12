@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { LineChart, SERIES_COLORS, type LineSeries } from "../charts/LineChart";
 import { MIN_GAMES, nameOf, type Rate } from "../counting";
 import { ELO_START, PROVISIONAL_GAMES } from "../elo";
@@ -34,6 +34,15 @@ function GameResult({ record }: { record: GameRecord }): JSX.Element {
       <span className={roleClass(record.winner)}>{winners}</span>
       {label.slice(winners.length)}
     </>
+  );
+}
+
+/** A part of the tab under its heading: the heading over its grid or card. */
+function Section({ title, children }: { title: string; children: ReactNode }): JSX.Element {
+  return (
+    <StatGroup heading={title} className="overview-group" headingClassName="overview-heading">
+      {children}
+    </StatGroup>
   );
 }
 
@@ -142,7 +151,7 @@ export function OverviewTab(props: { stats: StatsContext; now?: number; timeZone
         </StatCard>
       </StatGroup>
 
-      <StatGroup heading="Ratings" className="overview-group" headingClassName="overview-heading">
+      <Section title="Ratings">
         <div className="overview-grid overview-ratings">
           <StatCard
             title="Power ranking"
@@ -166,9 +175,9 @@ export function OverviewTab(props: { stats: StatsContext; now?: number; timeZone
             />
           </StatCard>
         </div>
-      </StatGroup>
+      </Section>
 
-      <StatGroup heading="Headline" className="overview-group" headingClassName="overview-heading">
+      <Section title="Headline">
         <div className="overview-grid overview-headline">
           <StatCard title="Games played" definition="Counted games each player played." empty={headline.games.length === 0}>
             <RankedTable rows={headline.games} format={showNumber} names={names} valueHead="Games" sortValue={countFigure} />
@@ -211,9 +220,9 @@ export function OverviewTab(props: { stats: StatsContext; now?: number; timeZone
             </p>
           </StatCard>
         </div>
-      </StatGroup>
+      </Section>
 
-      <StatGroup heading="Games" className="overview-group" headingClassName="overview-heading">
+      <Section title="Games">
         <StatCard
           title="Latest games"
           definition="The ten most recent counted games."
@@ -232,7 +241,7 @@ export function OverviewTab(props: { stats: StatsContext; now?: number; timeZone
             ))}
           </ul>
         </StatCard>
-      </StatGroup>
+      </Section>
     </div>
   );
 }

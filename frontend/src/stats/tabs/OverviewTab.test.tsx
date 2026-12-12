@@ -6,6 +6,7 @@ import type { StatsData } from "../record";
 import { NO_GAMES } from "../StatCard";
 import { computeOverview } from "../overview";
 import { formatShortDate } from "../players/playerText";
+import { cardTitlesIn } from "../testGroups";
 import { overviewFixture } from "../testOverview";
 import { buildStats } from "../useStats";
 import { OverviewTab } from "./OverviewTab";
@@ -214,12 +215,10 @@ describe("OverviewTab", () => {
   it("eachHeadingGroupsItsCards", () => {
     tab();
     /** The titles of the cards inside the region `name`, in order. */
-    const titles = (name: string) =>
-      Array.from(screen.getByRole("region", { name }).querySelectorAll(".stat-card .stats-card-title"), (t) => t.textContent);
     const ratings = screen.getByRole("region", { name: "Ratings" });
     expect(within(ratings).getByRole("heading", { level: 2 })).toHaveTextContent(/^Ratings$/);
-    expect(titles("Ratings")).toEqual(["Power ranking", "Rating history"]);
-    expect(titles("Headline")).toEqual([
+    expect(cardTitlesIn("Ratings")).toEqual(["Power ranking", "Rating history"]);
+    expect(cardTitlesIn("Headline")).toEqual([
       "Games played",
       "Wins",
       "Win rate",
@@ -227,8 +226,8 @@ describe("OverviewTab", () => {
       "Longest streak",
       "Liberal / Fascist wins",
     ]);
-    expect(titles("Games")).toEqual(["Latest games"]);
-    expect(titles("At a glance")).toEqual(["Since last game", "Last game", "Win streak", "Hot hand", "Player of the month"]);
+    expect(cardTitlesIn("Games")).toEqual(["Latest games"]);
+    expect(cardTitlesIn("At a glance")).toEqual(["Since last game", "Last game", "Win streak", "Hot hand", "Player of the month"]);
   });
 
   it("latestGamesLink", () => {

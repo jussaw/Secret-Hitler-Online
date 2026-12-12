@@ -5,6 +5,7 @@ import type { GameRecord, Role, Side } from "../record";
 import { DEFAULT_FILTER } from "../counting";
 import { SAMPLE_NOW, sampleData, TZ } from "../players/testStats";
 import { NO_GAMES } from "../StatCard";
+import { cardTitlesIn } from "../testGroups";
 import { TROPHIES } from "../trophies";
 import { buildStats } from "../useStats";
 import { makeRecord, makeSeats } from "../testRecords";
@@ -324,16 +325,14 @@ describe("RecordsTab", () => {
   it("eachHeadingGroupsItsCards", () => {
     tab(MONTHS);
     /** The titles of the cards inside the region `name`, in order. */
-    const titles = (name: string) =>
-      Array.from(screen.getByRole("region", { name }).querySelectorAll(".stat-card .stats-card-title"), (t) => t.textContent);
     expect(within(screen.getByRole("region", { name: "Streaks" })).getByRole("heading", { level: 2 })).toHaveTextContent(
       /^Streaks$/
     );
-    expect(titles("Streaks")).toEqual(["Longest win streak", "Longest losing streak", "Current streaks"]);
-    expect(titles("Wins")).toEqual(["Most wins in a week", "Most wins in a month", "Player of the month", "Players of the month"]);
-    expect(titles("Sessions")).toEqual(["Most games in one session"]);
-    expect(titles("Ratings")).toEqual(["Rating records"]);
-    expect(titles("Trophies")).toEqual(["Trophy holders"]);
+    expect(cardTitlesIn("Streaks")).toEqual(["Longest win streak", "Longest losing streak", "Current streaks"]);
+    expect(cardTitlesIn("Wins")).toEqual(["Most wins in a week", "Most wins in a month", "Player of the month", "Players of the month"]);
+    expect(cardTitlesIn("Sessions")).toEqual(["Most games in one session"]);
+    expect(cardTitlesIn("Ratings")).toEqual(["Rating records"]);
+    expect(cardTitlesIn("Trophies")).toEqual(["Trophy holders"]);
     for (const name of ["Streaks", "Wins", "Sessions", "Ratings", "Trophies"]) {
       expect(screen.getByRole("region", { name })).toHaveClass("records-group");
     }

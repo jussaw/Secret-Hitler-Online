@@ -1,5 +1,5 @@
 import { useContext, useId, type ReactNode } from "react";
-import { TitleLevelContext } from "./StatCard";
+import { headingTag, TitleLevelContext } from "./StatCard";
 
 export interface StatGroupProps {
   /** The visible heading, one level above its cards' titles. */
@@ -20,10 +20,10 @@ export interface StatGroupProps {
  */
 export function StatGroup({ heading, label, className, headingClassName, children }: StatGroupProps): JSX.Element {
   const headingId = useId();
-  const Heading = useContext(TitleLevelContext) === 4 ? "h3" : "h2";
-  const name = heading === undefined ? { "aria-label": label } : { "aria-labelledby": headingId };
+  const Heading = headingTag(useContext(TitleLevelContext) - 1);
+  const nameAttributes = heading === undefined ? { "aria-label": label } : { "aria-labelledby": headingId };
   return (
-    <section className={className} {...name}>
+    <section className={className} {...nameAttributes}>
       {heading !== undefined && (
         <Heading id={headingId} className={headingClassName}>
           {heading}

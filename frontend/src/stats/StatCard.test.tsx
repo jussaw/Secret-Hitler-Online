@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { NO_GAMES, StatCard, TitleLevelContext } from "./StatCard";
+import { headingTag, NO_GAMES, StatCard, TitleLevelContext } from "./StatCard";
 
 describe("StatCard", () => {
   it("showsItsTitleDefinitionAndContent", () => {
@@ -15,6 +15,10 @@ describe("StatCard", () => {
     expect(within(card).getByRole("heading", { level: 3, name: "Win rate" })).toHaveClass("stats-card-title");
     expect(within(card).getByText("Games won of games played.")).toHaveClass("stat-card-definition");
     expect(within(card).getByText("the table")).toBeInTheDocument();
+  });
+
+  it("namesTheElementOfEachHeadingLevel", () => {
+    expect([1, 2, 3, 4, 5].map(headingTag)).toEqual(["h2", "h2", "h3", "h4", "h4"]);
   });
 
   it("takesItsTitleLevelFromTheContext", () => {

@@ -13,6 +13,11 @@ export type TitleLevel = 3 | 4;
  */
 export const TitleLevelContext = createContext<TitleLevel>(3);
 
+/** The element of a heading at `level`: `h4` at 4, `h3` at 3 and `h2` at 2 or below. */
+export function headingTag(level: number): "h2" | "h3" | "h4" {
+  return level >= 4 ? "h4" : level === 3 ? "h3" : "h2";
+}
+
 export interface StatCardProps {
   title: string;
   /** One line in plain words: what the stat counts. */
@@ -33,7 +38,7 @@ export interface StatCardProps {
  */
 export function StatCard({ title, definition, empty, className, children }: StatCardProps): JSX.Element {
   const titleId = useId();
-  const Title = useContext(TitleLevelContext) === 4 ? "h4" : "h3";
+  const Title = headingTag(useContext(TitleLevelContext));
   const emptyLine = empty === true ? NO_GAMES : typeof empty === "string" ? empty : null;
   return (
     <section className={`stats-card stat-card${className ? ` ${className}` : ""}`} aria-labelledby={titleId}>

@@ -49,6 +49,15 @@ function Cell({ slug, children }: { slug: string; children: ReactNode }): JSX.El
   );
 }
 
+/** A part of the tab: its heading and the cards under it, which stay in the tab's one grid. */
+function Section({ title, children }: { title: string; children: ReactNode }): JSX.Element {
+  return (
+    <StatGroup heading={title} className="records-group" headingClassName="records-heading">
+      {children}
+    </StatGroup>
+  );
+}
+
 /** A part of a record's line that never breaks inside: a count, a date, a length. */
 function Whole({ className, children }: { className?: string; children: ReactNode }): JSX.Element {
   return <span className={className ? `records-whole ${className}` : "records-whole"}>{children}</span>;
@@ -237,7 +246,7 @@ export function RecordsTab(props: { stats: StatsContext; now?: number; timeZone?
   const { highestPeak, biggestUpset } = records;
   return (
     <div className="records-tab">
-      <StatGroup heading="Streaks" className="records-group" headingClassName="records-heading">
+      <Section title="Streaks">
         <Cell slug="longest-win-streak">
           <StatCard
             title="Longest win streak"
@@ -261,9 +270,9 @@ export function RecordsTab(props: { stats: StatsContext; now?: number; timeZone?
             <RankedTable rows={current} format={streakText} names={names} valueHead="Streak" sortValue={countFigure} />
           </StatCard>
         </Cell>
-      </StatGroup>
+      </Section>
 
-      <StatGroup heading="Wins" className="records-group" headingClassName="records-heading">
+      <Section title="Wins">
         <Cell slug="most-wins-week">
           <StatCard
             title="Most wins in a week"
@@ -304,9 +313,9 @@ export function RecordsTab(props: { stats: StatsContext; now?: number; timeZone?
             <MonthsTable months={records.monthHistory} names={names} holders={inTitleOrder} />
           </StatCard>
         </Cell>
-      </StatGroup>
+      </Section>
 
-      <StatGroup heading="Sessions" className="records-group" headingClassName="records-heading">
+      <Section title="Sessions">
         <Cell slug="most-games-session">
           <StatCard title="Most games in one session" definition="The longest game nights; a tie goes to the later one." empty={empty}>
             <ol className="records-sessions">
@@ -322,9 +331,9 @@ export function RecordsTab(props: { stats: StatsContext; now?: number; timeZone?
             </ol>
           </StatCard>
         </Cell>
-      </StatGroup>
+      </Section>
 
-      <StatGroup heading="Ratings" className="records-group" headingClassName="records-heading">
+      <Section title="Ratings">
         <Cell slug="rating-records">
           <StatCard
             title="Rating records"
@@ -363,9 +372,9 @@ export function RecordsTab(props: { stats: StatsContext; now?: number; timeZone?
             )}
           </StatCard>
         </Cell>
-      </StatGroup>
+      </Section>
 
-      <StatGroup heading="Trophies" className="records-group" headingClassName="records-heading">
+      <Section title="Trophies">
         <Cell slug="trophy-holders">
           <StatCard title="Trophy holders" definition="Worked out from the counted games. Most need 8 of them." empty={empty}>
             <table className="ranked-table trophy-holders">
@@ -397,7 +406,7 @@ export function RecordsTab(props: { stats: StatsContext; now?: number; timeZone?
             </table>
           </StatCard>
         </Cell>
-      </StatGroup>
+      </Section>
     </div>
   );
 }
