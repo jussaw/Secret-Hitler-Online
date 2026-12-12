@@ -74,6 +74,11 @@ const scrollIntoView = () => vi.mocked(Element.prototype.scrollIntoView);
 const scrolledTo = () => scrollIntoView().mock.contexts.map((el) => (el as Element).id);
 const openPlayers = () => fireEvent.click(screen.getByRole("button", { name: /^Players: / }));
 const chip = (name: string) => within(screen.getByRole("group", { name: "Players" })).getByRole("button", { name });
+/** Whether the Players panel's chip for `name` is on (the panel opened if it is shut). */
+function chipPressed(name: string): boolean {
+  if (!screen.queryByRole("group", { name: "Players" })) openPlayers();
+  return chip(name).getAttribute("aria-pressed") === "true";
+}
 
 /** Puts each section's top at the given place in the window (others far below), the page tall. */
 function placeSections(tops: Partial<Record<TabId, number>>): void {
@@ -224,6 +229,47 @@ describe("StatsPage", () => {
     expect(window.scrollTo).not.toHaveBeenCalled();
     frames(1);
     expect(window.scrollTo).toHaveBeenCalledWith(0, 1200);
+    expect(scrollIntoView()).not.toHaveBeenCalled();
+  });
+
+  it("aPopToAnotherFilterRestoresThePlace", () => {
+    openAt("/stats/votes?players=1,2,3");
+    frames(2);
+    scrollIntoView().mockClear();
+    act(() => {
+      history.replaceState({ [SCROLL_STATE_KEY]: 900 }, "", "/stats/votes?players=1,2");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(chipPressed("P3")).toBe(false);
+    frames(1);
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    frames(1);
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 900);
+    expect(scrollIntoView()).not.toHaveBeenCalled();
+  });
+
+  it("aPopToAnotherFilterWithNoPlaceScrollsNothing", () => {
+    openAt("/stats/votes?players=1,2,3");
+    frames(2);
+    scrollIntoView().mockClear();
+    act(() => {
+      history.replaceState(null, "", "/stats/votes?players=1,2");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    frames(3);
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(scrollIntoView()).not.toHaveBeenCalled();
+  });
+
+  it("aChipScrollsNothing", () => {
+    openAt("/stats/votes");
+    frames(2);
+    scrollIntoView().mockClear();
+    openPlayers();
+    fireEvent.click(chip("P2"));
+    expect(window.location.search).toBe("?players=1,3,4,5");
+    frames(3);
+    expect(window.scrollTo).not.toHaveBeenCalled();
     expect(scrollIntoView()).not.toHaveBeenCalled();
   });
 

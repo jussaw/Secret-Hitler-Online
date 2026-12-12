@@ -1,5 +1,7 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clearFakeLayout, fakeLayout } from "../game/testPhoneLayout";
+import { HOLD_QUIET_MS } from "../pinned/useSlideAway";
 import { PinnedBar } from "./PinnedBar";
 import { litSection, SectionNav } from "./SectionNav";
 import { renderWithSlot } from "./testPinnedSlot";
@@ -83,6 +85,43 @@ describe("SectionNav", () => {
     expect(onPress).toHaveBeenCalledWith("votes");
     expect(onPress).toHaveBeenCalledTimes(1);
     expect(location.pathname + location.search, "the nav itself moves nothing").toBe("/stats");
+  });
+
+  it("aPressHoldsTheBarThroughItsWholeScroll", () => {
+    // A phone's bar, which slides away as the page scrolls down.
+    fakeLayout(true);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ height: 100 } as DOMRect);
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 700 });
+    Object.defineProperty(document.documentElement, "scrollHeight", { configurable: true, value: 5000 });
+    const scrollTo = (y: number) => {
+      Object.defineProperty(window, "scrollY", { configurable: true, value: y });
+      fireEvent.scroll(window);
+    };
+    try {
+      renderWithSlot(
+        <PinnedBar>
+          <SectionNav lit="overview" search="" onPress={() => undefined} />
+        </PinnedBar>
+      );
+      const hidden = () => document.querySelector(".pinned-bar")!.classList.contains("is-hidden");
+      fireEvent.click(within(nav()).getByRole("link", { name: "RECORDS" }));
+      for (let y = 40; y <= 600; y += 40) scrollTo(y);
+      // A slow device's pause mid-scroll, longer than the bar's own hold.
+      act(() => vi.advanceTimersByTime(HOLD_QUIET_MS * 3));
+      for (let y = 640; y <= 1200; y += 40) scrollTo(y);
+      expect(hidden(), "held through the pause").toBe(false);
+      // Once the scroll has ended, the bar slides away again as the reader scrolls on.
+      fireEvent(document, new Event("scrollend", { bubbles: true }));
+      act(() => vi.advanceTimersByTime(HOLD_QUIET_MS));
+      for (let y = 1220; y <= 1300; y += 20) scrollTo(y);
+      expect(hidden(), "free after the scroll").toBe(true);
+    } finally {
+      vi.useRealTimers();
+      clearFakeLayout();
+      delete (document.documentElement as { scrollHeight?: number }).scrollHeight;
+      Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
+    }
   });
 
   it("aModifiedClickIsTheBrowsers", () => {
