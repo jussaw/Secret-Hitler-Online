@@ -11,10 +11,11 @@ import {
   openFakeGame,
   openFakeWatch,
   spectatorPacket,
+  watching,
 } from "./fakeGame";
-import { signInPage, uniqueName } from "./accounts";
-import { DESKTOP_SIZES, NARROW_WINDOWS, overlaps } from "./layout";
-import { codeField, settle, waitForPlayers, watchLobby } from "./lobby";
+import { LONGEST_DISCORD_NAME, signInPage, uniqueName } from "./accounts";
+import { DESKTOP_SIZES, NARROW_WINDOWS, overlaps, settledPageBoxes } from "./layout";
+import { codeField, createLobby, joinSpectator, settle, waitForPlayers, watchLobby } from "./lobby";
 import { findSecrets } from "./secrets";
 import { heard, recordSounds } from "./soundLog";
 
@@ -341,8 +342,8 @@ test("a spectator joins a running game and never receives a secret", async ({ pa
 });
 
 /**
- * The spectator count, the header, its title's text and the sound control, as boxes, and whether
- * the count is what a pointer at its centre hits (for its tooltip).
+ * The spectator count, its button (#142), the header, its title's text and the sound control, as
+ * boxes, and whether the button is what a pointer at the count's centre hits.
  */
 function countFit(page: Page) {
   return page.evaluate(() => {
@@ -357,6 +358,7 @@ function countFit(page: Page) {
       Array.from(header.childNodes).find((node) => node.nodeType === 3 && node.textContent!.trim())!
     );
     const c = count.getBoundingClientRect();
+    const toggle = count.querySelector(".spectator-toggle")!;
     const hit = document.elementFromPoint((c.left + c.right) / 2, (c.top + c.bottom) / 2);
     const height = header.getBoundingClientRect().height;
     count.style.display = "none";
@@ -365,10 +367,11 @@ function countFit(page: Page) {
     return {
       header: box(header),
       count: box(count),
+      button: box(toggle),
       icon: box(count.querySelector("svg")!),
       title: box(title),
       speaker: box(header.querySelector(".sound-control")!),
-      hitsCount: hit !== null && count.contains(hit),
+      hitsCount: hit === toggle,
       height,
       heightWithout,
     };
@@ -395,8 +398,11 @@ test("the spectator count fits every header", async ({ page, isMobile }) => {
       expect(fit.icon.bottom, `eye inside the header, ${at}`).toBeLessThanOrEqual(fit.header.bottom + 0.5);
       expect(overlaps(fit.count, fit.title), `count clear of the title, ${at}`).toBe(false);
       expect(overlaps(fit.count, fit.speaker), `count clear of the speaker, ${at}`).toBe(false);
+      expect(fit.button.left, `button inside the header, ${at}`).toBeGreaterThanOrEqual(fit.header.left);
+      expect(overlaps(fit.button, fit.title), `button clear of the title, ${at}`).toBe(false);
+      expect(overlaps(fit.button, fit.speaker), `button clear of the speaker, ${at}`).toBe(false);
       expect(fit.height, `header height, ${at}`).toBeCloseTo(fit.heightWithout, 1);
-      expect(fit.hitsCount, `a pointer at the count's centre reaches it, ${at}`).toBe(true);
+      expect(fit.hitsCount, `a pointer at the count's centre reaches its button, ${at}`).toBe(true);
     }
   };
 
@@ -409,5 +415,94 @@ test("the spectator count fits every header", async ({ page, isMobile }) => {
     game.send({ ...gamePacket({ president: TEN[1] }), spectatorCount });
     await expect(page.locator(".game-screen header .spectator-count")).toHaveText(String(spectatorCount));
     await check(`game watched by ${spectatorCount}`);
+  }
+});
+
+test("a press on the eye opens the list of who is watching; the eye again, a press outside and Escape close it", async ({
+  page,
+  isMobile,
+}) => {
+  const game = await openFakeGame(page);
+  game.send({ ...lobbyPacket(), ...watching(["Rowan", "Sam"], { unnamed: 1 }) });
+  await settle(page);
+  const eye = page.getByRole("button", { name: "3 spectators watching" });
+  const list = page.getByRole("region", { name: "Watching" });
+  const press = (target: ReturnType<Page["locator"]>) => (isMobile ? target.tap() : target.click());
+  // The header's title, which does nothing when pressed: outside the eye and its list.
+  const title = page.locator("header").first();
+  const check = async (where: string) => {
+    const before = await settledPageBoxes(page);
+    await expect(eye, where).toHaveAttribute("aria-expanded", "false");
+    await press(eye);
+    await expect(list, where).toBeVisible();
+    await expect(eye, where).toHaveAttribute("aria-expanded", "true");
+    await expect(list.locator(".watching-head"), where).toHaveText(/^WATCHING\s*3$/);
+    await expect(list.locator(".watching-name"), where).toHaveText(["Rowan", "Sam"]);
+    await expect(list.locator(".watching-more"), where).toHaveText("and 1 more, not signed in");
+    const pills = list.getByRole("link", { name: `${LONGEST_DISCORD_NAME} on Discord` });
+    await expect(pills, where).toHaveCount(2);
+    await expect(pills.first(), where).toHaveAttribute("href", /^https:\/\/discord\.com\/users\/\d+$/);
+    expect(await settledPageBoxes(page), `nothing moves when the list opens in the ${where}`).toEqual(before);
+
+    await press(eye);
+    await expect(list, where).toHaveCount(0);
+    await press(eye);
+    await press(title);
+    await expect(list, where).toHaveCount(0);
+
+    await eye.focus();
+    await page.keyboard.press("Enter");
+    await expect(list, where).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(list, where).toHaveCount(0);
+    await expect(eye, where).toBeFocused();
+  };
+  await check("lobby");
+  game.send({ ...gamePacket({ president: TEN[1] }), ...watching(["Rowan", "Sam"], { unnamed: 1 }) });
+  await page.locator(".game-screen").waitFor();
+  await check("game");
+});
+
+test("a spectator's own list marks them, and a signed-out one's carries no Discord pill", async ({ page, isMobile }) => {
+  const watch = await openFakeWatch(page, { ...WATCHED_LOBBY, ...watching(["Rowan", WATCHER], { unnamed: 1, you: WATCHER }) });
+  await settle(page);
+  const list = page.getByRole("region", { name: "Watching" });
+  const eye = page.getByRole("button", { name: "3 spectators watching" });
+  await (isMobile ? eye.tap() : eye.click());
+  await expect(list.locator(".watching-name")).toHaveText(["Rowan", `${WATCHER} (you)`]);
+  await expect(list.getByRole("link")).toHaveCount(2);
+  // A signed-out spectator's packets carry no `discord`, and no `you`.
+  watch.send({ ...WATCHED_LOBBY, spectatorCount: 3, watchers: { names: ["Rowan", WATCHER], unnamed: 1 } });
+  await expect(list.locator(".watching-name")).toHaveText(["Rowan", WATCHER]);
+  await expect(list.getByRole("link")).toHaveCount(0);
+});
+
+test("the server lists a signed-in spectator by name and counts a signed-out one", async ({ page, browser, baseURL }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "one browser is enough");
+  const lobby = await createLobby(page, uniqueName("Host Player"));
+  const watcherName = uniqueName("Watcher");
+  const watcherPage = await browser.newPage();
+  const signedOut = await joinSpectator(baseURL!, lobby);
+  try {
+    await signInPage(watcherPage, watcherName);
+    await watchLobby(watcherPage, lobby);
+    const eye = page.getByRole("button", { name: "2 spectators watching" });
+    await eye.click();
+    const list = page.getByRole("region", { name: "Watching" });
+    await expect(list.locator(".watching-name")).toHaveText([watcherName]);
+    await expect(list.locator(".watching-more")).toHaveText("and 1 more, not signed in");
+    // Test accounts have no Discord account.
+    await expect(list.getByRole("link")).toHaveCount(0);
+
+    await watcherPage.getByRole("button", { name: "2 spectators watching" }).click();
+    const own = watcherPage.getByRole("region", { name: "Watching" });
+    await expect(own.locator(".watching-name")).toHaveText([`${watcherName} (you)`]);
+
+    signedOut.close();
+    await expect(list.locator(".watching-more")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "1 spectator watching" })).toBeVisible();
+  } finally {
+    signedOut.close();
+    await watcherPage.close();
   }
 });

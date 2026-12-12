@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { LobbyState } from "../types";
 import GameScreen, { GameScreenProps } from "./GameScreen";
 import { RoundStep } from "./roundStep";
 import { makeGameState } from "./testGameState";
+import { NO_WATCHERS } from "../spectator/watchers";
 
 const NAMES = ["Alice", "Bob", "Carol", "Dave", "Erin"];
 
@@ -20,7 +21,7 @@ function renderScreen(overrides: Partial<GameScreenProps> = {}) {
     liberalPolicies: 0,
     fascistPolicies: 0,
     electionTracker: 0,
-    spectatorCount: 0,
+    watchers: NO_WATCHERS,
     onEndTerm: vi.fn(),
     onPauseTerm: vi.fn(),
     onResumeTerm: vi.fn(),
@@ -97,7 +98,7 @@ test("a spectator sees every player in the roster, none their own, and no END TE
       gameState={makeGameState(NAMES, { state: LobbyState.POST_LEGISLATIVE, president: "Bob" })}
       user=""
       spectator={true}
-      spectatorCount={1}
+      watchers={{ names: [], you: null, unnamed: 1 }}
       showVotes={false}
       showBusy={true}
       statusBarText="Waiting for Bob to end their term."
@@ -174,14 +175,23 @@ test("a spectator sees the countdown, and whether it is paused, beside the hidde
   expect(screen.queryByRole("button", { name: /countdown/ })).toBeNull();
 });
 
-test("the header shows how many spectators watch, once anyone does", () => {
-  renderScreen({ spectatorCount: 2 });
-  expect(screen.getByRole("status", { name: "2 spectators watching" })).toBeInTheDocument();
+test("the header shows how many spectators watch, once anyone does, and its eye opens the list of them", () => {
+  renderScreen({
+    watchers: { names: ["Rowan"], you: null, unnamed: 1 },
+    discordAccounts: {
+      Rowan: { id: "80351110224678912", username: "rowan.d", avatarUrl: "a.png", defaultAvatarUrl: "d.png" },
+    },
+  });
+  const eye = screen.getByRole("button", { name: "2 spectators watching" });
+  fireEvent.click(eye);
+  const list = screen.getByRole("region", { name: "Watching" });
+  expect(list).toHaveTextContent("Rowan");
+  expect(within(list).getByRole("link", { name: "rowan.d on Discord" })).toBeInTheDocument();
 });
 
 test("the header shows no count when nobody watches", () => {
-  renderScreen({ spectatorCount: 0 });
-  expect(screen.queryByRole("status", { name: /watching/ })).toBeNull();
+  renderScreen({ watchers: NO_WATCHERS });
+  expect(screen.queryByRole("button", { name: /watching/ })).toBeNull();
 });
 
 test("the game banner reads SECRET-HITLER", () => {

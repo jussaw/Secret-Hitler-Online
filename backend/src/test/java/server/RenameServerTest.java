@@ -147,8 +147,9 @@ public class RenameServerTest {
         Account account = store.find("80351110224678912");
         lobby.addUser(rowan.ctx, account.id(), account.username(), null, DiscordAccount.of(account));
         FakeSocket bea = join(lobby, "2", "p2");
+        TestAccounts.signIn(store, "3", "Cy");
         FakeSocket spectator = FakeSocket.open();
-        lobby.addSpectator(spectator.ctx, true);
+        lobby.addSpectator(spectator.ctx, new Lobby.Watcher(TestAccounts.account("3"), "Cy", null));
 
         assertEquals(RenameResult.SAVED, SecretHitlerServer.renameAccount("80351110224678912", "Zed"));
 
@@ -157,6 +158,49 @@ public class RenameServerTest {
             assertEquals(List.of("Zed"), List.copyOf(discord.keySet()));
             assertEquals("rowan.d", discord.getJSONObject("Zed").getString("username"));
         }
+    }
+
+    /** The names a packet's {@code watchers} lists (#142). */
+    private static List<Object> watching(JSONObject packet) {
+        return packet.getJSONObject("watchers").getJSONArray("names").toList();
+    }
+
+    /**
+     * #142: a rename renames the account in every lobby it watches as well as those it plays in,
+     * with its Discord account under the new name, and an account watching with no name yet is
+     * listed once it chooses one.
+     */
+    @Test
+    public void aWatcherIsRenamedInEveryLobbyItWatches() {
+        TestAccounts.signInWithDiscord(store, "80351110224678912", "rowan.d", null, "Rowan");
+        TestAccounts.signIn(store, "2", "Bea");
+        TestAccounts.signIn(store, "3", null); // no name yet
+        Account rowanAccount = store.find("80351110224678912");
+        Lobby.Watcher rowanWatching = new Lobby.Watcher(rowanAccount.id(), "Rowan", DiscordAccount.of(rowanAccount));
+        Lobby watched = register("RNMF");
+        FakeSocket bea = join(watched, "2", "p2");
+        FakeSocket rowan = FakeSocket.open();
+        watched.addSpectator(rowan.ctx, rowanWatching);
+        FakeSocket nameless = FakeSocket.open();
+        watched.addSpectator(nameless.ctx, new Lobby.Watcher(TestAccounts.account("3"), null, null));
+        Lobby alsoWatched = register("RNMG");
+        FakeSocket alone = FakeSocket.open();
+        alsoWatched.addSpectator(alone.ctx, rowanWatching);
+
+        assertEquals(RenameResult.SAVED, SecretHitlerServer.renameAccount(rowanAccount.id(), "Zed"));
+
+        for (FakeSocket socket : List.of(bea, rowan, nameless)) {
+            assertEquals(List.of("Zed"), watching(socket.last()));
+            assertEquals(1, socket.last().getJSONObject("watchers").getInt("unnamed"));
+            assertEquals(List.of("Zed"), List.copyOf(socket.last().getJSONObject("discord").keySet()));
+        }
+        assertEquals("Zed", rowan.last().getJSONObject("watchers").getString("you"));
+        assertEquals(List.of("Zed"), watching(alone.last()));
+
+        assertEquals(RenameResult.SAVED, SecretHitlerServer.renameAccount(TestAccounts.account("3"), "Newt"));
+        assertEquals(List.of("Zed", "Newt"), watching(bea.last()));
+        assertEquals(0, bea.last().getJSONObject("watchers").getInt("unnamed"));
+        assertEquals("Newt", nameless.last().getJSONObject("watchers").getString("you"));
     }
 
     @Test

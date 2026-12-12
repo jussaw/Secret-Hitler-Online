@@ -12,7 +12,9 @@ import {
   PARAM_DISCORD,
   PARAM_ICON,
   PARAM_PACKET_TYPE,
+  PARAM_SPECTATOR_COUNT,
   PARAM_USERNAMES,
+  PARAM_WATCHERS,
 } from "./constants";
 import { makeGameState } from "./game/testGameState";
 import { LobbyState, type Role } from "./types";
@@ -289,6 +291,43 @@ test("the lobby and the game show the Discord account each packet gives a person
   expect(container.querySelector(".game-screen")).not.toBeNull();
   hover("Ann");
   expect(shown()).toHaveTextContent(/^ann\.d$/);
+});
+
+test("the lobby and the game list who each packet says is watching, under the header's eye", async () => {
+  const app = createRef<App>();
+  render(<App ref={app} />);
+  const rowan = {
+    id: "80351110224678912",
+    username: "rowan.d",
+    avatarUrl: "https://cdn.discordapp.com/embed/avatars/5.png",
+    defaultAvatarUrl: "https://cdn.discordapp.com/embed/avatars/5.png",
+  };
+  const watched = {
+    [PARAM_SPECTATOR_COUNT]: 3,
+    [PARAM_WATCHERS]: { names: ["Rowan", "Sam"], you: "Sam", unnamed: 1 },
+    [PARAM_DISCORD]: { Rowan: rowan },
+  };
+  const list = () => screen.queryByRole("region", { name: "Watching" });
+  act(() => {
+    app.current!.tryOpenWebSocket("", "KQMX", true);
+  });
+
+  await deliver(app.current!, { ...lobbyPacket, ...watched });
+  fireEvent.click(screen.getByRole("button", { name: "3 spectators watching" }));
+  expect(list()).toHaveTextContent("Sam (you)");
+  expect(list()).toHaveTextContent("and 1 more, not signed in");
+  expect(within(list()!).getByRole("link", { name: "rowan.d on Discord" })).toBeInTheDocument();
+
+  // A packet from a server without the list counts its spectators and names nobody.
+  await deliver(app.current!, { ...lobbyPacket, [PARAM_SPECTATOR_COUNT]: 2 });
+  expect(screen.getByRole("button", { name: "2 spectators watching" })).toBeInTheDocument();
+  expect(list()).toHaveTextContent("2 not signed in");
+
+  await deliver(app.current!, { ...gamePacket(), ...watched, [PARAM_WATCHERS]: { names: ["Rowan"], unnamed: 0 } });
+  expect(document.querySelector(".game-screen")).not.toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "1 spectator watching" }));
+  expect(list()).toHaveTextContent("Rowan");
+  expect(list()).not.toHaveTextContent("not signed in");
 });
 
 test("a lobby packet without bots shows none", async () => {

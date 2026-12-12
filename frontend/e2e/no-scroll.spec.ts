@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { makeGameState } from "../src/game/testGameState";
 import { LobbyState, type Role } from "../src/types";
-import { TEN, discordAccounts, gamePacket, lobbyPacket, openFakeGame } from "./fakeGame";
+import { LONG_WATCHERS, TEN, discordAccounts, gamePacket, lobbyPacket, openFakeGame, watching } from "./fakeGame";
 import {
   BOARD_FLOOR,
   DESKTOP_SIZES,
@@ -18,7 +18,9 @@ import {
   smallFieldText,
   smallLinks,
   smallTargets,
+  settledPageBoxes,
   trackerReserved,
+  watchingListProblems,
   withStatus,
   wrappedLabels,
   type Box,
@@ -737,6 +739,44 @@ test("every roster row's Discord account, with the longest username, takes the l
     ...gamePacket({ state: LobbyState.CHANCELLOR_NOMINATION, president: TEN[1] }),
     discord: discordAccounts(),
   });
+  await page.locator(".game-screen").waitFor();
+  await check("game");
+});
+
+/** The game's stacked query, which tall windows, narrow windows and phones match. */
+const STACKED_QUERY = "(max-width: 768px), (aspect-ratio < 5/4), (max-height: 500px)";
+
+test("the watching list, ten twelve-character watchers with the longest Discord username, opens inside the window and over the page at every size, moving nothing, in the lobby and the game", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const game = await openFakeGame(page);
+  game.send({ ...lobbyPacket(), ...watching() });
+  await settle(page);
+  const eye = page.getByRole("button", { name: `${LONG_WATCHERS.length + 1} spectators watching` });
+  const list = page.getByRole("region", { name: "Watching" });
+  const check = async (where: string) => {
+    for (const size of [...DESKTOP_SIZES, ...SQUARE_DESKTOPS, ...NARROW_WINDOWS]) {
+      await page.setViewportSize(size);
+      const at = `the watching list in the ${where} at ${size.width}x${size.height}`;
+      const before = await settledPageBoxes(page);
+      await eye.click();
+      await expect(list.locator(".watching-row"), at).toHaveCount(LONG_WATCHERS.length);
+      await expect(list.locator(".player-discord-name").first(), at).toHaveText(LONGEST_DISCORD_NAME);
+      expect(await watchingListProblems(page), at).toEqual([]);
+      // Where the stacked query matches (tall windows are touch screens), the eye and the pills
+      // are 44px targets.
+      if (await page.evaluate((query) => matchMedia(query).matches, STACKED_QUERY)) {
+        expect(await smallTargets(page, "header"), `${at}: small targets in the header`).toEqual([]);
+        expect(await smallLinks(page, ".watching-list"), `${at}: small links in the list`).toEqual([]);
+      }
+      expect(await settledPageBoxes(page), `${at}: nothing moved`).toEqual(before);
+      await page.keyboard.press("Escape");
+      await expect(list, at).toHaveCount(0);
+    }
+  };
+  await check("lobby");
+  game.send({ ...gamePacket({ state: LobbyState.CHANCELLOR_NOMINATION, president: TEN[1] }), ...watching() });
   await page.locator(".game-screen").waitFor();
   await check("game");
 });

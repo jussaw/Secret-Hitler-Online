@@ -86,6 +86,9 @@ public class SecretHitlerServer {
 
     public static final String PARAM_INVESTIGATION = "investigation";
     public static final String PARAM_SPECTATOR_COUNT = "spectatorCount"; // in every lobby and game packet
+    // In every lobby and game packet (#142): {"names": the signed-in watchers' names, "unnamed": how
+    // many spectators it does not name, "you": the viewer's own name among them, when it is there}.
+    public static final String PARAM_WATCHERS = "watchers";
     public static final String PARAM_YOU = "you"; // in every player's packet: their name, or their seat's in a game
     // In every packet to a player or a signed-in spectator (#141): each person's Discord account, by the name shown.
     public static final String PARAM_DISCORD = "discord";
@@ -143,11 +146,12 @@ public class SecretHitlerServer {
     // put their own here.
     public static AccountStore accounts;
 
-    // Taken by every rename (renameAccount), every player's join (onWebsocketConnect) and every
-    // game start (startGame), and by nothing else: always before any lobby's lock, and never by a
-    // thread that holds a lobby's lock without it. So a game start never falls between a rename's
-    // check for seats and its change to the lobbies, and a join never records a name a rename has
-    // just replaced. A database call may run under it, but never under a lobby's lock.
+    // Taken by every rename (renameAccount), every player's join (onWebsocketConnect), every
+    // signed-in spectator's (connectSpectator, #142) and every game start (startGame), and by
+    // nothing else: always before any lobby's lock, and never by a thread that holds a lobby's lock
+    // without it. So a game start never falls between a rename's check for seats and its change to
+    // the lobbies, and a join never records a name a rename has just replaced. A database call may
+    // run under it, but never under a lobby's lock.
     static final Object ACCOUNTS_LOCK = new Object();
     // </editor-fold>
 
@@ -571,7 +575,8 @@ public class SecretHitlerServer {
     // <editor-fold desc="Renaming and game starts">
 
     /**
-     * Gives an account a new name everywhere: in the account store and in every lobby it is in.
+     * Gives an account a new name everywhere: in the account store and in every lobby it is in or
+     * watches (#142).
      * Runs under {@code ACCOUNTS_LOCK}, which every game start takes first too ({@link #startGame}),
      * so no game starts between the check for seats and the change to the lobbies: either a game
      * seats the new name, or the rename finds the account seated and is refused. Each lobby is
@@ -583,8 +588,9 @@ public class SecretHitlerServer {
      * @return {@code SEATED} if the account holds a seat in a running game in any lobby, and
      *         {@code TAKEN} if another account has the name ignoring case; either way nothing
      *         changes. Otherwise {@code SAVED}: the store has the name, and every lobby the account
-     *         is in (live, or inside the grace window after a disconnect) shows it, with the state
-     *         sent to its players and spectators. A lobby the sweep has closed is passed over.
+     *         is in (live, or inside the grace window after a disconnect) or watches shows it,
+     *         with the state sent to its players and spectators. A lobby the sweep has closed is
+     *         passed over.
      * @throws IllegalArgumentException if the name is not normalized or breaks a name rule.
      *                                  Nothing changes.
      */
@@ -1172,24 +1178,49 @@ public class SecretHitlerServer {
     }
 
     /**
-     * Whether a spectator's socket is signed in, so the lobby sends it the Discord accounts (#141):
-     * its {@code session} cookie matches a live session, of an account with a name or with none yet
-     * (as {@code /api/stats/discord} counts it), and, outside debug mode, its {@code Origin} is the
-     * server's own ({@code sameOrigin}). A spectator needs neither to watch, so one from another
-     * site's page watches signed out, and that page never reads the Discord accounts. The lookup
-     * extends a session near its end, as a player's does ({@code signedInPlayer}). Watching never
-     * needed the account database: a lookup that fails is logged and watches signed out.
+     * The account a spectator's socket is signed in as, so the lobby sends it the Discord accounts
+     * (#141) and lists it as watching (#142): its {@code session} cookie matches a live session, of
+     * an account with a name or with none yet (as {@code /api/stats/discord} counts it), and,
+     * outside debug mode, its {@code Origin} is the server's own ({@code sameOrigin}), checked
+     * before the cookie is read. A spectator needs neither to watch, so one from another site's
+     * page watches signed out: that page never reads the Discord accounts, and cannot list anyone
+     * as watching. The lookup extends a session near its end, as a player's does
+     * ({@code signedInPlayer}). Watching never needed the account database: a lookup that fails is
+     * logged and watches signed out.
+     *
+     * @return the account's ID, or null to watch signed out.
      */
-    private static boolean signedInSpectator(WsContext ctx) {
+    private static String signedInSpectator(WsContext ctx) {
         if (!ApplicationConfig.DEBUG && !sameOrigin(ctx)) {
-            return false;
+            return null;
         }
         try {
-            return socketSession(ctx) != null;
+            AccountStore.SessionLookup session = socketSession(ctx);
+            return session == null ? null : session.account().id();
         } catch (IllegalStateException e) {
             logger.error("Could not read a spectator's session, so they watch signed out.", e);
-            return false;
+            return null;
         }
+    }
+
+    /**
+     * The account a signed-in spectator watches as (#142): read again under {@code ACCOUNTS_LOCK},
+     * as a player's join reads its account, so a rename either comes first and the lobby records
+     * its name, or comes after and finds the spectator watching. A read that fails, or finds the
+     * account gone, is logged and watches signed out.
+     *
+     * @return the watcher, or null to watch signed out.
+     */
+    private static Lobby.Watcher watcherOf(String accountId) {
+        Account account;
+        try {
+            account = accounts.find(accountId);
+        } catch (IllegalStateException e) {
+            logger.error("Could not read a spectator's account, so they watch signed out.", e);
+            return null;
+        }
+        return account == null ? null
+                : new Lobby.Watcher(account.id(), account.username(), DiscordAccount.of(account));
     }
 
     /**
@@ -1365,12 +1396,15 @@ public class SecretHitlerServer {
 
     /**
      * Connects a spectator ({@code spectator=true}): a connection that watches a lobby and its
-     * game without a seat, with no name. Closes the session with the same error as a player's
-     * join if the lobby does not exist or the sweep has closed it. A spectator signed in on the
-     * server's own pages ({@code signedInSpectator}) is sent the Discord accounts, as players are.
+     * game without a seat. Closes the session with the same error as a player's join if the lobby
+     * does not exist or the sweep has closed it. A spectator signed in on the server's own pages
+     * ({@code signedInSpectator}) is sent the Discord accounts, as players are, and watches as its
+     * account, which every packet lists by name once it has one (#142): the account is read under
+     * {@code ACCOUNTS_LOCK} and then added under the lobby's lock, as a player's join is. A
+     * signed-out one is counted, and takes no lock but the lobby's.
      */
     private static void connectSpectator(WsConnectContext ctx) {
-        boolean signedIn = signedInSpectator(ctx); // a database read, under no lobby's lock
+        String accountId = signedInSpectator(ctx); // a database read, under no lobby's lock
         String code = ctx.queryParam(PARAM_LOBBY);
         if (code == null) {
             logger.debug("A spectator's websocket request had no lobby and was disconnected.");
@@ -1383,13 +1417,29 @@ public class SecretHitlerServer {
             ctx.session.close(StatusCode.PROTOCOL, noSuchLobby(code));
             return;
         }
+        if (accountId == null) {
+            addSpectatorTo(lobby, ctx, code, null);
+            return;
+        }
+        // ACCOUNTS_LOCK and then the lobby's lock, as a player's join takes them.
+        synchronized (ACCOUNTS_LOCK) {
+            addSpectatorTo(lobby, ctx, code, watcherOf(accountId)); // a database read, under no lobby's lock
+        }
+    }
+
+    /**
+     * Adds a spectator's connection to the lobby under its lock, watching as {@code watcher} (null
+     * for signed out), and sends everyone the state; closes the connection instead if the sweep has
+     * closed the lobby.
+     */
+    private static void addSpectatorTo(Lobby lobby, WsConnectContext ctx, String code, Lobby.Watcher watcher) {
         synchronized (lobby) {
             if (lobby.isClosed()) { // the sweep took it after the lookup (#64)
                 logger.debug("Spectator " + ctx.getSessionId() + " FAILED to watch '" + code + "' (timed out)");
                 ctx.session.close(StatusCode.PROTOCOL, noSuchLobby(code));
                 return;
             }
-            lobby.addSpectator(ctx, signedIn);
+            lobby.addSpectator(ctx, watcher);
             userToLobby.put(ctx, lobby);
             lobby.sendStateToAll();
             logger.info("Spectator " + ctx.getSessionId() + " is watching lobby '" + code + "' ("

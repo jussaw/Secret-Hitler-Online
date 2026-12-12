@@ -72,4 +72,9 @@ export type GameState = {
   icon: Record<string, string>;
   /** How many spectators are watching (every packet, lobby or game). */
   spectatorCount?: number;
+  /**
+   * Who is watching (#142, every packet): the signed-in watchers' names, how many it cannot name,
+   * and the viewer's own name among them. `src/spectator/watchers.ts`' `watchersOf` reads it.
+   */
+  watchers?: { names: string[]; unnamed: number; you?: string };
 };

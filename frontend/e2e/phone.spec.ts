@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { LobbyState } from "../src/types";
-import { TEN, discordAccounts, gamePacket, lobbyPacket, openFakeGame } from "./fakeGame";
+import { LONG_WATCHERS, TEN, discordAccounts, gamePacket, lobbyPacket, openFakeGame, watching } from "./fakeGame";
 import {
   LONG_STATUS,
   NARROW_PHONE,
@@ -13,6 +13,7 @@ import {
   smallLinks,
   smallTargets,
   trackerReserved,
+  watchingListProblems,
   withStatus,
   wrappedLabels,
   type Box,
@@ -614,6 +615,44 @@ test("a tap opens a row's Discord pill, with the longest username, under or over
     ...gamePacket({ state: LobbyState.CHANCELLOR_NOMINATION, president: TEN[1] }),
     discord: discordAccounts(),
   });
+  await page.locator(".game-screen").waitFor();
+  await check("game");
+});
+
+test("a tap on the eye opens the watching list, ten twelve-character watchers with the longest Discord username, inside the window, scrolling inside itself, in the lobby and the game", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const sizes = [page.viewportSize()!, ...(test.info().project.name === "phone-360" ? [NARROW_PHONE] : [])];
+  const game = await openFakeGame(page);
+  game.send({ ...lobbyPacket(), ...watching() });
+  await settle(page);
+  const eye = page.getByRole("button", { name: `${LONG_WATCHERS.length + 1} spectators watching` });
+  const list = page.getByRole("region", { name: "Watching" });
+  // A tap on the header's title, outside the eye and its list, closes it.
+  const tapAway = () => page.locator("header").first().tap();
+  const check = async (where: string) => {
+    for (const size of sizes) {
+      await page.setViewportSize(size);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const at = `the watching list in the ${where} at ${size.width}x${size.height}`;
+      await eye.tap();
+      await expect(list.locator(".watching-row"), at).toHaveCount(LONG_WATCHERS.length);
+      await expect(list.locator(".player-discord-name").first(), at).toHaveText(LONGEST_DISCORD_NAME);
+      expect(await watchingListProblems(page), at).toEqual([]);
+      // Ten rows, each with its pill on a line of its own, are longer than a phone's window.
+      expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight), `${at} scrolls inside itself`).toBe(true);
+      expect(await smallTargets(page, "header"), `${at}: small targets in the header`).toEqual([]);
+      expect(await smallLinks(page, ".watching-list"), `${at}: small links in the list`).toEqual([]);
+      const overflow = await overflowX(page);
+      expect(overflow.scrollWidth, `${at}: scrollWidth`).toBeLessThanOrEqual(size.width);
+      expect(overflow.offscreen, `${at}: past the edge`).toEqual([]);
+      await tapAway();
+      await expect(list, at).toHaveCount(0);
+    }
+  };
+  await check("lobby");
+  game.send({ ...gamePacket({ state: LobbyState.CHANCELLOR_NOMINATION, president: TEN[1] }), ...watching() });
   await page.locator(".game-screen").waitFor();
   await check("game");
 });

@@ -54,6 +54,7 @@ import {
   PARAM_INVESTIGATION,
   PARAM_SPECTATOR,
   PARAM_SPECTATOR_COUNT,
+  PARAM_WATCHERS,
   PARAM_YOU,
   MAX_PLAYERS,
   statsGamePath,
@@ -86,6 +87,7 @@ import IconSelection from "./custom-alert/IconSelection";
 import { defaultPortrait } from "./assets";
 import LobbyScreen from "./lobby/LobbyScreen";
 import { discordAccountsOf, type DiscordAccount } from "./discord/discord";
+import { NO_WATCHERS, watchersOf, type Watchers } from "./spectator/watchers";
 import Cookies from "js-cookie";
 import {
   botSkillOf,
@@ -201,7 +203,8 @@ type AppState = {
   lobby: string;
   /** Watching without a seat: name is "", and no prompt is ever queued. */
   spectator: boolean;
-  spectatorCount: number;
+  /** Who is watching, as the last lobby or game packet said (#142). */
+  watchers: Watchers;
   usernames: string[];
   /** The lobby packet's bots: the names of the bots the host's game will seat (#70). */
   bots: string[];
@@ -210,7 +213,8 @@ type AppState = {
   icons: { [key: string]: string };
   /**
    * The last lobby or game packet's Discord accounts (#141), by the name it shows each person by,
-   * for the roster's pills: none in a signed-out spectator's packets.
+   * for the roster's pills and the watching list's (#142): none in a signed-out spectator's
+   * packets.
    */
   discordAccounts: Record<string, DiscordAccount>;
   gameState: GameState;
@@ -250,7 +254,7 @@ const defaultAppState: AppState = {
   name: "P1",
   lobby: "AAAAAA",
   spectator: false,
-  spectatorCount: 0,
+  watchers: NO_WATCHERS,
   usernames: [],
   bots: [],
   botSkill: "NORMAL",
@@ -850,7 +854,7 @@ class App extends Component<{}, AppState> {
             botSkill: botSkillOf(message[PARAM_BOT_SKILL]),
             icons: message[PARAM_ICON],
             discordAccounts: discordAccountsOf(message[PARAM_DISCORD]),
-            spectatorCount: message[PARAM_SPECTATOR_COUNT] ?? 0,
+            watchers: watchersOf(message[PARAM_WATCHERS], message[PARAM_SPECTATOR_COUNT]),
             page: PAGE.LOBBY,
             name: you ?? state.name,
             // A full lobby's note says it all, and PLAY INSTEAD's error is stale after it: one from
@@ -892,7 +896,7 @@ class App extends Component<{}, AppState> {
         this.setState((state) => ({
           gameState: message,
           discordAccounts: discordAccountsOf(message[PARAM_DISCORD]),
-          spectatorCount: message[PARAM_SPECTATOR_COUNT] ?? 0,
+          watchers: watchersOf(message[PARAM_WATCHERS], message[PARAM_SPECTATOR_COUNT]),
           page: PAGE.GAME,
           name: you ?? state.name,
         }));
@@ -1501,7 +1505,7 @@ class App extends Component<{}, AppState> {
           discordAccounts={this.state.discordAccounts}
           user={this.state.name}
           spectator={this.state.spectator}
-          spectatorCount={this.state.spectatorCount}
+          watchers={this.state.watchers}
           signedIn={signedIn}
           discord={account?.discord ?? true}
           signInHref={discordSignInHref(this.state.lobby)}
@@ -2348,7 +2352,7 @@ class App extends Component<{}, AppState> {
           fascistPolicies={this.state.fascistPolicies}
           electionTracker={this.state.electionTracker}
           spectator={this.state.spectator}
-          spectatorCount={this.state.spectatorCount}
+          watchers={this.state.watchers}
           discordAccounts={this.state.discordAccounts}
           onEndTerm={() => {
             this.sendWSCommand({ command: WSCommandType.END_TERM });

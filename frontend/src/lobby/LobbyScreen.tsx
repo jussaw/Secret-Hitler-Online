@@ -3,6 +3,7 @@ import { Copy, Eye, Minus, Plus, UserPlus } from "lucide-react";
 import { ABOUT_URL, ISSUES_URL, MAX_PLAYERS, MIN_PLAYERS } from "../constants";
 import SoundControl from "../sound/SoundControl";
 import SpectatorCount from "../spectator/SpectatorCount";
+import type { Watchers } from "../spectator/watchers";
 import { BOT_SKILLS, type BotSkill } from "../types";
 import OutLink from "../util/OutLink";
 import { copyText } from "./copyText";
@@ -26,13 +27,16 @@ export type LobbyScreenProps = {
   /** The viewer's name (the packets' `you`), "" for a spectator. */
   user: string;
   spectator: boolean;
-  /** How many spectators are watching, shown in the header when above zero. */
-  spectatorCount: number;
+  /** Who is watching: the header's eye while anyone is, which opens the list of them (#142). */
+  watchers: Watchers;
   /** Whether the page is signed in: a spectator gets PLAY INSTEAD signed in, SIGN IN TO PLAY not. */
   signedIn: boolean;
   /** Whether the server has Discord sign-in: without it, SIGN IN TO PLAY is off. */
   discord: boolean;
-  /** Each player's Discord account, by name, for the roster's pills (#141); none signed out. */
+  /**
+   * Each player's Discord account, by name, for the roster's pills (#141), and each named
+   * watcher's, for the list's (#142); none signed out.
+   */
   discordAccounts?: Record<string, DiscordAccount>;
   /** SIGN IN TO PLAY's link: signing in with Discord, which comes back to watching this lobby. */
   signInHref: string;
@@ -209,7 +213,7 @@ export default function LobbyScreen(props: LobbyScreenProps) {
     <div className="lobby-screen">
       <header className="App-header">
         SECRET-HITLER
-        <SpectatorCount count={props.spectatorCount} />
+        <SpectatorCount watchers={props.watchers} discordAccounts={props.discordAccounts} />
         <SoundControl />
       </header>
 

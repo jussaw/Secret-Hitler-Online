@@ -4,6 +4,7 @@ import { defaultPortrait } from "../assets";
 import { copyText } from "./copyText";
 import LobbyScreen, { LobbyScreenProps } from "./LobbyScreen";
 import { lobbyStatus, StatusSegment } from "./lobbyStatus";
+import { NO_WATCHERS } from "../spectator/watchers";
 
 vi.mock("./copyText");
 
@@ -42,7 +43,7 @@ function lobbyProps(overrides: Partial<LobbyScreenProps> = {}): LobbyScreenProps
     icons: icons(TEN),
     user: HOST,
     spectator: false,
-    spectatorCount: 0,
+    watchers: NO_WATCHERS,
     signedIn: true,
     discord: true,
     signInHref: SIGN_IN_HREF,
@@ -588,10 +589,12 @@ describe("LobbyScreen", () => {
   });
 
   it("the header", () => {
-    renderLobby({ spectatorCount: 2 });
+    renderLobby({ watchers: { names: ["Rowan"], you: null, unnamed: 1 } });
     const header = document.querySelector(".lobby-screen > header.App-header")!;
     expect(header).toHaveTextContent("SECRET-HITLER");
     expect(header.querySelector(".spectator-count")).toHaveTextContent("2");
+    fireEvent.click(within(header as HTMLElement).getByRole("button", { name: "2 spectators watching" }));
+    expect(within(header as HTMLElement).getByRole("region", { name: "Watching" })).toHaveTextContent("Rowan");
     expect(header.querySelector(".sound-toggle")).not.toBeNull();
   });
 });

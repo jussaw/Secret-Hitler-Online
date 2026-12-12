@@ -403,3 +403,22 @@ export function discordAccounts(names: string[] = TEN): Record<string, object> {
     ])
   );
 }
+
+/** Ten watchers named with twelve characters of the widest letters (#142), for the watching list's fit. */
+export const LONG_WATCHERS = Array.from({ length: 10 }, (_, i) => `WWWWWWWWWW${String(i + 1).padStart(2, "0")}`);
+
+/**
+ * A lobby or game packet's watchers (#142), as a player or a signed-in spectator gets them: `names`
+ * signed in, each with a Discord account of LONGEST_DISCORD_NAME beside the players' own
+ * (`discordAccounts()`), then `unnamed` more, not signed in, and `you`, the viewer among them.
+ */
+export function watching(
+  names: string[] = LONG_WATCHERS,
+  { unnamed = 1, you }: { unnamed?: number; you?: string } = {}
+): object {
+  return {
+    spectatorCount: names.length + unnamed,
+    watchers: { names, unnamed, ...(you ? { you } : {}) },
+    discord: discordAccounts([...TEN, ...names]),
+  };
+}
