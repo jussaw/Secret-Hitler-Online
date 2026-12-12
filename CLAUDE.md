@@ -1009,7 +1009,7 @@ keeps credit to upstream and to the board game's creators.
   lands outside to scroll, nor a blur with nothing new focused (Safari's press on a chip takes no
   focus); `onOpenChange` hears each change, and a bar that goes while open says it closed.
   `src/game/testPhoneLayout.ts`' `fakeLayout(phone)` and `clearFakeLayout` stub the phone-only
-  query for its tests and the roster's. `showPlayers={false}` shows the switch alone, as before
+  query for its tests, the roster's and `PinnedBar`'s. `showPlayers={false}` shows the switch alone, as before
   the dropdown, after `beforeSwitch` when it is given, which only PLAYERS fills,
   `.has-before-switch`: one line where both fit, their tops in line), `TabRow` (a `nav`
   "Stats sections" of seven
