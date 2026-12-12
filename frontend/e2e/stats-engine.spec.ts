@@ -17,7 +17,12 @@ type StatsData = ReturnType<typeof bigStatsData>;
 /** The game's phone-only query (GameScreen.css), where the filter folds and the tab row scrolls. */
 const PHONE_ONLY =
   "((max-width: 768px) or (aspect-ratio < 5/4) or (max-height: 500px)) and (not ((min-width: 700px) and (aspect-ratio < 5/4)))";
-/** FilterBar's PANEL_MARGIN: the room the open desktop panel leaves below it in the window. */
+/**
+ * FilterBar's PANEL_GAP and PANEL_MARGIN, mirrored as PHONE_ONLY mirrors the game's query (this
+ * spec cannot import FilterBar.tsx, which imports its stylesheet): the room between the button and
+ * the open desktop panel, and the room the panel leaves below it in the window.
+ */
+const PANEL_GAP = 6;
 const PANEL_MARGIN = 8;
 
 const T0 = Date.UTC(2026, 10, 1, 20, 0);
@@ -113,16 +118,24 @@ function panelBoxes(page: Page) {
 test("the open panel stays inside the window and the column", async ({ page }) => {
   test.slow();
   await open(page, bigStatsData(), "/stats");
+  const tabRowTop = () => tabRow(page).evaluate((nav) => nav.getBoundingClientRect().top);
   for (const size of statsSizesFor(test.info().project.name, page.viewportSize()!)) {
     await page.setViewportSize(size);
+    if ((await summary(page).getAttribute("aria-expanded")) === "true") await summary(page).click();
+    await expect(panel(page)).toBeHidden();
+    await page.evaluate(() => scrollTo(0, 0));
+    const closedTop = await tabRowTop();
     await openPanel(page);
     const at = `at ${size.width}x${size.height}`;
     const boxes = await panelBoxes(page);
     expect(boxes.panel.left, `the panel's left ${at}`).toBeGreaterThanOrEqual(0);
     expect(boxes.panel.right, `the panel's right ${at}`).toBeLessThanOrEqual(boxes.window.width + 0.5);
     if (!(await phoneLayout(page))) {
-      expect(boxes.panel.bottom, `the panel's foot ${at}`).toBeLessThanOrEqual(boxes.window.height + 0.5);
-      expect(Math.abs(boxes.panel.left - boxes.button.left), `the panel under the button ${at}`).toBeLessThanOrEqual(0.5);
+      // Over the page from under the button: the tab row below it stays where it was.
+      expect(Math.abs((await tabRowTop()) - closedTop), `the page under the panel stays put ${at}`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(boxes.panel.top - boxes.button.bottom - PANEL_GAP), `the panel under the button ${at}`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(boxes.panel.left - boxes.button.left), `the panel's left at the button's ${at}`).toBeLessThanOrEqual(0.5);
+      expect(boxes.panel.bottom, `the panel's foot ${at}`).toBeLessThanOrEqual(boxes.window.height - PANEL_MARGIN + 0.5);
       expect(boxes.panel.right, `the panel inside the column ${at}`).toBeLessThanOrEqual(boxes.columnRight + 0.5);
     }
     for (const chip of boxes.chips) {
@@ -175,6 +188,9 @@ test("a long list scrolls inside the panel", async ({ page }) => {
   }
 });
 
+/** Waits two frames, for a new window size's layout. */
+const twoFrames = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
 /** Whether the stacked query and the phone-only query match. */
 const layoutOf = (page: Page) =>
   page.evaluate(
@@ -189,7 +205,7 @@ test("the bar does not grow with the players", async ({ page }) => {
     const out: { height: number; buttonTop: number; switchTop: number | null }[] = [];
     for (const size of sizes) {
       await page.setViewportSize(size);
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await twoFrames(page);
       out.push(
         await page.evaluate(() => ({
           height: document.querySelector(".filter-bar")!.getBoundingClientRect().height,
@@ -213,32 +229,52 @@ test("the bar does not grow with the players", async ({ page }) => {
   }
 });
 
+/** A box's place and height in the bar, and its width where it is checked. */
+type Place = { x: number; y: number; width?: number | "whole"; height: number | null };
+
 /**
  * PLAYERS' and a player page's switch-only bars as `development` drew them before the dropdown, by
- * layout: the bar's place in the column's content box and its height (its width is the column's),
- * and the switch's and the search box's places in the bar and their heights (the search box's
- * width too, or the bar's less 16px). The switch's width is its words', which each system's fonts
- * set, so it is left out, and so is the search box's height on desktop (null), its text's, which
- * each browser sets (30.8px in Chromium, 32px in Firefox); the bar's height holds it there.
+ * layout. In the bar's content box (its box less its padding): that box's height, and the places
+ * of the search box and the switch in it, the search box "whole" as wide as the box. The switch's
+ * width is its words', which each system's fonts set, so it is left out, and so is the search
+ * box's height on desktop (null), its text's, which each browser sets (30.8px in Chromium, 32px in
+ * Firefox); the content box's height holds it there. `box` is the bar's place in the page's column
+ * and its padding, checked only while the bar is in the column: Phase 29A moves these bars into its
+ * pinned band and takes their own box away.
  */
-const SWITCH_ONLY = {
-  desktop: { bar: [16, 16], players: { bar: 49.8, switch: [284, 8, 33.8], search: [12, 8, 256, null] }, player: { bar: 49.8, switch: [12, 8, 33.8] } },
-  stacked: { bar: [16, 16], players: { bar: 63, switch: [284, 8, 47], search: [12, 8, 256, 44] }, player: { bar: 63, switch: [12, 8, 47] } },
-  phone: { bar: [8, 8], players: { bar: 111, switch: [8, 58, 47], search: [8, 6, -16, 44] }, player: { bar: 59, switch: [8, 6, 47] } },
-} as const;
+const SWITCH_ONLY: Record<
+  "desktop" | "stacked" | "phone",
+  {
+    box: { x: number; y: number; padTop: number; padLeft: number };
+    players: { height: number; search: Place; switch: Place };
+    player: { height: number; switch: Place };
+  }
+> = {
+  desktop: {
+    box: { x: 16, y: 16, padTop: 8, padLeft: 12 },
+    players: { height: 33.8, search: { x: 0, y: 0, width: 256, height: null }, switch: { x: 272, y: 0, height: 33.8 } },
+    player: { height: 33.8, switch: { x: 0, y: 0, height: 33.8 } },
+  },
+  stacked: {
+    box: { x: 16, y: 16, padTop: 8, padLeft: 12 },
+    players: { height: 47, search: { x: 0, y: 0, width: 256, height: 44 }, switch: { x: 272, y: 0, height: 47 } },
+    player: { height: 47, switch: { x: 0, y: 0, height: 47 } },
+  },
+  phone: {
+    box: { x: 8, y: 8, padTop: 6, padLeft: 8 },
+    players: { height: 99, search: { x: 0, y: 0, width: "whole", height: 44 }, switch: { x: 0, y: 52, height: 47 } },
+    player: { height: 47, switch: { x: 0, y: 0, height: 47 } },
+  },
+};
 
 test("the switch-only bars do not change", async ({ page }) => {
   test.slow();
   const data = bigStatsData();
-  const counts = new Map<number, number>();
-  for (const record of data.games) {
-    for (const seat of record.seats) if (seat.player !== null && !seat.cpu) counts.set(seat.player, (counts.get(seat.player) ?? 0) + 1);
-  }
-  const busiest = Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
   await page.clock.setFixedTime(Math.max(...data.games.map((g) => g.endedAt)) + H);
+  // Any player's page draws the same bar.
   for (const [which, address] of [
     ["players", routePath({ page: "players" })],
-    ["player", routePath({ page: "player", number: busiest })],
+    ["player", routePath({ page: "player", number: 1 })],
   ] as const) {
     await stubStats(page, data);
     await page.goto(address);
@@ -246,34 +282,65 @@ test("the switch-only bars do not change", async ({ page }) => {
     await settle(page);
     for (const size of statsSizesFor(test.info().project.name, page.viewportSize()!)) {
       await page.setViewportSize(size);
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await twoFrames(page);
       const at = `${which} at ${size.width}x${size.height}`;
       const want = SWITCH_ONLY[await layoutOf(page)];
       const got = await page.evaluate(() => {
-        const rect = (selector: string) => document.querySelector(selector)?.getBoundingClientRect() ?? null;
+        const bar = document.querySelector(".filter-bar")!;
+        const barStyle = getComputedStyle(bar);
+        const barBox = bar.getBoundingClientRect();
+        const inset = (side: "Top" | "Right" | "Bottom" | "Left") =>
+          parseFloat(barStyle.getPropertyValue(`padding-${side.toLowerCase()}`)) +
+          parseFloat(barStyle.getPropertyValue(`border-${side.toLowerCase()}-width`));
+        const content = {
+          x: barBox.x + inset("Left"),
+          y: barBox.y + inset("Top"),
+          width: barBox.width - inset("Left") - inset("Right"),
+          height: barBox.height - inset("Top") - inset("Bottom"),
+        };
+        const placeOf = (selector: string) => {
+          const rect = document.querySelector(selector)?.getBoundingClientRect();
+          return rect ? { x: rect.x - content.x, y: rect.y - content.y, width: rect.width, height: rect.height } : null;
+        };
         const main = document.querySelector(".stats-main")!;
-        const style = getComputedStyle(main);
+        const mainStyle = getComputedStyle(main);
         const column = main.getBoundingClientRect();
-        const bar = rect(".filter-bar")!;
-        const sw = rect(".filter-switch")!;
-        const search = rect(".players-search");
         return {
-          columnWidth: column.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
-          bar: [bar.x - column.x, bar.y - column.y, bar.width, bar.height],
-          switch: [sw.x - bar.x, sw.y - bar.y, sw.height],
-          search: search && [search.x - bar.x, search.y - bar.y, search.width, search.height],
+          content,
+          search: placeOf(".players-search"),
+          switch: placeOf(".filter-switch")!,
+          inColumn: bar.parentElement === main,
+          box: {
+            x: barBox.x - column.x,
+            y: barBox.y - column.y,
+            width: barBox.width,
+            columnWidth: column.width - parseFloat(mainStyle.paddingLeft) - parseFloat(mainStyle.paddingRight),
+            padTop: parseFloat(barStyle.paddingTop),
+            padLeft: parseFloat(barStyle.paddingLeft),
+          },
         };
       });
-      const near = (actual: number[], expected: readonly (number | null)[], what: string) =>
-        expected.forEach((value, i) => {
-          if (value !== null) expect(Math.abs(actual[i] - value), `${what} [${i}] ${at}: ${actual}`).toBeLessThanOrEqual(0.5);
-        });
-      near(got.bar, [...want.bar, got.columnWidth, want[which].bar], "the bar");
-      near(got.switch, want[which].switch, "the switch");
+      const near = (actual: number, expected: number, what: string) =>
+        expect(Math.abs(actual - expected), `${what} ${at}: ${actual}`).toBeLessThanOrEqual(0.5);
+      const expectPlace = (actual: { x: number; y: number; width: number; height: number }, place: Place, what: string) => {
+        near(actual.x, place.x, `${what}'s left`);
+        near(actual.y, place.y, `${what}'s top`);
+        if (place.width === "whole") near(actual.width, got.content.width, `${what}'s width`);
+        else if (place.width !== undefined) near(actual.width, place.width, `${what}'s width`);
+        if (place.height !== null) near(actual.height, place.height, `${what}'s height`);
+      };
+      near(got.content.height, want[which].height, "the bar's content height");
+      expectPlace(got.switch, want[which].switch, "the switch");
       if (which === "players") {
-        const search = want.players.search;
         expect(got.search, `the search box ${at}`).not.toBeNull();
-        near(got.search!, [search[0], search[1], search[2] < 0 ? got.bar[2] + search[2] : search[2], search[3]], "the search box");
+        expectPlace(got.search!, want.players.search, "the search box");
+      }
+      if (got.inColumn) {
+        near(got.box.x, want.box.x, "the bar's left in the column");
+        near(got.box.y, want.box.y, "the bar's top in the column");
+        near(got.box.width, got.box.columnWidth, "the bar's width");
+        near(got.box.padTop, want.box.padTop, "the bar's top padding");
+        near(got.box.padLeft, want.box.padLeft, "the bar's left padding");
       }
     }
   }
@@ -349,12 +416,12 @@ async function drag(page: Page, x: number, y: number, distance: number): Promise
 }
 
 test("the Players dropdown opens and closes", async ({ page }) => {
+  test.slow();
   const project = test.info().project.name;
   const group = page.getByRole("group", { name: "Players" });
   const visibleSwitch = page.getByRole("switch", { name: "Include games with Bots" });
   await open(page, SMALL, "/stats");
-  const sizes = project === "phone-360" ? [page.viewportSize()!, NARROW_PHONE] : [page.viewportSize()!];
-  for (const size of sizes) {
+  for (const size of statsSizesFor(project, page.viewportSize()!)) {
     await page.setViewportSize(size);
     await page.evaluate(() => scrollTo(0, 0));
     const at = `at ${size.width}x${size.height}`;
@@ -385,6 +452,18 @@ test("the Players dropdown opens and closes", async ({ page }) => {
     await glance.click({ position: { x: box.width - 4, y: 4 } });
     await expect(group, `a press outside closes it ${at}`).toBeHidden();
 
+    // The keyboard's focus moving out of the bar closes it: the desktop panel may lie over the tab
+    // row, which the switch's Tab reaches next (its first link, or in Firefox on phones the row
+    // itself, which scrolls).
+    await summary(page).click();
+    await expect(group, at).toBeVisible();
+    await visibleSwitch.focus();
+    await page.keyboard.press("Tab");
+    const focusInTabRow = () =>
+      tabRow(page).evaluate((nav) => document.activeElement !== null && nav.contains(document.activeElement));
+    await expect.poll(focusInTabRow, `the focus in the tab row ${at}`).toBe(true);
+    await expect(group, `the focus leaving closes it ${at}`).toBeHidden();
+
     if (project.startsWith("phone")) {
       // A finger that lands outside the bar to scroll the page leaves the panel open.
       await summary(page).click();
@@ -401,12 +480,6 @@ test("the Players dropdown opens and closes", async ({ page }) => {
     await expect(page, at).toHaveURL(/\/stats$/);
     await page.keyboard.press("Escape");
     await expect(group, at).toBeHidden();
-  }
-  if (project === "desktop" || project === "firefox") {
-    // A phone-sized window reads the phone's line.
-    await page.setViewportSize({ width: 412, height: 915 });
-    await expect(summary(page)).toHaveText(/^Players: \d+ of \d+ · Bots (off|on)$/);
-    await expect(group).toBeHidden();
   }
 });
 
@@ -541,10 +614,8 @@ test("the grey controls share one look", async ({ page }) => {
   expect(await face(tab)).toBe("#857b73");
   expect(await tab.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
 
-  // Escape from outside the bar closes the panel and puts the focus on the button.
-  await page.keyboard.press("Escape");
+  // The focus leaving the bar for the tab row closed the panel, and the button opens it again.
   await expect(panel(page)).toBeHidden();
-  await expect(summary(page)).toBeFocused();
   await summary(page).click();
   await expect(panel(page)).toBeVisible();
 
