@@ -66,7 +66,7 @@
     text-align: left;
 }
 
-/* Phones (the game's phone-only query): less room between the parts, as TabsPage.css has, and a
+/* Phones (the game's phone-only query): less room between the parts, as StatsPage.css has, and a
    smaller heading. */
 @media ((max-width: 768px) or (aspect-ratio < 5/4) or (max-height: 500px)) and (not ((min-width: 700px) and (aspect-ratio < 5/4))) {
     .votes-tab,

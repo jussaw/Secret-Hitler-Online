@@ -1,0 +1,84 @@
+/* The stats page: its pinned bar's rows (PinnedBar.css draws the band), then the sections in a
+   column, each a heading over its tab's cards. Every child has min-width: 0, so a long name wraps
+   inside its column instead of widening the page. */
+
+/* The bar: a row of the filter (and, later, the search box), then the section buttons. */
+.stats-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.stats-bar > * {
+    min-width: 0;
+}
+
+.stats-bar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px 16px;
+    min-width: 0;
+}
+
+.stats-bar-row > * {
+    min-width: 0;
+}
+
+.stats-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    min-width: 0;
+}
+
+.stats-section {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.stats-sections > *,
+.stats-section > * {
+    min-width: 0;
+}
+
+/* A section's heading, above its tab's sub-headings: the header font, larger than they are. Its
+   8px above puts the section's own top (which the lit button reads) at the bar's edge when a
+   press lands the heading just under the bar (App.css's scroll-padding-top). */
+.stats-screen h2.stats-section-heading {
+    font-family: var(--headerFont);
+    font-weight: normal;
+    font-style: normal;
+    font-size: 32px;
+    line-height: 1.2;
+    color: var(--headerTextColor);
+    margin: 8px 0 0;
+    overflow-wrap: anywhere;
+}
+
+.stats-screen .stats-section:first-child > h2.stats-section-heading {
+    margin-top: 0;
+}
+
+/* Phones (the game's phone-only query): the Players line across the bar, less room between the
+   parts, and a smaller heading. */
+@media ((max-width: 768px) or (aspect-ratio < 5/4) or (max-height: 500px)) and (not ((min-width: 700px) and (aspect-ratio < 5/4))) {
+    .stats-bar-row > .filter-bar {
+        flex: 1 1 100%;
+    }
+
+    .stats-sections {
+        gap: 24px;
+    }
+
+    .stats-section {
+        gap: 8px;
+    }
+
+    .stats-screen h2.stats-section-heading {
+        font-size: 28px;
+    }
+}

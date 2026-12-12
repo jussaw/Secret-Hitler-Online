@@ -8,7 +8,7 @@ import { RivalsTab } from "./RivalsTab";
 import { RolesTab } from "./RolesTab";
 import { VotesTab } from "./VotesTab";
 
-/** A stats tab: its route, its label in the tab row, its heading as a section, and its page. */
+/** A stats tab: its route, its section button's label, its heading as a section, and its page. */
 export interface StatsTab {
   id: TabId;
   label: string;
@@ -17,7 +17,10 @@ export interface StatsTab {
   Component: (props: { stats: StatsContext }) => JSX.Element;
 }
 
-/** The seven tabs, in the tab row's order. Each phase fills its own tab's file. */
+/**
+ * The seven tabs, in the order of the stats page's sections and their buttons. Each phase fills
+ * its own tab's file.
+ */
 export const TABS: readonly StatsTab[] = [
   { id: "overview", label: "OVERVIEW", heading: "Overview", Component: OverviewTab },
   { id: "roles", label: "ROLES & CARDS", heading: "Roles & cards", Component: RolesTab },
