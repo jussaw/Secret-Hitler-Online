@@ -131,6 +131,9 @@ test("the page check catches what it should", async ({ page }) => {
       <div class="stats-screen"><main class="stats-main">${body}</main></div>`);
     return statsPageProblems(page, scope);
   };
+  /** A page of two parts, the scope `#inside` and the rest `#outside`. */
+  const parts = (inside: string, outside: string) =>
+    `<section id="inside">${inside}</section><section id="outside">${outside}</section>`;
   const wide = `<div id="wide" style="width: 2000px; height: 10px"></div>`;
 
   for (const [width, height] of [
@@ -151,8 +154,6 @@ test("the page check catches what it should", async ({ page }) => {
 
     // A scope: the elements past the window's edges are looked for inside it and the pinned top
     // only, while the page's own sideways scroll counts wherever it comes from.
-    const parts = (inside: string, outside: string) =>
-      `<section id="inside">${inside}</section><section id="outside">${outside}</section>`;
     expect((await at(width, height, parts("<p>Fits.</p>", wide), "#inside")).sideways, "a wide div outside the scope").toEqual(
       []
     );
@@ -225,14 +226,12 @@ test("the page check catches what it should", async ({ page }) => {
       (await at(width, height, card(ranked(270), `<h4 class="stats-card-title">Wins</h4>`))).outsideCards,
       "a card whose title is an h4"
     ).toEqual(["Wins: [18.0, 288.0] outside [18.0, 282.0]"]);
-    const scoped = (inside: string, outside: string) =>
-      `<section id="inside">${inside}</section><section id="outside">${outside}</section>`;
     expect(
-      (await at(width, height, scoped(card(ranked(270)), "<p>Fits.</p>"), "#inside")).outsideCards,
+      (await at(width, height, parts(card(ranked(270)), "<p>Fits.</p>"), "#inside")).outsideCards,
       "a table over its card's padding inside the scope"
     ).toEqual(["Wins: [18.0, 288.0] outside [18.0, 282.0]"]);
     expect(
-      (await at(width, height, scoped("<p>Fits.</p>", card(ranked(270))), "#inside")).outsideCards,
+      (await at(width, height, parts("<p>Fits.</p>", card(ranked(270))), "#inside")).outsideCards,
       "one outside the scope"
     ).toEqual([]);
   }

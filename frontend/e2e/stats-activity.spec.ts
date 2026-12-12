@@ -3,7 +3,7 @@ import type { StatsData } from "../src/stats/record";
 import { makeRecord, makeSeats } from "../src/stats/testRecords";
 import { wrappedLabels } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, checkStatsPage, expectWholeTables, statsSizesFor, stubStats, type WholeTable } from "./stats";
+import { bigStatsData, checkStatsPage, dataCard, expectWholeTables, statsSizesFor, stubStats, type WholeTable } from "./stats";
 
 /**
  * ACTIVITY in the browser: the tab fits at every stats size, Decision times whole in its card
@@ -12,7 +12,7 @@ import { bigStatsData, checkStatsPage, expectWholeTables, statsSizesFor, stubSta
  * zone's, and every load draws Decision times alike, in the app's own fonts (#99).
  */
 
-/** The part of the page ACTIVITY's checks look inside. */
+/** The part of the page ACTIVITY's checks and its card and chart look-ups look inside. */
 const SCOPE = ".stats-main";
 
 /** Decision times fits its card without scrolling, at every size but those it scrolled at before
@@ -88,13 +88,13 @@ test("the charts show the value under the pointer or a tap", async ({ page }) =>
     else await target.hover();
   };
 
-  await point(page.getByRole("img", { name: "Games by day of the week", exact: true }));
-  await expect(page.locator(SCOPE).locator('[data-card="day-of-week"] .chart-tooltip')).toHaveText(
+  await point(page.locator(SCOPE).getByRole("img", { name: "Games by day of the week", exact: true }));
+  await expect(dataCard(page, "day-of-week", SCOPE).locator(".chart-tooltip")).toHaveText(
     /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*: \d+ games?$/
   );
 
-  await point(page.locator(SCOPE).locator('[data-card="calendar"] rect.day[data-shade="4"]').first());
-  await expect(page.locator(SCOPE).locator('[data-card="calendar"] .chart-tooltip')).toHaveText(
+  await point(dataCard(page, "calendar", SCOPE).locator('rect.day[data-shade="4"]').first());
+  await expect(dataCard(page, "calendar", SCOPE).locator(".chart-tooltip")).toHaveText(
     /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2} \d{4}: \d+ games?$/
   );
 });
@@ -102,7 +102,7 @@ test("the charts show the value under the pointer or a tap", async ({ page }) =>
 test("the arrow keys move a chart's details", async ({ page }) => {
   desktopOnly();
   await open(page);
-  const chart = page.getByRole("group", { name: "Games by day of the week", exact: true });
+  const chart = page.locator(SCOPE).getByRole("group", { name: "Games by day of the week", exact: true });
   await chart.focus();
   await page.keyboard.press("ArrowRight");
   await expect(chart.locator(".chart-tooltip")).toHaveText(/^Monday: \d+ games?$/);
@@ -118,7 +118,7 @@ test("the arrow keys move a chart's details", async ({ page }) => {
  * text's own boxes.
  */
 function decisionTimesLayout(page: Page): Promise<string[]> {
-  return page.locator(SCOPE).locator('[data-card="decision-times"] table').evaluate((table) => {
+  return dataCard(page, "decision-times", SCOPE).locator("table").evaluate((table) => {
     const width = (el: Element) => el.getBoundingClientRect().width.toFixed(2);
     const heads = Array.from(table.querySelectorAll("thead th")).map((th) => `${th.textContent} ${width(th)}`);
     const names = Array.from(table.querySelectorAll("tbody th")).map((th) => {
@@ -171,12 +171,12 @@ test("every load draws the decision times alike, in the app's own fonts", async 
 test("PER MONTH redraws games over time, cumulative games and attendance", async ({ page }) => {
   desktopOnly();
   await open(page);
-  await expect(page.getByRole("img", { name: "Games per week", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "PER MONTH" }).click();
+  await expect(page.locator(SCOPE).getByRole("img", { name: "Games per week", exact: true })).toBeVisible();
+  await page.locator(SCOPE).getByRole("button", { name: "PER MONTH" }).click();
   for (const name of ["Games per month", "Cumulative games per month", "Attendance per month"]) {
-    await expect(page.getByRole("img", { name, exact: true })).toBeVisible();
+    await expect(page.locator(SCOPE).getByRole("img", { name, exact: true })).toBeVisible();
   }
-  await expect(page.getByRole("img", { name: "Games per week", exact: true })).toHaveCount(0);
+  await expect(page.locator(SCOPE).getByRole("img", { name: "Games per week", exact: true })).toHaveCount(0);
 });
 
 /** One counted five-player game across midnight UTC, from 23:30 on Friday 13 November 2026. */
@@ -201,7 +201,7 @@ for (const [timezoneId, day] of [
     test(`the busiest day is ${day}`, async ({ page }) => {
       desktopOnly();
       await open(page, midnightGame());
-      await expect(page.locator(SCOPE).locator('[data-card="busiest-times"]')).toContainText(`Busiest day: ${day} · 1 game`);
+      await expect(dataCard(page, "busiest-times", SCOPE)).toContainText(`Busiest day: ${day} · 1 game`);
     });
   });
 }

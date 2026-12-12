@@ -642,6 +642,14 @@ export function card(page: Page, name: string, scope = ".stats-main"): Locator {
   return page.locator(scope).getByRole("region", { name, exact: true });
 }
 
+/**
+ * The cell `[data-card="slug"]` (an ACTIVITY or RECORDS card's wrapper) inside `scope`, a CSS
+ * selector, `.stats-main` by default, as `card` looks for a region.
+ */
+export function dataCard(page: Page, slug: string, scope = ".stats-main"): Locator {
+  return page.locator(scope).locator(`[data-card="${slug}"]`);
+}
+
 // ---------------------------------------------------------------------------------------------
 // The game's first download.
 

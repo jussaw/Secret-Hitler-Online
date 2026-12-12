@@ -98,11 +98,11 @@ test("RIVALS' matrices scroll inside their cards", async ({ page }) => {
       const region = card(page, label, SCOPE);
       await region.scrollIntoViewIfNeeded();
       const result = await region.evaluate((el) => {
-        const card = el.closest("section")!.getBoundingClientRect();
+        const cardBox = el.closest("section")!.getBoundingClientRect();
         const box = el.getBoundingClientRect();
         const head = el.querySelector('th[scope="row"]')!;
         const name = () => head.getBoundingClientRect().left;
-        const before = { left: box.left, right: box.right, card: { left: card.left, right: card.right } };
+        const before = { left: box.left, right: box.right, card: { left: cardBox.left, right: cardBox.right } };
         const widths = { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth };
         const nameBefore = name();
         el.scrollLeft = el.scrollWidth;

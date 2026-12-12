@@ -3,7 +3,7 @@ import type { StatsData } from "../src/stats/record";
 import { makeRecord, makeSeats } from "../src/stats/testRecords";
 import { MIN_TARGET } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, checkStatsPage, statsSizesFor, stubStats } from "./stats";
+import { bigStatsData, checkStatsPage, dataCard, statsSizesFor, stubStats } from "./stats";
 
 /**
  * RECORDS in the browser: the tab fits at every stats size with its game link a 44px target, the
@@ -69,7 +69,7 @@ test("See the game opens the upset's game", async ({ page }) => {
   desktopOnly();
   const data = bigStatsData();
   await open(page, data);
-  await page.locator(SCOPE).locator('[data-card="rating-records"]').getByRole("link", { name: "See the game" }).click();
+  await dataCard(page, "rating-records", SCOPE).getByRole("link", { name: "See the game" }).click();
   await expect(page).toHaveURL(/\/games\/[^/]+$/);
   const id = decodeURIComponent(new URL(page.url()).pathname.split("/").pop()!);
   expect(data.games.map((game) => game.id)).toContain(id);
@@ -101,9 +101,9 @@ test.describe("in Europe/Paris", () => {
   test("the game started on 1 November, so Ann is this month's player of the month", async ({ page }) => {
     desktopOnly();
     await open(page, halloweenGame(), NOVEMBER_20);
-    await expect(page.locator(SCOPE).locator('[data-card="player-of-the-month"]')).toContainText("November 2026");
-    await expect(page.locator(SCOPE).locator('[data-card="player-of-the-month"] .records-line')).toHaveText("Ann, Bo · 1 win");
-    await expect(page.locator(SCOPE).locator('[data-card="players-of-the-month"]')).toContainText("No completed months yet.");
+    await expect(dataCard(page, "player-of-the-month", SCOPE)).toContainText("November 2026");
+    await expect(dataCard(page, "player-of-the-month", SCOPE).locator(".records-line")).toHaveText("Ann, Bo · 1 win");
+    await expect(dataCard(page, "players-of-the-month", SCOPE)).toContainText("No completed months yet.");
   });
 });
 
@@ -113,8 +113,8 @@ test.describe("in America/Los_Angeles", () => {
   test("the game started on 31 October, so it is in the history", async ({ page }) => {
     desktopOnly();
     await open(page, halloweenGame(), NOVEMBER_20);
-    await expect(page.locator(SCOPE).locator('[data-card="player-of-the-month"]')).toContainText("No wins yet this month.");
-    const history = page.locator(SCOPE).locator('[data-card="players-of-the-month"] tbody tr');
+    await expect(dataCard(page, "player-of-the-month", SCOPE)).toContainText("No wins yet this month.");
+    const history = dataCard(page, "players-of-the-month", SCOPE).locator("tbody tr");
     await expect(history).toHaveCount(1);
     await expect(history.locator(".records-sub")).toHaveText("October 2026");
     await expect(history.locator("li")).toHaveText(["Ann", "Bo"]);
