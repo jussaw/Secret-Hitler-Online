@@ -1339,11 +1339,11 @@ Issue #140, second part, beside 29A. Its branch holds the spec's five plans and 
 
 - [x] The stats' player chips in a dropdown on every size: "Players: 7 of 10" beside the Bots switch on desktop and in tall windows, the folded line with the switch inside on phones; the panel over the page, inside the window and the page's column, open while chips are pressed and closed by the button, Escape or a press outside
 - [x] The filter bar one row tall with ten long names, the panel inside the window, and `checkStatsPage` passing open and closed, at every size in all four projects, checked with Linux fonts too
-- [ ] `CLAUDE.md` and `README.md` updated; the pull request shows the stats home and its open dropdown before and after, on desktop and on a phone
+- [x] `CLAUDE.md` and `README.md` updated; the pull request shows the stats home and its open dropdown before and after, on desktop and on a phone
 
 **Phase 29B acceptance**
 
-- [ ] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
+- [x] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
 - [ ] PR merged into `development`
 
 ---

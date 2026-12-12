@@ -678,7 +678,8 @@ keeps credit to upstream and to the board game's creators.
   preload, or the stats pages, `React.lazy`'s `src/stats/StatsApp` in `Suspense`, with neither.
   The stats are a chunk of their own: nothing outside `src/stats/` imports from it but that
   `import()`, and nothing in it imports `App`, the game, lobby or login pages or `SoundManager`
-  (leaf modules such as `src/constants`, `src/header/SiteHeader` and `src/discord/` are fine), so
+  (leaf modules such as `src/constants`, `src/header/SiteHeader`, `src/discord/` and
+  `src/game/phoneLayout`, which `FilterBar` reads, are fine), so
   the game's first
   download holds none of it
   (`npm run first-download` gives its gzipped size). The web fonts are the app's own (#99):
@@ -960,12 +961,29 @@ keeps credit to upstream and to the board game's creators.
   (`legend` and `tooltip` are optional: the line chart draws its own and passes neither);
   `chartParts.tsx` also has `YAxis`, `nearest` and `px`; `axis.ts`'s `niceTicks`; `charts.css`;
   Phase 21's charts share them all),
-  `FilterBar` (a chip per player by name, `aria-pressed`, and the switch "Include games with
-  Bots", the user's word for games with CPU players, in the lobby's grey, `greyButtons.css`'s
-  `.stats-grey`, which the tabs share; controlled, so the address is the filter's only copy; in
-  the phone-only query one line, "Players: 7 of 8 · Bots off", that opens the panel;
-  `showPlayers={false}` shows the switch alone, after `beforeSwitch` when it is given, which only
-  PLAYERS fills, `.has-before-switch`: one line where both fit, their tops in line), `TabRow` (a `nav`
+  `FilterBar` (Phase 29B, #140: the Players dropdown, `button.filter-summary` with
+  `aria-expanded`, whose panel, `.filter-panel` with `hidden` while closed, holds a chip per
+  player by name, `aria-pressed`, under "Players"; and the switch "Include games with Bots", the
+  user's word for games with CPU players; all in the lobby's grey, `greyButtons.css`'s
+  `.stats-grey`, which the tabs share; controlled, so the address is the filter's only copy. On
+  desktop and in tall windows the button reads `playersSummary`'s "Players: 7 of 10" with the
+  switch beside it on one row however many play, and the panel drops over the page from under the
+  button (`PANEL_GAP`, 6px, its inline `top`), as wide as its chips on one line but no wider than
+  from the button's left to the page's column's right, and no taller than the room below it less
+  `PANEL_MARGIN` (8px), scrolling inside itself (`panelLimits(button, columnRight, viewHeight)`,
+  a `PanelLimits`, measured before it is drawn and on every resize and scroll); in the phone-only
+  query (`usePhoneLayout`) the button is `filterSummary`'s one line, "Players: 7 of 8 · Bots
+  off", and the panel opens below it in the flow, with the switch inside it after the chips. A
+  chip, the switch and a new address keep the panel open; the button, Escape anywhere (which puts
+  the focus on the button; not an Escape something else took first with `preventDefault`, such as
+  a chart clearing its details), a click outside the bar and the keyboard's focus moving to
+  something outside the bar (which the desktop panel may lie over) close it, never a finger that
+  lands outside to scroll, nor a blur with nothing new focused (Safari's press on a chip takes no
+  focus); `onOpenChange` hears each change, and a bar that goes while open says it closed.
+  `src/game/testPhoneLayout.ts`' `fakeLayout(phone)` and `clearFakeLayout` stub the phone-only
+  query for its tests and the roster's. `showPlayers={false}` shows the switch alone, as before
+  the dropdown, after `beforeSwitch` when it is given, which only PLAYERS fills,
+  `.has-before-switch`: one line where both fit, their tops in line), `TabRow` (a `nav`
   "Stats sections" of seven
   `StatsLink`s in the button
   look carrying the filter, the current one orange and `aria-current="page"`, which the row (never
@@ -1979,7 +1997,9 @@ keeps credit to upstream and to the board game's creators.
   counts too; and in the stacked query, controls under 44px, but for a
   link inline in a sentence of a `p` and never one in a table cell, and field text under 16px),
   `checkStatsPage(page, size)` (sets the size, waits two frames, and expects none; every stats spec
-  checks its pages with it and writes no sideways or fit check of its own but the one below),
+  checks its pages with it and writes no sideways or fit check of its own but the one below and
+  the Players panel's, which lies over the page, where no page check looks: `stats-engine.spec.ts`
+  holds it inside the window and the column),
   `WholeTable` and `expectWholeTables(page, tables, size)` (#109: each table's `ScrollRegion` no
   wider inside than its box at `size`, but at the table's `scrollsAt` sizes, `WxH`, those it
   scrolled at before its heads sorted (#99 dropped the phone projects' own sizes, which only the
@@ -2003,12 +2023,24 @@ keeps credit to upstream and to the board game's creators.
   and (`desktop`) a real seven-seat game's page
   opened by its `gameId`: a block per round, the first election failed, a decision's time and the
   accepted veto. `stats-engine.spec.ts` checks the filter and the tab row at every size (on phones
-  the tab row one row that scrolls, and the open panel of ten twelve-character chips fitting at
-  320x568), that the chips and the CPU switch change the address and follow back and a reload, that
-  the tabs keep the filter and a link to a tab shows it in the row, that phones fold the filter into
-  one line, that every flex or grid child with text can shrink, that the grey controls share one
-  look, and, on `charts.css` alone, that a tooltip keeps its width at either edge and a hovered bar
-  is outlined. `stats-overview.spec.ts` checks OVERVIEW at every size against `bigStatsData()`
+  the tab row one row that scrolls, and at every size the open panel of ten twelve-character chips
+  fitting, at 320x568 too), that the open panel stays inside the window, and on desktop and in
+  tall windows lies over the page (the tab row unmoved) `PANEL_GAP` under its button, from its
+  left, inside the page's column and `PANEL_MARGIN` above the window's bottom (both mirrored from
+  `FilterBar`), every chip inside it, that sixty players scroll inside the panel at 1280x720 and
+  820x1180, a wheel over it leaving the page put (`desktop` and `firefox`), that the closed bar is
+  as tall with ten long names as with three and, off phones, the button and the switch on one
+  line, that PLAYERS' and a player page's switch-only bars keep what `development` drew before the
+  dropdown (`SWITCH_ONLY`, by layout: the height of the bar's content box and the places in it,
+  and, while the bar is in the page's column, its place and padding there), that the chips and
+  the CPU switch change the address and follow back and a reload with the panel open, that the
+  tabs keep the filter and a link to a tab shows it in the row, that the Players dropdown opens
+  and closes at every size (its words by layout, a chip keeping it open, Escape, a press outside
+  and a Tab out of the bar closing it and, on phones, a finger's drag outside scrolling the page
+  and closing nothing, sent through Chromium's own touch events), that every
+  flex or grid child with text can shrink, that the grey controls share one look, and, on
+  `charts.css` alone, that a tooltip keeps its width at either edge and a hovered bar is
+  outlined. `stats-overview.spec.ts` checks OVERVIEW at every size against `bigStatsData()`
   two days after its last game (twelve-character leaders, CPU games off and on), that its numbers
   follow the chips, the CPU switch, back and a fresh load, and that a hover or a tap on the rating
   history puts a crosshair on a game, its tooltip naming the game and every shown player's rating,
@@ -2353,7 +2385,9 @@ documents the file's name (`readme`, `development`, `claude`).
   `docs/superpowers/specs/2026-11-17-bot-skill-design.md`, whose "Names the phases share" pins the
   names and file owners those phases share; sortable stats tables (#109, Phases 27A and 27B):
   `docs/superpowers/specs/2026-11-18-sortable-tables-design.md`; Discord accounts on player
-  pages (Phase 28): `docs/superpowers/specs/2026-11-28-discord-on-player-page-design.md`.
+  pages (Phase 28): `docs/superpowers/specs/2026-11-28-discord-on-player-page-design.md`; one
+  stats page, a stat search and pinned headers (#140, Phases 29A to 29D):
+  `docs/superpowers/specs/2026-12-11-one-stats-page-design.md`.
 
 ## Constraints
 
