@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import { createRef } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import SiteHeader, { type HeaderLinkProps, type SitePlace } from "./SiteHeader";
 import { heldBack } from "./testClicks";
@@ -18,6 +19,12 @@ function DrawnLink(props: HeaderLinkProps) {
 describe("SiteHeader", () => {
   afterEach(() => {
     document.body.innerHTML = "";
+  });
+
+  it("forwardsItsRef", () => {
+    const ref = createRef<HTMLElement>();
+    render(<SiteHeader ref={ref} current="play" />);
+    expect(ref.current).toBe(screen.getByRole("banner"));
   });
 
   it("names its navigation Site, on the login page and the stats pages alike", () => {

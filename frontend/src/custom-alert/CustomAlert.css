@@ -41,7 +41,8 @@
 }
 
 /* The page under a prompt, its header included, dimmed and blurred. A browser without
-   backdrop-filter dims it alone. The header's speaker stays above the overlay (SoundControl.css). */
+   backdrop-filter dims it alone. The speaker, fixed over the header's right end, stays above the
+   overlay (SoundControl.css). */
 #alert-background {
     position: fixed;
     width: 100%;

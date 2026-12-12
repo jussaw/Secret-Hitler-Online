@@ -2,8 +2,14 @@
 
 /* The header of the login page and the stats pages (the lobby and the game keep App-header): the
    game header's orange bar and title size. App.css styles every header as a centred column, so
-   this sets its own layout. Desktop: the title at the left, the links at the right, in one row. */
+   this sets its own layout. Desktop: the title at the left, the links at the right, in one row.
+   It stays at the top of the window while the page scrolls, above the page and under a prompt's
+   overlay (50 to 75). On the stats pages the box that holds it and the page's bar is what sticks
+   (StatsApp.css's .stats-top), and the header inside it is not sticky itself. */
 .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
     box-sizing: border-box;
     min-height: 0;
     display: flex;

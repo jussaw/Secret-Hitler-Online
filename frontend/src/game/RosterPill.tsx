@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { DiscordAccount } from "../discord/discord";
 import { DiscordPill } from "../discord/DiscordPill";
+import { PAGE_HEADER_HEIGHT } from "../pinned/usePinnedTop";
 import { pillBridge, placePill, type Box, type PillPlacement } from "./pillPlacement";
 import "./RosterPill.css";
 
@@ -29,8 +30,8 @@ const samePlace = (a: Place | null, b: Place) =>
  * fixed to the window, so no column or card clips it. It is no link, and screen readers skip it,
  * as the row's name is described with the account (RosterRow). It measures the row and the drawn
  * pill, which is the wrapper's whole box, before each paint, and again when the window scrolls or
- * changes size, and stands where `placePill` says, below or above the row, its caret pointing at
- * the row. A bridge, part of the pill, covers the gap to the row (`pillBridge`), so a mouse on its
+ * changes size, and stands where `placePill` says, below or above the row and clear of the pinned
+ * header (`--page-header-height`), its caret pointing at the row. A bridge, part of the pill, covers the gap to the row (`pillBridge`), so a mouse on its
  * way to the pill (a short window's compact rows) never leaves the row for another one.
  */
 export default function RosterPill({ account }: { account: DiscordAccount }) {
@@ -44,10 +45,13 @@ export default function RosterPill({ account }: { account: DiscordAccount }) {
     if (!wrapper || !row || !drawn) return;
     const pill = drawn.getBoundingClientRect();
     const rowBox = row.getBoundingClientRect();
+    // The pinned header's bottom, which the pill never opens over (usePinnedTop measures it).
+    const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(PAGE_HEADER_HEIGHT)) || 0;
     const at = placePill(
       rowBox,
       { width: pill.width, height: pill.height },
-      { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }
+      { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight },
+      header
     );
     const placed = { left: at.left, top: at.top, right: at.left + pill.width, bottom: at.top + pill.height };
     const next = { at, bridge: pillBridge(rowBox, placed, at.side) };

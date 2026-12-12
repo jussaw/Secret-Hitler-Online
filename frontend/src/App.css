@@ -1,10 +1,20 @@
 @import './variables.css';
 
+/* Sideways overflow is clipped, not hidden: `hidden` would make body a scroll container that never
+   scrolls, and a sticky header or bar would stick to it and scroll away with the page, while
+   `clip` makes no scroll container. Wide content still shows in body.scrollWidth (the browser
+   tests read it). */
 html,body {
     margin: 0;
     padding: 0;
-    overflow-x: hidden;
+    overflow-x: clip;
     background-color: var(--backgroundLight);
+}
+
+/* A scroll into view, a keyboard focus and an in-page link land below what is pinned at the top:
+   the page's header, and on the stats pages the bar under it (usePinnedTop measures it). */
+html {
+    scroll-padding-top: var(--pinned-top, 0px);
 }
 
 div {
@@ -12,7 +22,7 @@ div {
 }
 
 header { /*This is the bar that appears at the top of the game.*/
-    position: relative; /* for the sound control at its right (SoundControl.css) */
+    position: relative; /* for the spectator count at its left (SpectatorCount.css) */
     background-color: #E05B2B; /*var(--headerFill);*/
     min-height: 6vh; /*This means 8% of the viewport height.*/
     display: flex;
@@ -22,6 +32,18 @@ header { /*This is the bar that appears at the top of the game.*/
     font-size: calc(12px + 4vmin); /*This means 10px plus 2% of the window's smallest dimension.*/
     font-family: var(--headerFont);
     color: var(--headerTextColor);
+}
+
+/* The lobby's and the game's header stays at the top of the window while the page scrolls (only
+   where the page does: a phone held sideways, 320x568), above the page, a phone's roster pill (40)
+   and the spectators' list it holds, and under a prompt's overlay (#alert, 50 to 75), which dims
+   it. The speaker (SoundControl.css) is drawn after it, fixed over its right end above the
+   overlay. Only this class pins: App.css's header rule also styles the game page's card on the
+   stats pages. The site header pins itself (SiteHeader.css). */
+.App-header {
+    position: sticky;
+    top: 0;
+    z-index: 45;
 }
 
 h1 { /*Big sweeping labels/headers*/

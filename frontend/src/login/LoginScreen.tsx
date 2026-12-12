@@ -1,7 +1,9 @@
+import { useRef } from "react";
 import type { Me } from "../account/account";
 import { ABOUT_URL, ISSUES_URL, LOBBY_CODE_LENGTH, RULES_URL } from "../constants";
 import SiteHeader from "../header/SiteHeader";
 import { normalizeCode } from "../lobby/normalizeCode";
+import { usePinnedTop } from "../pinned/usePinnedTop";
 import OutLink from "../util/OutLink";
 // The page is the game's and the lobby's, and the cards, the fields' focus, the centring, the grey
 // buttons and the footer are the lobby's: GameScreen.css and LobbyScreen.css list the login page's
@@ -47,10 +49,13 @@ export default function LoginScreen(props: LoginScreenProps) {
   const signedIn = account?.signedIn === true;
   const hasName = signedIn && account.username !== null;
   const hasCode = props.lobby.length === LOBBY_CODE_LENGTH;
+  // The header stays at the top where the page scrolls (a phone, 320x568).
+  const header = useRef<HTMLElement>(null);
+  usePinnedTop(header);
 
   return (
     <div className="login-screen">
-      <SiteHeader current="play" />
+      <SiteHeader ref={header} current="play" />
 
       <div className="login-body">
         <main className="login-cards">

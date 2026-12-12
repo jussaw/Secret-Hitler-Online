@@ -6,6 +6,7 @@ import SpectatorCount from "../spectator/SpectatorCount";
 import type { Watchers } from "../spectator/watchers";
 import { BOT_SKILLS, type BotSkill } from "../types";
 import OutLink from "../util/OutLink";
+import { usePinnedTop } from "../pinned/usePinnedTop";
 import { copyText } from "./copyText";
 import type { DiscordAccount } from "../discord/discord";
 import LobbyRoster from "./LobbyRoster";
@@ -191,6 +192,9 @@ function BotSkillLine(props: { skill: BotSkill }) {
 export default function LobbyScreen(props: LobbyScreenProps) {
   const { usernames, bots, icons, user, spectator } = props;
   const linkField = useRef<HTMLInputElement>(null);
+  // The header stays at the top where the page scrolls (a phone held sideways, 320x568).
+  const header = useRef<HTMLElement>(null);
+  usePinnedTop(header);
   const isHost = !spectator && usernames.length > 0 && usernames[0] === user;
   const everyonePicked = usernames.every((name) => !isPicking(name, icons));
   // Bots give their seats up to people, so only people fill the lobby.
@@ -211,11 +215,12 @@ export default function LobbyScreen(props: LobbyScreenProps) {
 
   return (
     <div className="lobby-screen">
-      <header className="App-header">
+      <header ref={header} className="App-header">
         SECRET-HITLER
         <SpectatorCount watchers={props.watchers} discordAccounts={props.discordAccounts} />
-        <SoundControl />
       </header>
+      {/* Fixed over the header's right end, above a prompt's overlay (SoundControl.css). */}
+      <SoundControl />
 
       <div className="lobby-body">
         <div className="lobby-players">

@@ -33,6 +33,29 @@ describe("placePill", () => {
     const placement = placePill(row(6, 690, 170, 26), { width: 120, height: 44 }, VIEW);
     expect(placement).toEqual({ side: "above", left: 31, top: 690 - PILL_GAP - 44, caret: 60 });
   });
+
+  it("opensAboveOnlyWhereItClearsTheHeader", () => {
+    // A pinned header 60px tall: above the row the pill still clears it, by the margin.
+    const placement = placePill(row(6, 690, 170, 26), { width: 120, height: 44 }, VIEW, 60);
+    expect(placement).toEqual({ side: "above", left: 31, top: 690 - PILL_GAP - 44, caret: 60 });
+    // At the margin exactly: above still clears it.
+    const edge = placePill(row(6, 60 + PILL_MARGIN + 44 + PILL_GAP, 170, 26), { width: 120, height: 44 }, { width: 360, height: 150 }, 60);
+    expect(edge).toMatchObject({ side: "above", top: 60 + PILL_MARGIN });
+  });
+
+  it("opensOnTheSideWithMoreRoom", () => {
+    // A short window with a pinned header: the pill fits neither below the row nor above it under
+    // the header, so it opens where there is more room, below on a tie.
+    const short = { width: 360, height: 200 };
+    const pill = { width: 120, height: 80 };
+    const more = (top: number) => placePill(row(6, top, 170, 26), pill, short, 60);
+    // Room below 200 - 126 = 74, above 100 - 60 = 40.
+    expect(more(100)).toMatchObject({ side: "below", top: 126 + PILL_GAP });
+    // Room below 200 - 166 = 34, above 140 - 60 = 80.
+    expect(more(140)).toMatchObject({ side: "above", top: 140 - PILL_GAP - 80 });
+    // Room below 200 - 143 = 57, above 117 - 60 = 57.
+    expect(more(117).side).toBe("below");
+  });
 });
 
 describe("pillBridge", () => {
