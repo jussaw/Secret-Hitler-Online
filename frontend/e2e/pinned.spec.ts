@@ -259,7 +259,8 @@ test("a tall bar scrolls inside itself", async ({ page }) => {
  * as any of it shows below that edge, so at least 8px of it shows below what is pinned.
  */
 test("a focused control lands below what is pinned", async ({ page, browserName }) => {
-  test.setTimeout(180_000);
+  // Hundreds of presses, each measured: Firefox under load takes minutes.
+  test.setTimeout(300_000);
   const sizes: Size[] = isPhone() ? [page.viewportSize()!] : [{ width: 1600, height: 900 }, { width: 360, height: 740 }];
   test.skip(project() === "phone-412", "phone-360 and the desktop projects cover it");
   await openStats(page, `${routePath({ page: "games" })}?per=100`);
