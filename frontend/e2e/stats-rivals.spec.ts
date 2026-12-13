@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { routePath } from "../src/stats/routes";
 import { MIN_TARGET } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, card, checkStatsPage, expectWholeTables, statsSizesFor, stubStats, type WholeTable } from "./stats";
+import { bigStatsData, card, checkStatsPage, expectWholeTables, sectionScope, statsSizesFor, stubStats, type WholeTable } from "./stats";
 
 /**
  * RIVALS and ENDINGS against the big response, at every stats size: the page never scrolls
@@ -12,17 +12,22 @@ import { bigStatsData, card, checkStatsPage, expectWholeTables, statsSizesFor, s
  * `./layout` and `routes.ts`, none of which reads the browser.
  */
 
-/** The part of the page RIVALS' and ENDINGS' checks and card look-ups look inside. */
-const SCOPE = ".stats-main";
-
 const data = bigStatsData();
 const isPhone = () => test.info().project.name.startsWith("phone");
 
 const TABS = [
-  { name: "RIVALS", path: routePath({ page: "tab", tab: "rivals" }), ready: "Opponents table", whole: [] as WholeTable[] },
+  {
+    name: "RIVALS",
+    path: routePath({ page: "tab", tab: "rivals" }),
+    // The tab's section of the stats page, which its checks and card look-ups look inside.
+    scope: sectionScope("rivals"),
+    ready: "Opponents table",
+    whole: [] as WholeTable[],
+  },
   {
     name: "ENDINGS",
     path: routePath({ page: "tab", tab: "endings" }),
+    scope: sectionScope("endings"),
     ready: "How games are won",
     // Tables that fit their card without scrolling, at every size but those they scrolled at
     // before their heads sorted (#109).
@@ -33,19 +38,19 @@ const TABS = [
   },
 ];
 
-/** Opens `path` with the big response stubbed, and waits for the region `ready` and the fonts. */
-async function open(page: Page, path: string, ready: string): Promise<void> {
+/** Opens `path` with the big response stubbed, and waits for the region `ready` in `scope` and the fonts. */
+async function open(page: Page, path: string, ready: string, scope: string): Promise<void> {
   await stubStats(page, data);
   await page.goto(path);
-  await expect(card(page, ready, SCOPE)).toBeVisible();
+  await expect(card(page, ready, scope)).toBeVisible();
   await settle(page);
 }
 
-/** Every `table.player-matrix` row shorter than MIN_TARGET, as `<region> row <n>: <height>px`. */
-function shortRows(page: Page): Promise<string[]> {
-  return page.evaluate((min) => {
+/** Every `table.player-matrix` row in `scope` shorter than MIN_TARGET, as `<region> row <n>: <height>px`. */
+function shortRows(page: Page, scope: string): Promise<string[]> {
+  return page.evaluate(({ min, section }) => {
     const out: string[] = [];
-    for (const table of Array.from(document.querySelectorAll("table.player-matrix"))) {
+    for (const table of Array.from(document.querySelectorAll(`${section} table.player-matrix`))) {
       const label = table.closest('[role="region"]')?.getAttribute("aria-label") ?? "table";
       Array.from(table.querySelectorAll("tr")).forEach((row, i) => {
         const height = row.getBoundingClientRect().height;
@@ -53,35 +58,37 @@ function shortRows(page: Page): Promise<string[]> {
       });
     }
     return out;
-  }, MIN_TARGET);
+  }, { min: MIN_TARGET, section: scope });
 }
 
 /**
- * Every element with text in the tab whose flex or grid parent leaves its min-width auto: such an
- * element lets a long name widen its row instead of wrapping in it ("Names never overflow").
+ * Every element with text in the tab's section, `scope`, whose flex or grid parent leaves its
+ * min-width auto: such an element lets a long name widen its row instead of wrapping in it ("Names
+ * never overflow").
  */
-function stuckChildren(page: Page): Promise<string[]> {
-  return page.evaluate(() =>
-    Array.from(document.querySelectorAll(".rivals-tab *, .endings-tab *"))
+function stuckChildren(page: Page, scope: string): Promise<string[]> {
+  return page.evaluate((section) =>
+    Array.from(document.querySelectorAll(`${section} *`))
       .filter((el) => {
         const parent = el.parentElement;
         if (!parent || (el.textContent ?? "").trim() === "") return false;
         return /flex|grid/.test(getComputedStyle(parent).display) && getComputedStyle(el).minWidth === "auto";
       })
-      .map((el) => `${el.tagName.toLowerCase()}.${el.className}`)
+      .map((el) => `${el.tagName.toLowerCase()}.${el.className}`),
+    scope
   );
 }
 
 for (const tab of TABS) {
   test(`${tab.name} fits every stats size`, async ({ page }) => {
     test.slow();
-    await open(page, tab.path, tab.ready);
+    await open(page, tab.path, tab.ready, tab.scope);
     for (const size of statsSizesFor(test.info().project.name, page.viewportSize()!)) {
-      await checkStatsPage(page, size, SCOPE);
+      await checkStatsPage(page, size, tab.scope);
       const at = `${size.width}x${size.height}`;
-      expect(await stuckChildren(page), `flex and grid children that cannot shrink at ${at}`).toEqual([]);
-      if (isPhone()) expect(await shortRows(page), `rows under ${MIN_TARGET}px at ${at}`).toEqual([]);
-      await expectWholeTables(page, tab.whole, size, SCOPE);
+      expect(await stuckChildren(page, tab.scope), `flex and grid children that cannot shrink at ${at}`).toEqual([]);
+      if (isPhone()) expect(await shortRows(page, tab.scope), `rows under ${MIN_TARGET}px at ${at}`).toEqual([]);
+      await expectWholeTables(page, tab.whole, size, tab.scope);
     }
   });
 }
@@ -89,13 +96,13 @@ for (const tab of TABS) {
 test("RIVALS' matrices scroll inside their cards", async ({ page }) => {
   test.skip(!isPhone(), "a phone's check: ten long names in a narrow card");
   test.slow();
-  await open(page, TABS[0].path, TABS[0].ready);
+  await open(page, TABS[0].path, TABS[0].ready, TABS[0].scope);
   for (const size of statsSizesFor(test.info().project.name, page.viewportSize()!)) {
     await page.setViewportSize(size);
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     for (const label of ["Teammates table", "Opponents table", "Who trusts whom table"]) {
       const at = `${label} at ${size.width}x${size.height}`;
-      const region = card(page, label, SCOPE);
+      const region = card(page, label, TABS[0].scope);
       await region.scrollIntoViewIfNeeded();
       const result = await region.evaluate((el) => {
         const cardBox = el.closest("section")!.getBoundingClientRect();

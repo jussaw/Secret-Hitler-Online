@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { GameRecord, StatsData } from "../src/stats/record";
-import { routePath, TAB_IDS } from "../src/stats/routes";
+import { routePath } from "../src/stats/routes";
 import { MIN_TARGET } from "./layout";
 import { settle } from "./lobby";
 import { bigStatsData, checkStatsPage, STACKED_QUERY, statsSizesFor, stubStats } from "./stats";
@@ -36,7 +36,7 @@ async function open(page: Page, path: string, stubbed: StatsData = data): Promis
 function overlappingNameLinks(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = [];
-    for (const table of Array.from(document.querySelectorAll("table"))) {
+    for (const table of Array.from(document.querySelectorAll(".stats-main table"))) {
       const columns = new Map<number, { name: string; box: DOMRect }[]>();
       for (const link of Array.from(table.querySelectorAll<HTMLAnchorElement>("a.player-link"))) {
         const box = link.getBoundingClientRect();
@@ -63,10 +63,13 @@ function overlappingNameLinks(page: Page): Promise<string[]> {
   });
 }
 
+/** The stats page once (every section's address draws the same page), then GAMES, a game, PLAYERS and a player. */
 const PAGES: [string, string][] = [
-  ...TAB_IDS.map((tab): [string, string] => [tab.toUpperCase(), routePath({ page: "tab", tab })]),
+  ["the stats page", routePath({ page: "tab", tab: "overview" })],
   ["GAMES", routePath({ page: "games" })],
   ["a game page", routePath({ page: "game", id: counted.id })],
+  ["PLAYERS", routePath({ page: "players" })],
+  ["a player's page", routePath({ page: "player", number: counted.seats.find((seat) => seat.player !== null)!.player! })],
 ];
 
 test.describe("name links in tables are 44px and never overlap", () => {

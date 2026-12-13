@@ -7,14 +7,15 @@ import { settle } from "./lobby";
 import { bigStatsData, checkStatsPage, STACKED_QUERY, statsSizesFor, stubStats, type Size } from "./stats";
 
 /**
- * The stats engine in the browser: the filter (the Players dropdown and the CPU toggle) and the tab
- * row, at every size.
+ * The stats engine in the browser: the stats page's bar, the filter (the Players dropdown and the
+ * CPU toggle) over the section buttons, at every size. The buttons' own checks are
+ * `stats-page.spec.ts`'.
  */
 
 /** A `GET /api/stats/games` response (this spec imports only `./stats`, `./lobby`, `./layout`, `routes` and `testGames`). */
 type StatsData = ReturnType<typeof bigStatsData>;
 
-/** The game's phone-only query (GameScreen.css), where the filter folds and the tab row scrolls. */
+/** The game's phone-only query (GameScreen.css), where the filter folds and the section buttons scroll. */
 const PHONE_ONLY =
   "((max-width: 768px) or (aspect-ratio < 5/4) or (max-height: 500px)) and (not ((min-width: 700px) and (aspect-ratio < 5/4)))";
 /**
@@ -42,18 +43,18 @@ const SMALL: StatsData = {
 };
 
 const phoneLayout = (page: Page) => page.evaluate((query) => matchMedia(query).matches, PHONE_ONLY);
-const tabRow = (page: Page) => page.getByRole("navigation", { name: "Stats sections" });
+const sectionButtons = (page: Page) => page.getByRole("navigation", { name: "Stats sections" });
 const summary = (page: Page) => page.locator(".filter-summary");
 const panel = (page: Page) => page.locator(".filter-panel");
 const chip = (page: Page, name: string) =>
   page.getByRole("group", { name: "Players", includeHidden: true }).getByRole("button", { name, exact: true, includeHidden: true });
 const cpuSwitch = (page: Page) => page.getByRole("switch", { name: "Include games with Bots", includeHidden: true });
 
-/** Opens `path` with `data` stubbed and waits for the tab row. */
+/** Opens `path` with `data` stubbed and waits for the section buttons. */
 async function open(page: Page, data: StatsData, path: string): Promise<void> {
   await stubStats(page, data);
   await page.goto(path);
-  await expect(tabRow(page)).toBeVisible();
+  await expect(sectionButtons(page)).toBeVisible();
   await settle(page);
 }
 
@@ -63,33 +64,22 @@ async function openPanel(page: Page): Promise<void> {
   await expect(panel(page)).toBeVisible();
 }
 
-test("the tab row and the filter fit every stats size", async ({ page }) => {
+test("the bar fits every stats size", async ({ page }) => {
   test.slow();
   const data = bigStatsData();
   for (const path of ["/stats", "/stats/roles?cpu=1"]) {
     await open(page, data, path);
     for (const size of statsSizesFor(test.info().project.name, page.viewportSize()!)) {
-      await checkStatsPage(page, size);
+      // The header and the bar, pinned at the top (the sections are each tab's spec's to check).
+      await checkStatsPage(page, size, ".stats-top");
 
       // The open panel, ten twelve-character chips, still fits (at 320x568 too), over the page on
       // desktop and in tall windows, and in the bar on phones.
       await summary(page).click();
       await expect(panel(page)).toBeVisible();
-      await checkStatsPage(page, size);
+      await checkStatsPage(page, size, ".stats-top");
       await summary(page).click();
       await expect(panel(page)).toBeHidden();
-      if (!(await phoneLayout(page))) continue;
-      const at = `${path} at ${size.width}x${size.height}`;
-
-      // The tab row is one row that scrolls sideways.
-      const row = await tabRow(page).evaluate((nav) => ({
-        tops: Array.from(nav.querySelectorAll("a"), (a) => Math.round(a.getBoundingClientRect().top)),
-        scrollWidth: nav.scrollWidth,
-        clientWidth: nav.clientWidth,
-      }));
-      expect(row.tops, `the tabs on one row, ${at}`).toHaveLength(7);
-      expect(new Set(row.tops).size, `the tabs on one row, ${at}`).toBe(1);
-      expect(row.scrollWidth, `the tab row scrolls, ${at}`).toBeGreaterThan(row.clientWidth);
     }
   }
 });
@@ -118,21 +108,21 @@ function panelBoxes(page: Page) {
 test("the open panel stays inside the window and the column", async ({ page }) => {
   test.slow();
   await open(page, bigStatsData(), "/stats");
-  const tabRowTop = () => tabRow(page).evaluate((nav) => nav.getBoundingClientRect().top);
+  const buttonsTop = () => sectionButtons(page).evaluate((nav) => nav.getBoundingClientRect().top);
   for (const size of statsSizesFor(test.info().project.name, page.viewportSize()!)) {
     await page.setViewportSize(size);
     if ((await summary(page).getAttribute("aria-expanded")) === "true") await summary(page).click();
     await expect(panel(page)).toBeHidden();
     await page.evaluate(() => scrollTo(0, 0));
-    const closedTop = await tabRowTop();
+    const closedTop = await buttonsTop();
     await openPanel(page);
     const at = `at ${size.width}x${size.height}`;
     const boxes = await panelBoxes(page);
     expect(boxes.panel.left, `the panel's left ${at}`).toBeGreaterThanOrEqual(0);
     expect(boxes.panel.right, `the panel's right ${at}`).toBeLessThanOrEqual(boxes.window.width + 0.5);
     if (!(await phoneLayout(page))) {
-      // Over the page from under the button: the tab row below it stays where it was.
-      expect(Math.abs((await tabRowTop()) - closedTop), `the page under the panel stays put ${at}`).toBeLessThanOrEqual(0.5);
+      // Over the page from under the button: the section buttons below it stay where they were.
+      expect(Math.abs((await buttonsTop()) - closedTop), `the page under the panel stays put ${at}`).toBeLessThanOrEqual(0.5);
       expect(Math.abs(boxes.panel.top - boxes.button.bottom - PANEL_GAP), `the panel under the button ${at}`).toBeLessThanOrEqual(0.5);
       expect(Math.abs(boxes.panel.left - boxes.button.left), `the panel's left at the button's ${at}`).toBeLessThanOrEqual(0.5);
       expect(boxes.panel.bottom, `the panel's foot ${at}`).toBeLessThanOrEqual(boxes.window.height - PANEL_MARGIN + 0.5);
@@ -158,7 +148,9 @@ function manyPlayers(count: number): StatsData {
 
 test("a long list scrolls inside the panel", async ({ page }) => {
   test.skip(!["desktop", "firefox"].includes(test.info().project.name), "a desktop window's panel");
-  await open(page, manyPlayers(60), "/stats");
+  // Eighty: in the stats page's bar the panel has the column's width from the button and the
+  // window's height from the bar's first line, room enough for sixty chips at 1280x720.
+  await open(page, manyPlayers(80), "/stats");
   for (const size of [
     { width: 1280, height: 720 },
     { width: 820, height: 1180 },
@@ -167,7 +159,7 @@ test("a long list scrolls inside the panel", async ({ page }) => {
     await page.setViewportSize(size);
     await page.evaluate(() => scrollTo(0, 0));
     await openPanel(page);
-    await expect(page.getByRole("group", { name: "Players" }).getByRole("button")).toHaveCount(60);
+    await expect(page.getByRole("group", { name: "Players" }).getByRole("button")).toHaveCount(80);
     const boxes = await panelBoxes(page);
     expect(boxes.scroll.height, `the panel scrolls ${at}`).toBeGreaterThan(boxes.scroll.clientHeight);
     expect(boxes.panel.bottom, `the panel's foot ${at}`).toBeLessThanOrEqual(boxes.window.height - PANEL_MARGIN + 0.5);
@@ -370,35 +362,11 @@ test("the filter and the CPU toggle change the address", async ({ page }) => {
   await expect(panel(page), "back keeps the panel open").toBeVisible();
 
   await page.goto("/stats?players=1,3&cpu=1");
-  await expect(tabRow(page)).toBeVisible();
+  await expect(sectionButtons(page)).toBeVisible();
   await openPanel(page);
   await expect(chip(page, "Bo")).toHaveAttribute("aria-pressed", "false");
   await expect(chip(page, "Ann")).toHaveAttribute("aria-pressed", "true");
   await expect(cpuSwitch(page)).toHaveAttribute("aria-checked", "true");
-});
-
-test("the tabs keep the filter", async ({ page }) => {
-  await open(page, SMALL, "/stats?players=1,3&cpu=1");
-  const tab = (name: string) => tabRow(page).getByRole("link", { name, exact: true });
-
-  await tab("ROLES & CARDS").click();
-  await expect(page).toHaveURL(/\/stats\/roles\?players=1,3&cpu=1$/);
-  await expect(tab("ROLES & CARDS")).toHaveAttribute("aria-current", "page");
-  await expect(cpuSwitch(page)).toHaveAttribute("aria-checked", "true");
-  await expect(chip(page, "Bo")).toHaveAttribute("aria-pressed", "false");
-
-  await tab("RECORDS").click(); // scrolled to on phones
-  await expect(page).toHaveURL(/\/stats\/records\?players=1,3&cpu=1$/);
-  await expect(tab("RECORDS")).toHaveAttribute("aria-current", "page");
-  await expect(tab("RECORDS")).toBeInViewport();
-
-  await tab("OVERVIEW").click();
-  await expect(page).toHaveURL(/\/stats\?players=1,3&cpu=1$/);
-  await expect(tab("OVERVIEW")).toHaveAttribute("aria-current", "page");
-
-  await page.goBack();
-  await expect(page).toHaveURL(/\/stats\/records\?players=1,3&cpu=1$/);
-  await expect(tab("RECORDS")).toHaveAttribute("aria-current", "page");
 });
 
 /**
@@ -452,16 +420,16 @@ test("the Players dropdown opens and closes", async ({ page }) => {
     await glance.click({ position: { x: box.width - 4, y: 4 } });
     await expect(group, `a press outside closes it ${at}`).toBeHidden();
 
-    // The keyboard's focus moving out of the bar closes it: the desktop panel may lie over the tab
-    // row, which the switch's Tab reaches next (its first link, or in Firefox on phones the row
-    // itself, which scrolls).
+    // The keyboard's focus moving out of the filter closes it: the desktop panel may lie over the
+    // section buttons, which the switch's Tab reaches next (the first, or in Firefox on phones
+    // their row itself, which scrolls).
     await summary(page).click();
     await expect(group, at).toBeVisible();
     await visibleSwitch.focus();
     await page.keyboard.press("Tab");
-    const focusInTabRow = () =>
-      tabRow(page).evaluate((nav) => document.activeElement !== null && nav.contains(document.activeElement));
-    await expect.poll(focusInTabRow, `the focus in the tab row ${at}`).toBe(true);
+    const focusInButtons = () =>
+      sectionButtons(page).evaluate((nav) => document.activeElement !== null && nav.contains(document.activeElement));
+    await expect.poll(focusInButtons, `the focus in the section buttons ${at}`).toBe(true);
     await expect(group, `the focus leaving closes it ${at}`).toBeHidden();
 
     if (project.startsWith("phone")) {
@@ -532,18 +500,6 @@ test("a chart's hovered bar is marked", async ({ page }) => {
   expect(hovered.width).toBeGreaterThanOrEqual(2);
 });
 
-test("a link to a tab shows that tab in the row", async ({ page }) => {
-  await open(page, SMALL, "/stats/records?cpu=1");
-  const boxes = await tabRow(page).evaluate((nav) => {
-    const current = nav.querySelector('[aria-current="page"]')!.getBoundingClientRect();
-    const row = nav.getBoundingClientRect();
-    return { current: { left: current.left, right: current.right }, row: { left: row.left, right: row.right }, page: scrollY };
-  });
-  expect(boxes.current.left).toBeGreaterThanOrEqual(boxes.row.left - 0.5);
-  expect(boxes.current.right).toBeLessThanOrEqual(boxes.row.right + 0.5);
-  expect(boxes.page, "the page itself stays at the top").toBe(0);
-});
-
 test("every flex and grid child with text can shrink", async ({ page }) => {
   // "Names never overflow": a flex or grid item's min-width is auto unless set, which lets a long
   // name widen its row instead of wrapping in it.
@@ -553,7 +509,7 @@ test("every flex and grid child with text can shrink", async ({ page }) => {
     await page.setViewportSize(size);
     await openPanel(page);
     const stuck = await page.evaluate(() =>
-      Array.from(document.querySelectorAll(".stats-main *"))
+      Array.from(document.querySelectorAll(".stats-top *, .stats-main *"))
         .filter((el) => {
           const parent = el.parentElement;
           if (!parent || (el.textContent ?? "").trim() === "") return false;
@@ -567,8 +523,8 @@ test("every flex and grid child with text can shrink", async ({ page }) => {
 });
 
 test("the grey controls share one look", async ({ page }) => {
-  // The lobby's grey (App.css's button look): chips, the CPU switch, the phone's line and the tabs
-  // not shown, with one hover and focus look for all of them.
+  // The lobby's grey (App.css's button look): chips, the CPU switch, the phone's line and the
+  // section buttons not lit, with one hover and focus look for all of them.
   await open(page, SMALL, "/stats");
   const face = (control: Locator) =>
     control.evaluate((el) => getComputedStyle(el).getPropertyValue("--button-face").trim().toLowerCase());
@@ -582,7 +538,7 @@ test("the grey controls share one look", async ({ page }) => {
     ...(desktop ? [summary(page)] : []),
     chip(page, "Ann"),
     cpuSwitch(page),
-    tabRow(page).getByRole("link", { name: "RIVALS", exact: true }),
+    sectionButtons(page).getByRole("link", { name: "RIVALS", exact: true }),
   ];
   for (const control of controls) {
     if (desktop) await page.mouse.move(0, 0);
@@ -608,13 +564,13 @@ test("the grey controls share one look", async ({ page }) => {
   expect(await focused.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
-  const tab = tabRow(page).getByRole("link", { name: "ROLES & CARDS", exact: true });
+  const button = sectionButtons(page).getByRole("link", { name: "ROLES & CARDS", exact: true });
   await page.keyboard.press("Tab");
-  await expect(tab).toBeFocused();
-  expect(await face(tab)).toBe("#857b73");
-  expect(await tab.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+  await expect(button).toBeFocused();
+  expect(await face(button)).toBe("#857b73");
+  expect(await button.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
 
-  // The focus leaving the bar for the tab row closed the panel, and the button opens it again.
+  // The focus leaving the filter for the section buttons closed the panel, and the button opens it again.
   await expect(panel(page)).toBeHidden();
   await summary(page).click();
   await expect(panel(page)).toBeVisible();

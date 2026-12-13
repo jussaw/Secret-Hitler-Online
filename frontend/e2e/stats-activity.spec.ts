@@ -3,7 +3,7 @@ import type { StatsData } from "../src/stats/record";
 import { makeRecord, makeSeats } from "../src/stats/testRecords";
 import { wrappedLabels } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, checkStatsPage, dataCard, expectWholeTables, statsSizesFor, stubStats, type WholeTable } from "./stats";
+import { bigStatsData, checkStatsPage, dataCard, expectWholeTables, sectionScope, statsSizesFor, stubStats, type WholeTable } from "./stats";
 
 /**
  * ACTIVITY in the browser: the tab fits at every stats size, Decision times whole in its card
@@ -12,8 +12,8 @@ import { bigStatsData, checkStatsPage, dataCard, expectWholeTables, statsSizesFo
  * zone's, and every load draws Decision times alike, in the app's own fonts (#99).
  */
 
-/** The part of the page ACTIVITY's checks and its card and chart look-ups look inside. */
-const SCOPE = ".stats-main";
+/** ACTIVITY's section of the stats page, which its checks and card look-ups look inside. */
+const SCOPE = sectionScope("activity");
 
 /** Decision times fits its card without scrolling, at every size but those it scrolled at before
  *  its heads sorted (#109). */
@@ -47,11 +47,11 @@ async function open(page: Page, data: StatsData = bigStatsData()): Promise<void>
  * card's cell, as `<card> [left, right] in [left, right]` (0.5px of slack).
  */
 function chartsOutside(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+  return page.evaluate((section) => {
     const out: string[] = [];
     const within = (inner: DOMRect, outer: DOMRect) => inner.left >= outer.left - 0.5 && inner.right <= outer.right + 0.5;
     const span = (r: DOMRect) => `[${Math.round(r.left)}, ${Math.round(r.right)}]`;
-    for (const chart of Array.from(document.querySelectorAll(".bar-chart, .calendar-heatmap"))) {
+    for (const chart of Array.from(document.querySelectorAll(`${section} .bar-chart, ${section} .calendar-heatmap`))) {
       const cell = chart.closest("[data-card]");
       const slug = cell?.getAttribute("data-card") ?? "?";
       const box = chart.getBoundingClientRect();
@@ -60,7 +60,7 @@ function chartsOutside(page: Page): Promise<string[]> {
       if (cell && !within(box, cell.getBoundingClientRect())) out.push(`${slug} ${span(box)} in ${span(cell.getBoundingClientRect())}`);
     }
     return out;
-  });
+  }, SCOPE);
 }
 
 test("ACTIVITY fits sideways at every stats size, with 44px targets", async ({ page }) => {

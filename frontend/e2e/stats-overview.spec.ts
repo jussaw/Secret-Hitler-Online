@@ -10,6 +10,7 @@ import {
   crosshairTooltip,
   expectTooltipInsideChart,
   pointAt,
+  sectionScope,
   statsSizesFor,
   stubStats,
 } from "./stats";
@@ -19,8 +20,8 @@ import {
  * a crosshair, a legend that hides lines, the keys and a tap outside that clears it.
  */
 
-/** The part of the page OVERVIEW's checks and card look-ups look inside. */
-const SCOPE = ".stats-main";
+/** OVERVIEW's section of the stats page, which its checks and card look-ups look inside. */
+const SCOPE = sectionScope("overview");
 
 /** A `GET /api/stats/games` response (this spec imports only `./stats`, `./lobby`, `./layout` and `testGames`). */
 type StatsData = ReturnType<typeof bigStatsData>;

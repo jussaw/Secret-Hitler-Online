@@ -1,15 +1,15 @@
 import { expect, test } from "@playwright/test";
 import { NARROW_PHONE } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, card, checkStatsPage, expectWholeTables, statsSizesFor, stubStats, type WholeTable } from "./stats";
+import { bigStatsData, card, checkStatsPage, expectWholeTables, sectionScope, statsSizesFor, stubStats, type WholeTable } from "./stats";
 
 /**
  * VOTES & POWERS in the browser: the tab at every stats size, the split tables that fitted their
  * cards before their heads sorted (#109) still whole there, and every card's empty line.
  */
 
-/** The part of the page VOTES & POWERS' checks and card look-ups look inside. */
-const SCOPE = ".stats-main";
+/** VOTES & POWERS' section of the stats page, which its checks and card look-ups look inside. */
+const SCOPE = sectionScope("votes");
 
 const NO_GAMES = "No games yet with these players.";
 
@@ -28,7 +28,7 @@ test("VOTES & POWERS fits every stats size", async ({ page }, testInfo) => {
   await stubStats(page, bigStatsData());
   for (const search of ["", "?cpu=1"]) {
     await page.goto(`/stats/votes${search}`);
-    await expect(page.locator(".votes-card")).toHaveCount(26);
+    await expect(page.locator(SCOPE).locator(".votes-card")).toHaveCount(26);
     await settle(page);
     await expect(page.locator(".votes-tab").getByText(NO_GAMES)).toHaveCount(0);
     for (const size of sizes) {
@@ -41,7 +41,7 @@ test("VOTES & POWERS fits every stats size", async ({ page }, testInfo) => {
 test("with no counted game every card says so", async ({ page }) => {
   await stubStats(page, bigStatsData());
   await page.goto("/stats/votes?players=1"); // no game has player 1 in every human seat
-  await expect(page.locator(".votes-tab").getByText(NO_GAMES)).toHaveCount(26);
+  await expect(page.locator(SCOPE).getByText(NO_GAMES)).toHaveCount(26);
 });
 
 test("INVESTIGATIONS' longest value wraps inside its card at 320px", async ({ page }) => {
