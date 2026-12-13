@@ -889,16 +889,18 @@ keeps credit to upstream and to the board game's creators.
   `matchTitle(title, query)`, harborstats' rule, ignoring case: a blank query matches with nothing
   to mark (`{ start: 0, end: 0 }`), a query without `*` or `?` the first place it occurs in the
   title, else null, and one with either the whole title, `*` any run of characters and `?` any
-  one, every other character itself, marking the whole title), `StatSearchBox.tsx` (Phase 29D, with
-  `StatSearchBox.css`; not `StatSearch.tsx`, which macOS's case-blind file system would resolve
-  for `./statSearch`: `StatQueryContext`, the normalized query, `""` outside the stats page, so a
-  player's page and PLAYERS hide and mark nothing; `createMatchRegistry()`, a section's or a
-  group's count of its cards that match (`set` and `remove` silent when nothing changes, and
-  `snapshot()` the same `{ matches, cards }` until a change, as `useSyncExternalStore` needs),
-  `useMatchCount`, `MatchRegistryContext`, the chain of registries a card is inside, and
-  `MatchScope`, which adds one to it; `useTitleMatch(title)`, a card's match, reported to every
-  registry of its chain in a layout effect, keyed by `useId`, and taken back on unmount; and
-  `StatSearchBox`, `div.stat-search`: Lucide's `Search`, an `input type="search"` named and
+  one, every other character itself, marking the whole title), `statMatches.tsx` (Phase 29D, what the
+  search tells the cards and what they tell back, drawing nothing, so a card's page loads no box:
+  `StatQueryContext`, the normalized query, `""` outside the stats page, so a player's page and
+  PLAYERS hide and mark nothing; `createMatchRegistry()`, a section's or a group's count of its
+  cards that match (`set` and `remove` silent when nothing changes, and `snapshot()` the same
+  `{ matches, cards }` until a change, as `useSyncExternalStore` needs), `useMatchCount`,
+  `MatchRegistryContext`, the chain of registries a card is inside, and `MatchScope`, which adds
+  one to it; `useTitleMatch(title)`, a card's match, reported to every registry of its chain in a
+  layout effect, keyed by `useId`, and taken back on unmount; and `useHiddenBySearch(registry)`,
+  the one rule by which a group or a section hides, a search with none of its cards matching),
+  `StatSearchBox.tsx` (Phase 29D, with `StatSearchBox.css`; not `StatSearch.tsx`, which macOS's
+  case-blind file system would resolve for `./statSearch`: the box, `div.stat-search`: Lucide's `Search`, an `input type="search"` named and
   placeholdered "Search stats" (`enterKeyHint="search"`, no autocomplete or spellcheck), whose
   Escape empties it (and stops there, `preventDefault`, so the Players panel stays open), and
   while it holds text `button.stat-search-clear`, "Clear search" (Lucide's `X`, no face of its own),
@@ -1130,7 +1132,10 @@ keeps credit to upstream and to the board game's creators.
   `statsQuery`, written after each query change and each change of address, the rest of the state
   kept, and a browser's limit on such writes ignored), and back or forward restores an entry's
   place only under that query; under another it lands as a load does: a section's address at its
-  heading, `/stats` at the sections' top under a query, else nowhere.
+  heading, `/stats` at the sections' top under a query, else nowhere (so back from a player's or
+  a game's page left under a search, which that page forgot, lands at the section's heading, not
+  at the card). A section the search now hides has no heading to land at: the page lands at the
+  sections' top (`goTo`).
   `statsPage.speed.test.ts` holds the seven sections' modules, which all run on the first load,
   under a second together at 1,000 games (`timeOnThread`).
   `testGames.ts` holds test builders the browser tests may import too (`ROLES` per seat count,
@@ -2278,10 +2283,11 @@ keeps credit to upstream and to the board game's creators.
   and, while the bar is in the page's column, its place and padding there), that the chips and
   the CPU switch change the address and follow back and a reload with the panel open, that the
   Players dropdown opens and closes at every size (its words by layout, a chip keeping it open,
-  Escape, a press outside and a Tab out of the filter, to the section buttons, closing it and, on phones, a finger's drag outside scrolling the page
+  Escape, a press outside and a Tab out of the filter, to the search box (Phase 29D), closing it and, on phones, a finger's drag outside scrolling the page
   and closing nothing, sent through Chromium's own touch events), that every
   flex or grid child with text in the pinned top or the page can shrink, that the grey controls,
-  the section buttons not lit among them, share one look, and, on
+  the section buttons not lit among them, share one look (a Tab from the switch passing the
+  search box on its way to them), and, on
   `charts.css` alone, that a tooltip keeps its width at either edge and a hovered bar is
   outlined. `stats-overview.spec.ts` checks OVERVIEW at every size against `bigStatsData()`
   two days after its last game (twelve-character leaders, CPU games off and on), that its numbers
