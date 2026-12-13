@@ -1,6 +1,6 @@
 import { useContext, useId, useState, type ReactNode } from "react";
 import { headingTag, TitleLevelContext } from "./StatCard";
-import { createMatchRegistry, MatchScope, StatQueryContext, useMatchCount } from "./StatSearchBox";
+import { createMatchRegistry, MatchScope, useHiddenBySearch } from "./statMatches";
 
 export interface StatGroupProps {
   /** The visible heading, one level above its cards' titles. */
@@ -25,11 +25,10 @@ export function StatGroup({ heading, label, className, headingClassName, childre
   const headingId = useId();
   const Heading = headingTag(useContext(TitleLevelContext) - 1);
   const [registry] = useState(createMatchRegistry);
-  const query = useContext(StatQueryContext);
-  const { matches } = useMatchCount(registry);
+  const hidden = useHiddenBySearch(registry);
   const nameAttributes = heading === undefined ? { "aria-label": label } : { "aria-labelledby": headingId };
   return (
-    <section className={className} {...nameAttributes} hidden={query !== "" && matches === 0}>
+    <section className={className} {...nameAttributes} hidden={hidden}>
       {heading !== undefined && (
         <Heading id={headingId} className={headingClassName}>
           {heading}

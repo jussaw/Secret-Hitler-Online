@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { StatCard, TitleLevelContext } from "./StatCard";
 import { StatGroup } from "./StatGroup";
-import { createMatchRegistry, MatchRegistryContext, StatQueryContext } from "./StatSearchBox";
+import { createMatchRegistry, MatchRegistryContext, StatQueryContext } from "./statMatches";
 
 describe("StatGroup", () => {
   it("aHeadingOneAboveItsCards", () => {

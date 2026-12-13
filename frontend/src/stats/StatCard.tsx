@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, type ReactNode } from "react";
-import { useTitleMatch } from "./StatSearchBox";
+import { useTitleMatch } from "./statMatches";
 import type { TitleMatch } from "./statSearch";
 import "./StatCard.css";
 

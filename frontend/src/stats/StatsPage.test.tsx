@@ -641,6 +641,22 @@ describe("StatsPage", () => {
       expect(scrollIntoView()).not.toHaveBeenCalled();
     });
 
+    it("aPopToASectionTheSearchHidesLandsOnTheSections", () => {
+      openAt("/stats/records");
+      frames(2);
+      type("streak");
+      frames(2);
+      expect(sectionHidden("roles")).toBe(true);
+      scrollIntoView().mockClear();
+      act(() => {
+        history.replaceState({ [SCROLL_STATE_KEY]: 500, [QUERY_STATE_KEY]: "" }, "", "/stats/roles");
+        dispatchEvent(new PopStateEvent("popstate"));
+      });
+      frames(2);
+      expect(window.scrollTo).not.toHaveBeenCalled();
+      expect(scrollIntoView().mock.contexts, "ROLES & CARDS has no heading to land at").toEqual([sectionsTop()]);
+    });
+
     it("theQueryIsKeptInTheEntry", () => {
       openAt("/stats");
       expect(history.state?.[QUERY_STATE_KEY]).toBe("");

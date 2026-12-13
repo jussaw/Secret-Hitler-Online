@@ -1,47 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
-import { createMatchRegistry, StatSearchBox } from "./StatSearchBox";
-
-describe("the match registry", () => {
-  it("theRegistryCountsItsCards", () => {
-    const registry = createMatchRegistry();
-    const onChange = vi.fn();
-    const stop = registry.subscribe(onChange);
-    expect(registry.snapshot()).toEqual({ matches: 0, cards: 0 });
-    registry.set("a", true);
-    registry.set("b", false);
-    registry.set("c", true);
-    expect(registry.snapshot()).toEqual({ matches: 2, cards: 3 });
-    expect(onChange).toHaveBeenCalledTimes(3);
-    registry.set("b", true);
-    expect(registry.snapshot()).toEqual({ matches: 3, cards: 3 });
-    registry.remove("a");
-    expect(registry.snapshot()).toEqual({ matches: 2, cards: 2 });
-    registry.set("c", false);
-    expect(registry.snapshot()).toEqual({ matches: 1, cards: 2 });
-    expect(onChange).toHaveBeenCalledTimes(6);
-    stop();
-    registry.remove("b");
-    expect(registry.snapshot()).toEqual({ matches: 0, cards: 1 });
-    expect(onChange, "no call once unsubscribed").toHaveBeenCalledTimes(6);
-  });
-
-  it("aRegistrySetToTheSameValueIsSilent", () => {
-    const registry = createMatchRegistry();
-    registry.set("a", true);
-    const onChange = vi.fn();
-    registry.subscribe(onChange);
-    const before = registry.snapshot();
-    registry.set("a", true);
-    registry.remove("nobody");
-    expect(onChange).not.toHaveBeenCalled();
-    expect(registry.snapshot()).toBe(before);
-    registry.set("a", false);
-    expect(registry.snapshot()).not.toBe(before);
-    expect(onChange).toHaveBeenCalledTimes(1);
-  });
-});
+import { describe, expect, it } from "vitest";
+import { StatSearchBox } from "./StatSearchBox";
 
 /** The box with its value held, as the page holds it, and every change it asks for. */
 function Box({ start = "", changes }: { start?: string; changes: string[] }): JSX.Element {

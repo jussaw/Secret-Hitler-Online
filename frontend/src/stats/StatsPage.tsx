@@ -1,7 +1,6 @@
 import {
   memo,
   useCallback,
-  useContext,
   useDeferredValue,
   useEffect,
   useLayoutEffect,
@@ -29,15 +28,16 @@ import {
 import { litSection, SectionNav, type SectionTop } from "./SectionNav";
 import { TitleLevelContext } from "./StatCard";
 import { normalizeQuery } from "./statSearch";
+import { countLabel } from "./countLabel";
 import {
   createMatchRegistry,
   MatchScope,
   StatQueryContext,
-  StatSearchBox,
-  useMatchCount,
+  useHiddenBySearch,
   type MatchCount,
   type MatchRegistry,
-} from "./StatSearchBox";
+} from "./statMatches";
+import { StatSearchBox } from "./StatSearchBox";
 import { TABS, type StatsTab } from "./tabs/tabs";
 import { useStats, type StatsContext } from "./useStats";
 import "./StatsPage.css";
@@ -51,14 +51,13 @@ import "./StatsPage.css";
  */
 function SectionFrame(props: { tab: StatsTab; registry: MatchRegistry; children: ReactNode }): JSX.Element {
   const { tab, registry, children } = props;
-  const query = useContext(StatQueryContext);
-  const { matches } = useMatchCount(registry);
+  const hidden = useHiddenBySearch(registry);
   return (
     <section
       id={sectionId(tab.id)}
       className="stats-section"
       aria-labelledby={sectionHeadingId(tab.id)}
-      hidden={query !== "" && matches === 0}
+      hidden={hidden}
     >
       <h2 id={sectionHeadingId(tab.id)} className="stats-section-heading">
         {tab.heading}
@@ -85,11 +84,16 @@ const StatsSection = memo(function StatsSection(props: { tab: StatsTab; stats: S
 /** Where the page lands: a section's heading under the bar, the sections' top, or a place the reader left. */
 type Landing = { section: TabId } | { sections: true } | { y: number };
 
-/** Goes to `landing` at once. */
+/**
+ * Goes to `landing` at once. A section the search hides has no heading to land at: the page goes
+ * to the sections' top instead, where the matches start.
+ */
 function goTo(landing: Landing): void {
+  const at = { block: "start", behavior: "auto" } as const;
   if ("y" in landing) window.scrollTo(0, landing.y);
-  else if ("sections" in landing) document.querySelector(".stats-sections")?.scrollIntoView({ block: "start", behavior: "auto" });
-  else document.getElementById(sectionHeadingId(landing.section))?.scrollIntoView({ block: "start", behavior: "auto" });
+  else if ("section" in landing && !document.getElementById(sectionId(landing.section))?.hidden) {
+    document.getElementById(sectionHeadingId(landing.section))?.scrollIntoView(at);
+  } else document.querySelector(".stats-sections")?.scrollIntoView(at);
 }
 
 /**
@@ -131,26 +135,28 @@ function firstCardUnderBar(): Element | null {
 
 /** The words of the search's hidden status line: "1 stat matches", "3 stats match". */
 function statusWords(count: number): string {
-  return count === 1 ? "1 stat matches" : `${count} stats match`;
+  return `${countLabel(count, ["stat", "stats"])} ${count === 1 ? "matches" : "match"}`;
 }
 
 type SectionCounts = Record<TabId, number>;
+/** Each section's registry, made once. */
+type SectionRegistries = Readonly<Record<TabId, MatchRegistry>>;
 
 /**
  * Each section's count of matching cards, from its registry, followed as they change: the same
  * object until one does, as `useSyncExternalStore` needs.
  */
-function useSectionCounts(registries: ReadonlyMap<TabId, MatchRegistry>): SectionCounts {
+function useSectionCounts(registries: SectionRegistries): SectionCounts {
   const last = useRef<{ snapshots: MatchCount[]; counts: SectionCounts } | null>(null);
   const subscribe = useCallback(
     (onChange: () => void) => {
-      const stops = Array.from(registries.values(), (registry) => registry.subscribe(onChange));
+      const stops = TABS.map((tab) => registries[tab.id].subscribe(onChange));
       return () => stops.forEach((stop) => stop());
     },
     [registries]
   );
   const read = useCallback(() => {
-    const snapshots = TABS.map((tab) => registries.get(tab.id)!.snapshot());
+    const snapshots = TABS.map((tab) => registries[tab.id].snapshot());
     const before = last.current;
     if (before && before.snapshots.every((snapshot, i) => snapshot === snapshots[i])) return before.counts;
     const counts = Object.fromEntries(TABS.map((tab, i) => [tab.id, snapshots[i].matches])) as SectionCounts;
@@ -251,11 +257,13 @@ function useFreshPlace(): void {
 export default function StatsPage({ route }: PageProps): JSX.Element {
   const stats = useStats();
   const deferred = useDeferredValue(stats);
-  const { pathname, search: addressSearch } = useLocation();
+  const { pathname, search: locationSearch } = useLocation();
   const [panelOpen, setPanelOpen] = useState(false);
-  const [typed, setTyped] = useState("");
-  const query = normalizeQuery(typed);
-  const [registries] = useState(() => new Map<TabId, MatchRegistry>(TABS.map((tab) => [tab.id, createMatchRegistry()])));
+  const [typedQuery, setTypedQuery] = useState("");
+  const query = normalizeQuery(typedQuery);
+  const [registries] = useState(
+    () => Object.fromEntries(TABS.map((tab) => [tab.id, createMatchRegistry()])) as SectionRegistries
+  );
   const counts = useSectionCounts(registries);
   const routed: TabId = route.page === "tab" ? route.tab : "overview";
   const [lit, setLit] = useState<TabId>(routed);
@@ -273,7 +281,7 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
   const moved = useRef(false);
   const stopWatchingReader = useRef<() => void>(() => undefined);
   // The section and filter the page last decided where to land for, null before the first draw.
-  const scrolledFor = useRef<{ routed: TabId; search: string } | null>(null);
+  const scrolledFor = useRef<{ routed: TabId; filter: string } | null>(null);
   const live = useRef(true);
   // The query now, for the landing (which a new query does not run again); the query the page
   // last scrolled for; and the card to bring back under the bar once a cleared search has drawn.
@@ -371,13 +379,13 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
   // filter redraws them a moment after the bar), so what they change moves nothing after it. A
   // place left under another search names cards that may be hidden now: back or forward to it lands
   // as a load does.
-  const search = stats ? filterSearch(stats.filter) : "";
+  const filterInAddress = stats ? filterSearch(stats.filter) : "";
   const caughtUp = stats !== null && (deferred ?? stats) === stats;
   useLayoutEffect(() => {
     if (!hasStats) return undefined;
     const before = scrolledFor.current;
-    scrolledFor.current = { routed, search };
-    if (before === null || before.routed !== routed || before.search !== search) {
+    scrolledFor.current = { routed, filter: filterInAddress };
+    if (before === null || before.routed !== routed || before.filter !== filterInAddress) {
       const kind = lastNavigation();
       const newSection = before === null || before.routed !== routed;
       if (before !== null && kind !== "pop") {
@@ -394,7 +402,7 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
     // A landing still waiting (for the sections, or StrictMode's second run) is scheduled again.
     if (pending.current !== null && caughtUp) landSoon(pending.current);
     return () => cancelFrames.current();
-  }, [hasStats, routed, search, caughtUp, landSoon]);
+  }, [hasStats, routed, filterInAddress, caughtUp, landSoon]);
 
   const onPress = useCallback(
     (id: TabId) => {
@@ -405,13 +413,13 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
       moved.current = true;
       setLit(id);
       pressScrolling.current = true;
-      navigate(routePath({ page: "tab", tab: id }) + search, { scroll: "none" });
+      navigate(routePath({ page: "tab", tab: id }) + filterInAddress, { scroll: "none" });
       const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const behavior: ScrollBehavior = reduced ? "auto" : "smooth";
       if (id === "overview") window.scrollTo({ top: 0, behavior });
       else document.getElementById(sectionHeadingId(id))?.scrollIntoView({ block: "start", behavior });
     },
-    [search]
+    [filterInAddress]
   );
 
   const onPressEnd = useCallback(() => {
@@ -431,18 +439,18 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
     moved.current = true;
     const card = keepInView.current;
     keepInView.current = null;
-    if (query !== "") document.querySelector(".stats-sections")?.scrollIntoView({ block: "start", behavior: "auto" });
+    if (query !== "") goTo({ sections: true });
     else card?.scrollIntoView({ block: "start", behavior: "auto" });
   }, [query]);
 
   // The current entry keeps the query (once the landing has read the one it was left under).
   useLayoutEffect(() => {
     if (hasStats) saveQuery(query);
-  }, [hasStats, query, pathname, addressSearch]);
+  }, [hasStats, query, pathname, locationSearch]);
 
   const onType = (next: string) => {
     if (query !== "" && normalizeQuery(next) === "") keepInView.current = firstCardUnderBar();
-    setTyped(next);
+    setTypedQuery(next);
   };
 
   if (!stats) return <></>; // the records are on their way (StatsApp shows them once they come)
@@ -459,11 +467,11 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
               onChange={(next) => navigate(pathname + filterSearch(next))}
               onOpenChange={setPanelOpen}
             />
-            <StatSearchBox value={typed} onChange={onType} />
+            <StatSearchBox value={typedQuery} onChange={onType} />
           </div>
           <SectionNav
             lit={lit}
-            search={search}
+            search={filterInAddress}
             onPress={onPress}
             onPressEnd={onPressEnd}
             counts={query !== "" ? counts : undefined}
@@ -478,7 +486,7 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
           <div className="stats-sections" aria-busy={shown !== stats ? "true" : undefined}>
             {query !== "" && matching === 0 && <p className="stats-no-match">{`No stats match “${query}”.`}</p>}
             {TABS.map((tab) => (
-              <StatsSection key={tab.id} tab={tab} stats={shown} registry={registries.get(tab.id)!} />
+              <StatsSection key={tab.id} tab={tab} stats={shown} registry={registries[tab.id]} />
             ))}
           </div>
         </TitleLevelContext.Provider>

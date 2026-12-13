@@ -2,7 +2,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { headingTag, NO_GAMES, StatCard, TitleLevelContext } from "./StatCard";
-import { createMatchRegistry, MatchRegistryContext, StatQueryContext } from "./StatSearchBox";
+import { createMatchRegistry, MatchRegistryContext, StatQueryContext } from "./statMatches";
 
 describe("StatCard", () => {
   it("showsItsTitleDefinitionAndContent", () => {

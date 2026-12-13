@@ -1,4 +1,5 @@
 import { useEffect, useRef, type MouseEvent } from "react";
+import { countLabel } from "./countLabel";
 import { followPressScroll } from "./pressScroll";
 import { usePinnedBar } from "./PinnedBar";
 import { routePath, type TabId } from "./routes";
@@ -23,9 +24,9 @@ export interface SectionNavProps {
   counts?: Partial<Record<TabId, number>>;
 }
 
-/** A section's count in words, after its label in its button's name: " 1 match", " no matches". */
-function countWords(count: number): string {
-  return count === 0 ? " no matches" : count === 1 ? " 1 match" : ` ${count} matches`;
+/** A section's count of matches in words, after its label in its button's name: "1 match", "no matches". */
+function matchWords(count: number): string {
+  return count === 0 ? "no matches" : countLabel(count, ["match", "matches"]);
 }
 
 /** Stops a press of a button at 0, whatever it is: a plain, modified or middle click, or Enter. */
@@ -124,7 +125,7 @@ export function SectionNav({ lit, search, onPress, onPressEnd, counts }: Section
             href={routePath({ page: "tab", tab: tab.id }) + search}
             className={isLit ? "button-link section-link" : "button-link section-link stats-grey"}
             aria-current={isLit ? "location" : undefined}
-            aria-label={count === undefined ? undefined : tab.label + countWords(count)}
+            aria-label={count === undefined ? undefined : `${tab.label} ${matchWords(count)}`}
             aria-disabled={disabled ? "true" : undefined}
             onClick={disabled ? pressNothing : press}
             onAuxClick={disabled ? pressNothing : undefined}
