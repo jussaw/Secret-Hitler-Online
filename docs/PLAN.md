@@ -72,7 +72,7 @@ Every phase ends with a **Start Phase N** block. A phase is not finished until t
 | 29A. Pinned headers and bars | `phase-29a-pinned-headers` | done |
 | 29B. Players dropdown | `phase-29b-players-dropdown` | done |
 | 29C-A. Stat groups and scopes | `phase-29c-a-stat-groups` | done |
-| 29C-B. One stats page | `phase-29c-b-one-stats-page` | in progress |
+| 29C-B. One stats page | `phase-29c-b-one-stats-page` | done |
 | 29D. Stat search | `phase-29d-stat-search` | not started |
 
 ---
@@ -1378,7 +1378,7 @@ Issue #140, fourth part. Starts once 29C-A has merged.
 **Phase 29C-B acceptance**
 
 - [x] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
-- [ ] PR merged into `development`
+- [x] PR merged into `development`
 
 ---
 
