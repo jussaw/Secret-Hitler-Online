@@ -873,14 +873,37 @@ keeps credit to upstream and to the board game's creators.
   `TitleLevelContext`'s (Phase 29C-A: a `TitleLevel`, `3 | 4`, 3 unless a page provides 4, as the
   one stats page does since Phase 29C-B, so a player's page and PLAYERS keep `h3`), and its class states its whole
   look, whatever its element; `headingTag(level)`, `h4` at 4, `h3` at 3 and `h2` below, the one
-  rule from a level to its element, which `StatGroup` shares), `StatGroup` (Phase 29C-A,
+  rule from a level to its element, which `StatGroup` shares; under the stats page's search
+  (Phase 29D, `useTitleMatch`) it is `hidden` when its title does not match, and the part that
+  matched is a `mark.stat-search-mark`, orange `#f08a5d` under `--backgroundDark` text, the
+  heading's text, and so the card's name, the title either way), `StatGroup` (Phase 29C-A,
   `StatGroup.tsx`: a tab's sub-heading and the cards under it in one `section`, a region named by
   its `heading` (`aria-labelledby`) or, with `label` and no heading, by `aria-label`, as
   OVERVIEW's "At a glance" is; its heading one level above its cards' titles, `h2` over `h3`
   titles and `h3` over `h4`; `className` on the `section` and `headingClassName` on the heading,
   whose class gives it its look at either level; each tab with headings fixes its two classes once
   in a local `Section`, and `testGroups.ts`'s `cardTitlesIn(name)`, test only, lists the titles of
-  a group's cards),
+  a group's cards; its cards report to a registry of its own (Phase 29D, `MatchScope`) as well as
+  to the section's, so under a search it is `hidden`, its heading with it, when none matches),
+  `statSearch.ts` (Phase 29D, pure: `normalizeQuery`, a query trimmed; `hasWildcard`; and
+  `matchTitle(title, query)`, harborstats' rule, ignoring case: a blank query matches with nothing
+  to mark (`{ start: 0, end: 0 }`), a query without `*` or `?` the first place it occurs in the
+  title, else null, and one with either the whole title, `*` any run of characters and `?` any
+  one, every other character itself, marking the whole title), `StatSearchBox.tsx` (Phase 29D, with
+  `StatSearchBox.css`; not `StatSearch.tsx`, which macOS's case-blind file system would resolve
+  for `./statSearch`: `StatQueryContext`, the normalized query, `""` outside the stats page, so a
+  player's page and PLAYERS hide and mark nothing; `createMatchRegistry()`, a section's or a
+  group's count of its cards that match (`set` and `remove` silent when nothing changes, and
+  `snapshot()` the same `{ matches, cards }` until a change, as `useSyncExternalStore` needs),
+  `useMatchCount`, `MatchRegistryContext`, the chain of registries a card is inside, and
+  `MatchScope`, which adds one to it; `useTitleMatch(title)`, a card's match, reported to every
+  registry of its chain in a layout effect, keyed by `useId`, and taken back on unmount; and
+  `StatSearchBox`, `div.stat-search`: Lucide's `Search`, an `input type="search"` named and
+  placeholdered "Search stats" (`enterKeyHint="search"`, no autocomplete or spellcheck), whose
+  Escape empties it (and stops there, `preventDefault`, so the Players panel stays open), and
+  while it holds text `button.stat-search-clear`, "Clear search" (Lucide's `X`, no face of its own),
+  which empties it and puts the focus back; the browser's own clear button hidden; PLAYERS' search
+  look, its text 16px and the field and the clear button 44px targets in the stacked query),
   `sorting.ts` (#109, Phase 27A: the rules
   every sortable stats table shares, pure, importing only `compareNames`: `SortDirection`,
   `SortValue` (a number, a string compared as `compareNames` does, or null for a missing value,
@@ -1050,17 +1073,27 @@ keeps credit to upstream and to the board game's creators.
   an unmount call. `litSection(tops, pinnedTop, atEnd)` is the lit rule: of the shown
   sections, in order, the last whose top has reached the pinned top's bottom edge, with 1px to
   spare, the first when none has, and the last once the page is scrolled to its end, so a short
-  last section can be lit; OVERVIEW when none is shown) and `tabs/` (`tabs/tabs.ts`'s `TABS`, the
+  last section can be lit; OVERVIEW when none is shown. While the stats are searched the page
+  hands it `counts` (Phase 29D), and each button ends with its section's count in a pill,
+  `span.section-count`, `aria-hidden`, its name (`aria-label`) saying it in words ("ROLES & CARDS 1
+  match", "… 3 matches", "… no matches"); a button at 0 is greyed (`opacity: 0.5`, never orange or
+  `aria-current`, its press look undone), `aria-disabled`, and every click on it, Enter, a modified
+  or a middle click, is stopped) and `tabs/` (`tabs/tabs.ts`'s `TABS`, the
   seven tabs in order with their labels, OVERVIEW to RECORDS, which the section buttons show,
   each a file of its own, `OverviewTab` to `RecordsTab`, every one filled, and (Phase 29C-A) each
   one's `heading`, its name in words as a section of the one stats page: "Overview", "Roles &
   cards", "Votes & powers", "Rivals", "Endings", "Activity", "Records"). The stats page (#140,
   Phase 29C-B), `/stats` and `/stats/<tab>` alike, is `StatsPage` (with `StatsPage.css`): every
-  tab as a section of one page in `TABS`' order (`StatsSection`, memoized, so a press or an open
-  panel draws no section: `section#stats-<id>.stats-section` named by its `h2`,
+  tab as a section of one page in `TABS`' order (`StatsSection`, memoized on its tab, the stats and
+  its registry, so a press, an open panel or a keystroke draws no tab; it hands its tab, as
+  `children`, to `SectionFrame`, which reads the query and the section's count, so a keystroke
+  draws the frame again with the element React leaves alone: `section#stats-<id>.stats-section`
+  named by its `h2`,
   `#stats-<id>-heading.stats-section-heading` (`sectionId`, `sectionHeadingId`), its `heading` in
   Germania One at 32px, 28px on phones), under a `PinnedBar` (`keepShown` while the Players panel is open) of the filter
-  (`FilterBar`, in `.stats-bar-row`) over the section buttons. The headings nest: the sections'
+  (`FilterBar`) and the search box (Phase 29D, `StatSearchBox`, after it in `.stats-bar-row`: at
+  the row's right end, `flex: 1 1 12em` up to 24em, a line of its own where 12em is not left, and
+  on phones a line of its own across the bar) over the section buttons. The headings nest: the sections'
   `h2`, each tab's groups `h3` and, through `TitleLevelContext` at 4, the card titles `h4`. A
   filter change goes to the address (`navigate`) and stays on the path; the sections read the
   stats through `useDeferredValue`, so a chip redraws the bar at once and the sections after,
@@ -1080,7 +1113,24 @@ keeps credit to upstream and to the board game's creators.
   comes first); a pop with no place to another section lands at its
   heading, but one to OVERVIEW, or to another filter of the same section, scrolls nothing. When the web fonts come it lands
   again, unless the reader has moved the page since (a wheel, a touch move, a key or a press). A
-  chip scrolls nothing: the browser's scroll anchoring keeps the reader's place.
+  chip scrolls nothing: the browser's scroll anchoring keeps the reader's place. The search (#140,
+  Phase 29D) narrows the page to the cards whose title matches (`StatQueryContext`, the typed
+  query normalized): a card, group or section with no match is `hidden` (`StatsPage.css` makes
+  `hidden` win over the tabs' own `display` inside `.stats-sections`, and hides ACTIVITY's and
+  RECORDS' grid cells holding a hidden card, `:has()`), each section counts its matches in a
+  registry of its own (seven, made once), which its button shows while there is a query, and the
+  lit rule reads only the shown sections, so a hidden one is never lit. With no match anywhere
+  `p.stats-no-match` says "No stats match “<query>”." before the sections, and a hidden
+  `div.stats-search-status` (`role="status"`) says "N stats match" ("1 stat matches") while there
+  is a query. The query is the page's state, never the address: a filter change, a press and back
+  and forward keep it, and a reload or another page forgets it. Each change to another non-blank
+  query scrolls `.stats-sections`' top just under the bar at once, ending any landing still to
+  come; clearing it brings the card that was first under the bar (`firstCardUnderBar`) back
+  there. Each entry keeps, beside its place, the query it was left under (`QUERY_STATE_KEY`,
+  `statsQuery`, written after each query change and each change of address, the rest of the state
+  kept, and a browser's limit on such writes ignored), and back or forward restores an entry's
+  place only under that query; under another it lands as a load does: a section's address at its
+  heading, `/stats` at the sections' top under a query, else nowhere.
   `statsPage.speed.test.ts` holds the seven sections' modules, which all run on the first load,
   under a second together at 1,000 games (`timeOnThread`).
   `testGames.ts` holds test builders the browser tests may import too (`ROLES` per seat count,
@@ -2358,7 +2408,28 @@ keeps credit to upstream and to the board game's creators.
   the sections to catch up allowed `CATCH_UP_MS`, 20 s, as Firefox under a full run's load took up
   to 3.5 s); the bar stays shown through a press
   on phones; the buttons keep the filter; a section's address lights its button; and on phones
-  the buttons scroll sideways in one row. It presses what is pinned with `pressPinned`. That every ranked table stays inside its card's
+  the buttons scroll sideways in one row. It presses what is pinned with `pressPinned`.
+  `stats-search.spec.ts` (#140, Phase 29D; every project) searches the one stats page against
+  `bigStatsData()` an hour after its last game, typing into the field where it is drawn (focused
+  with no scroll, then `insertText`): `rate` and `streak` show exactly their cards, each title
+  matching and its part marked, each section's count on its button (the tabs' titles give
+  `streak` 6, OVERVIEW 3 and RECORDS 3, and `rate` 7, OVERVIEW 1, ROLES & CARDS 4, VOTES & POWERS
+  1 and ENDINGS 1), a section with none hidden and its button `aria-disabled`, and the status line,
+  the page passing `checkStatsPage` searched at every `statsSizesFor` size; `*rivalry` and `t?me*`
+  match whole titles, marked whole; `times` hides ACTIVITY's grid cells with no shown card (0×0)
+  and the groups left with none (ACTIVITY's Games and Sessions and gaps, VOTES & POWERS'
+  ELECTIONS AND VOTES, ROLES & CARDS' As president, As chancellor and Blame); the box stands
+  after the Players button, its middle in line with the button's face, at the row's right end, and
+  on phones on a line of its own under the Players line; a button at 0 does nothing for Enter, a
+  press and (off phones) a modified or middle click; the charts come back at their cards' width
+  once a search that hid them is cleared; `zzz` shows the no-match line and passes
+  `checkStatsPage` at every size; a filter change, a press and back and forward keep the search,
+  back restoring the place left and forward landing the section's heading; clearing, by Clear
+  search and by Escape, brings the card first under the bar back under it (within 2px of the
+  root's `scroll-padding-top`); on phones the field's text is 16px, the field and Clear search
+  are 44px targets, the focused field keeps the bar shown through a scroll, and at 320x568
+  (`phone-360`) the field takes its own line and the page passes `checkStatsPage`; and a reload
+  forgets the search. That every ranked table stays inside its card's
   content box is `checkStatsPage`'s (`outsideCards`), which each tab's own spec and PLAYERS' run
   at every `statsSizesFor` size in all four projects, those with ranked tables (OVERVIEW, ROLES &
   CARDS, VOTES & POWERS, ACTIVITY, RECORDS and PLAYERS) with CPU games and without; that the
