@@ -73,7 +73,7 @@ Every phase ends with a **Start Phase N** block. A phase is not finished until t
 | 29B. Players dropdown | `phase-29b-players-dropdown` | done |
 | 29C-A. Stat groups and scopes | `phase-29c-a-stat-groups` | done |
 | 29C-B. One stats page | `phase-29c-b-one-stats-page` | done |
-| 29D. Stat search | `phase-29d-stat-search` | not started |
+| 29D. Stat search | `phase-29d-stat-search` | in progress |
 
 ---
 
