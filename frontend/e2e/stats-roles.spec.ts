@@ -2,7 +2,18 @@ import { expect, test, type Page } from "@playwright/test";
 import { game, seatsOf } from "../src/stats/testGames";
 import { NARROW_PHONE } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, card, checkStatsPage, expectWholeTables, statsSizesFor, stubStats, type WholeTable } from "./stats";
+import {
+  bigStatsData,
+  card,
+  checkStatsPage,
+  expectWholeTables,
+  headingGap,
+  pressPinned,
+  sectionScope,
+  statsSizesFor,
+  stubStats,
+  type WholeTable,
+} from "./stats";
 
 /**
  * ROLES & CARDS in the browser: seventeen cards that fit every stats size, wide tables scrolling in
@@ -10,8 +21,8 @@ import { bigStatsData, card, checkStatsPage, expectWholeTables, statsSizesFor, s
  * whole there.
  */
 
-/** The part of the page ROLES & CARDS' checks and card look-ups look inside. */
-const SCOPE = ".stats-main";
+/** ROLES & CARDS' section of the stats page, which its checks and card look-ups look inside. */
+const SCOPE = sectionScope("roles");
 
 /** StatCard's line for a filter with no games (StatCard imports CSS, so it is not imported here). */
 const NO_GAMES = "No games yet with these players.";
@@ -122,16 +133,24 @@ test("a split table's names wrap whole inside their column at 320px", async ({ p
   }
 });
 
-test("the tab row opens ROLES & CARDS and keeps the filter", async ({ page }) => {
+test("the section button brings ROLES & CARDS under the bar and keeps the filter", async ({ page }) => {
   await stubStats(page, bigStatsData());
   await page.goto("/stats?cpu=1");
-  const tabRow = page.getByRole("navigation", { name: "Stats sections" });
-  await expect(tabRow).toBeVisible();
-  const tab = tabRow.getByRole("link", { name: "ROLES & CARDS", exact: true });
-  await tab.click();
+  const buttons = page.getByRole("navigation", { name: "Stats sections" });
+  await expect(buttons).toBeVisible();
+  await settle(page);
+  const button = buttons.getByRole("link", { name: "ROLES & CARDS", exact: true });
+  await pressPinned(page, button);
   await expect(page).toHaveURL(/\/stats\/roles\?cpu=1$/);
-  await expect(tab).toHaveAttribute("aria-current", "page");
+  await expect(button).toHaveAttribute("aria-current", "location");
+  // The section's heading just under the bar, where a scroll into view lands (App.css's scroll-padding-top).
+  await expect(page.locator(SCOPE).getByRole("heading", { level: 2, name: "Roles & cards", exact: true })).toBeVisible();
+  await expect.poll(async () => Math.abs(await headingGap(page, "roles"))).toBeLessThanOrEqual(1);
   for (const section of SECTIONS) {
-    await expect(page.locator(SCOPE).getByRole("heading", { level: 2, name: section, exact: true })).toBeVisible();
+    await expect(page.locator(SCOPE).getByRole("heading", { level: 3, name: section, exact: true })).toBeVisible();
   }
+  await expect(page.getByRole("switch", { name: "Include games with Bots", includeHidden: true })).toHaveAttribute(
+    "aria-checked",
+    "true"
+  );
 });

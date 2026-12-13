@@ -9,6 +9,7 @@ import {
   bigStatsData,
   checkStatsPage,
   downloads,
+  sectionScope,
   STATS_ONLY_STRINGS,
   statsPageProblems,
   statsSizesFor,
@@ -240,7 +241,8 @@ test("the page check catches what it should", async ({ page }) => {
 test.describe("every page fits every size", () => {
   test("the stats home", async ({ page }) => {
     test.slow();
-    await open(page, "/stats", "OVERVIEW");
+    // Its seven sections are one page, checked whole.
+    await open(page, "/stats", "Overview");
     await checkEverySize(page);
   });
 
@@ -306,7 +308,7 @@ const HEADER_NAV = 'header nav[aria-label="Site"]';
 
 test("the header's links are 44px targets at every size", async ({ page }) => {
   test.slow();
-  await open(page, "/stats", "OVERVIEW");
+  await open(page, "/stats", "Overview");
   await expect(page.locator(`${HEADER_NAV} a`)).toHaveCount(4);
   for (const size of statsSizesFor(test.info().project.name, page.viewportSize()!)) {
     await page.setViewportSize(size);
@@ -414,7 +416,7 @@ test("the game's first download holds no stats code", async ({ browser, baseURL 
 
 test("the header moves between the pages in place", async ({ page }) => {
   desktopOnly();
-  await open(page, "/stats", "OVERVIEW");
+  await open(page, "/stats", "Overview");
   await page.evaluate(() => ((window as unknown as { stayed: boolean }).stayed = true));
   const nav = page.getByRole("navigation", { name: "Site" });
   const current = nav.locator('[aria-current="page"]');
@@ -422,7 +424,7 @@ test("the header moves between the pages in place", async ({ page }) => {
   for (const [label, path, ready] of [
     ["GAMES", "/games", gamesSummary],
     ["PLAYERS", "/players", "Win rate"],
-    ["STATS", "/stats", "OVERVIEW"],
+    ["STATS", "/stats", "Overview"],
   ]) {
     await nav.getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL(path);
@@ -445,13 +447,16 @@ test("back, forward, reload and a deep link", async ({ page }) => {
   desktopOnly();
   const gamePath = routePath({ page: "game", id: newest.id });
   const heading = page.getByRole("heading", { level: 1 });
-  await open(page, "/stats", "OVERVIEW");
+  await open(page, "/stats", "Overview");
   await moveTo(page, gamePath);
   await expect(heading).toHaveText(outcomeLabel(newest));
 
   await page.goBack();
   await expect(page).toHaveURL("/stats");
-  await expect(page.getByText("OVERVIEW", { exact: true })).toBeVisible();
+  await expect(page.locator(sectionScope("overview"))).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Stats sections" }).getByRole("link", { name: "OVERVIEW", exact: true })
+  ).toHaveAttribute("aria-current", "location");
 
   await page.goForward();
   await expect(page).toHaveURL(gamePath);

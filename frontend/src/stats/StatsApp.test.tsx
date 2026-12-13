@@ -34,8 +34,8 @@ function openAt(path: string) {
 }
 
 const nav = () => within(screen.getByRole("navigation", { name: "Site" }));
-/** The stats home's tab row, once the games are shown. */
-const overviewTab = () => screen.findByRole("link", { name: "OVERVIEW" });
+/** The stats page's first section, once the games are shown. */
+const overviewTab = () => screen.findByRole("region", { name: "Overview" });
 /** Moves the page to `path` in place, as a link would (the stats home links to no game). */
 const moveTo = (path: string) =>
   act(() => {
@@ -47,11 +47,14 @@ describe("StatsApp", () => {
   beforeEach(() => {
     resetStatsDataForTests();
     vi.stubGlobal("scrollTo", vi.fn());
+    // jsdom has none: the stats page lands a section's address at its heading.
+    Element.prototype.scrollIntoView = vi.fn();
     vi.spyOn(console, "warn").mockImplementation(() => {});
   });
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   });
 
   it("the header and a loading line until the games come", async () => {
@@ -100,6 +103,7 @@ describe("StatsApp", () => {
     openAt("/stats");
     expect(await screen.findByRole("alert")).toHaveTextContent(STATS_LOAD_ERROR);
     expect(screen.getByRole("banner")).toHaveTextContent("SECRET-HITLER");
+    expect(screen.queryByRole("region", { name: "Overview" })).toBeNull();
     expect(screen.queryByRole("link", { name: "OVERVIEW" })).toBeNull();
   });
 
@@ -114,14 +118,38 @@ describe("StatsApp", () => {
     }
   });
 
-  it("pins the header and an empty slot", async () => {
+  it("pins the header and the page's bar", async () => {
     stubFetch(json(data));
     const { container } = openAt("/stats");
-    await overviewTab();
+    expect(await overviewTab()).toHaveAttribute("id", "stats-overview");
     const top = container.querySelector(".stats-top")!;
     expect(Array.from(top.children, (el) => el.className)).toEqual(["site-header", "stats-bar-slot"]);
-    expect(top.querySelector(".stats-bar-slot")).toBeEmptyDOMElement();
+    const bar = top.querySelector<HTMLElement>(".stats-bar-slot > .pinned-bar")!;
+    expect(within(bar).getByRole("navigation", { name: "Stats sections" })).toBeInTheDocument();
     expect(top.nextElementSibling).toBe(container.querySelector("main.stats-main"));
+    // A page with no bar of its own leaves the slot empty.
+    moveTo("/games/g25");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(outcomeLabel(games[24]));
+    expect(top.querySelector(".stats-bar-slot")).toBeEmptyDOMElement();
+  });
+
+  it("a section's address draws the one page, and lands at its section", async () => {
+    stubFetch(json(data));
+    const { container } = openAt("/stats/records");
+    expect(await overviewTab()).toBeInTheDocument();
+    await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalled());
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts[0]).toHaveProperty("id", "stats-records-heading");
+    const sections = Array.from(container.querySelectorAll(".stats-sections > section"), (s) => s.id);
+    expect(sections).toEqual([
+      "stats-overview",
+      "stats-roles",
+      "stats-votes",
+      "stats-rivals",
+      "stats-endings",
+      "stats-activity",
+      "stats-records",
+    ]);
+    expect(document.title).toBe("Stats · Secret Hitler Online");
   });
 
   it("GAMES leaves no bar behind for a game's page", async () => {

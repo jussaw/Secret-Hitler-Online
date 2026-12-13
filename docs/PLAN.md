@@ -72,7 +72,7 @@ Every phase ends with a **Start Phase N** block. A phase is not finished until t
 | 29A. Pinned headers and bars | `phase-29a-pinned-headers` | done |
 | 29B. Players dropdown | `phase-29b-players-dropdown` | done |
 | 29C-A. Stat groups and scopes | `phase-29c-a-stat-groups` | done |
-| 29C-B. One stats page | `phase-29c-b-one-stats-page` | not started |
+| 29C-B. One stats page | `phase-29c-b-one-stats-page` | done |
 | 29D. Stat search | `phase-29d-stat-search` | not started |
 
 ---
@@ -1371,14 +1371,14 @@ Breakdown: [`docs/superpowers/plans/2026-12-11-phase-29c-b-one-stats-page.md`](s
 
 Issue #140, fourth part. Starts once 29C-A has merged.
 
-- [ ] `/stats` and `/stats/<tab>` show the seven sections on one page under a pinned bar of the filter and the section buttons; headings nest (sections, 29C-A's groups, cards) and look as before; a press jumps to its section and lights it, the lit button follows the scroll, a section's address loads at it, back and forward return to the place left, and the sections follow a filter change after the bar
-- [ ] The whole page and each section pass `checkStatsPage` at every size in all four projects, every table whole where it was, checked with Linux fonts too; the sections' modules stay under a second at 1,000 games
-- [ ] `CLAUDE.md` and `README.md` (its phone image too) updated; the pull request shows the page, a section's address and a press before and after, on desktop and on a phone, and quotes the first draw before and after
+- [x] `/stats` and `/stats/<tab>` show the seven sections on one page under a pinned bar of the filter and the section buttons; headings nest (sections, 29C-A's groups, cards) and look as before; a press jumps to its section and lights it, the lit button follows the scroll, a section's address loads at it, back and forward return to the place left, and the sections follow a filter change after the bar
+- [x] The whole page and each section pass `checkStatsPage` at every size in all four projects, every table whole where it was, checked with Linux fonts too; the sections' modules stay under a second at 1,000 games
+- [x] `CLAUDE.md` and `README.md` (its phone image too) updated; the pull request shows the page, a section's address and a press before and after, on desktop and on a phone, and quotes the first draw before and after
 
 **Phase 29C-B acceptance**
 
-- [ ] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
-- [ ] PR merged into `development`
+- [x] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
+- [x] PR merged into `development`
 
 ---
 

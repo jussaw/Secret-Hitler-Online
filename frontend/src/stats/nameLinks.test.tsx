@@ -4,14 +4,15 @@ import { resetStatsDataForTests } from "./api";
 import fixture from "./fixtures/recorded-games.json";
 import { SAMPLE_NOW, sampleData } from "./players/testStats";
 import { parseStatsData, type StatsData } from "./record";
-import { routePath, TAB_IDS } from "./routes";
+import { routePath } from "./routes";
 import StatsApp from "./StatsApp";
 
 /**
  * Names across the whole stats app (Phase 22A): each player's name is a link to their page, never
  * inside another link or control, and a name in a sentence or a headline stays plain. Each test
- * opens one page (#101), so a busy machine's slower draws stay far inside Vitest's 5 s timeout,
- * and a test that runs out has no later page left to draw over the next test's.
+ * opens one page (#101), so a busy machine's slower draws stay far inside their timeout (Vitest's
+ * 5 s, or `PAGE_TIMEOUT` for the stats page, which draws every section), and a test that runs out
+ * has no later page left to draw over the next test's.
  */
 
 const fixtureData = (): StatsData => parseStatsData(JSON.parse(JSON.stringify(fixture)));
@@ -28,27 +29,33 @@ function gamesOf(data: StatsData): TwoGames {
   };
 }
 
+/** The stats page, which holds every section: each section's address draws this one page. */
+const STATS_PAGE = routePath({ page: "tab", tab: "overview" });
+
 /**
- * Every page the check opens, each with the name its test gives it: the tabs, GAMES, and the data
- * set's two `games`, named for what they are rather than for IDs that a new fixture changes.
+ * Every page the check opens, each with the name its test gives it: the stats page, GAMES, and
+ * the data set's two `games`, named for what they are rather than for IDs that a new fixture
+ * changes.
  */
 function pagesOf(games: TwoGames): { name: string; path: string }[] {
-  const tabs = TAB_IDS.map((tab) => routePath({ page: "tab", tab }));
   return [
-    ...[...tabs, routePath({ page: "games" })].map((path) => ({ name: path, path })),
+    ...[STATS_PAGE, routePath({ page: "games" })].map((path) => ({ name: path, path })),
     { name: "a game without bots", path: routePath({ page: "game", id: games.plain }) },
     { name: "a game with bots", path: routePath({ page: "game", id: games.cpu }) },
   ];
 }
 
-/** The headlines the check reads, by page and selector. */
-const HEADLINES: [string, string][] = [
-  [routePath({ page: "tab", tab: "overview" }), '[aria-label="At a glance"]'],
-  [routePath({ page: "tab", tab: "rivals" }), ".rivals-headline"],
-  [routePath({ page: "tab", tab: "activity" }), '[data-card="fastest-voter"] .activity-line'],
-  [routePath({ page: "tab", tab: "activity" }), '[data-card="slowest-president"] .activity-line'],
-  [routePath({ page: "tab", tab: "records" }), ".records-line"],
+/** The headlines the check reads on the stats page, by selector. */
+const HEADLINES: string[] = [
+  '[aria-label="At a glance"]',
+  ".rivals-headline",
+  '[data-card="fastest-voter"] .activity-line',
+  '[data-card="slowest-president"] .activity-line',
+  ".records-line",
 ];
+
+/** A case that draws the stats page, every section of it, gets more than Vitest's 5 s. */
+const PAGE_TIMEOUT = 20_000;
 
 /**
  * The data sets the checks run on. `unnamed`: the selectors of `HEADLINES` whose headlines name
@@ -109,7 +116,7 @@ describe("name links", () => {
   for (const set of SETS) {
     const data = set.data();
 
-    it.each(pagesOf(set.games(data)))(`namesAreLinksNeverNested on ${set.label} at $name`, async ({ path }) => {
+    it.each(pagesOf(set.games(data)))(`namesAreLinksNeverNested on ${set.label} at $name`, { timeout: PAGE_TIMEOUT }, async ({ path }) => {
       const container = await open(path, data, set.now);
       expect(container.querySelectorAll("a a, button a, label a, a button"), "nested").toHaveLength(0);
       for (const name of Array.from(container.querySelectorAll<HTMLElement>(".player-name"))) {
@@ -127,8 +134,8 @@ describe("name links", () => {
       expect(links.length, "some names are links").toBeGreaterThan(0);
     });
 
-    it.each(HEADLINES)(`headlinesKeepPlainNames on ${set.label} at %s, %s`, async (path, selector) => {
-      const container = await open(path, data, set.now);
+    it.each(HEADLINES)(`headlinesKeepPlainNames on ${set.label} at %s`, { timeout: PAGE_TIMEOUT }, async (selector) => {
+      const container = await open(STATS_PAGE, data, set.now);
       let named = 0;
       for (const headline of Array.from(container.querySelectorAll(selector))) {
         expect(headline.querySelector("a.player-link")).toBeNull();

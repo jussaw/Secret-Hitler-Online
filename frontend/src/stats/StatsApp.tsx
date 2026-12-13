@@ -9,7 +9,7 @@ import PlayersPage from "./players/PlayersPage";
 import { parseRoute, routePath, useLocation, type PageProps, type StatsRoute } from "./routes";
 import StatsHeader from "./StatsHeader";
 import StatsLink from "./StatsLink";
-import TabsPage from "./TabsPage";
+import StatsPage from "./StatsPage";
 import "./StatsApp.css";
 
 /** Each page kind's name in the window's title. */
@@ -24,7 +24,7 @@ const TITLES: Record<StatsRoute["page"], string> = {
 
 /** The page each route shows, from its own file (a later phase fills each one). */
 const PAGES: Record<Exclude<StatsRoute["page"], "notFound">, (props: PageProps) => JSX.Element> = {
-  tab: TabsPage,
+  tab: StatsPage,
   games: GamesPage,
   game: GamePage,
   players: PlayersPage,

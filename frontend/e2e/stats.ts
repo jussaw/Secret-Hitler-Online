@@ -13,6 +13,7 @@ import {
   type Seat,
   type StatsData,
 } from "../src/stats/record";
+import { sectionHeadingId, sectionId, type TabId } from "../src/stats/routes";
 import { DESKTOP_SIZES, MIN_FIELD_TEXT, MIN_TARGET, NARROW_PHONE, NARROW_WINDOWS, SQUARE_DESKTOPS } from "./layout";
 
 /**
@@ -648,6 +649,48 @@ export function card(page: Page, name: string, scope = ".stats-main"): Locator {
  */
 export function dataCard(page: Page, slug: string, scope = ".stats-main"): Locator {
   return page.locator(scope).locator(`[data-card="${slug}"]`);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The one stats page (#140, Phase 29C-B).
+
+/** A tab's section of the stats page as a CSS selector (`#stats-<tab>`), the scope its spec looks inside. */
+export const sectionScope = (tab: TabId): string => `#${sectionId(tab)}`;
+
+/**
+ * How far a section's heading is below where a scroll into view lands it, just under the bar:
+ * the root's computed `scroll-padding-top` (App.css: the pinned top's height and 8px), so 0 when
+ * it is there.
+ */
+export function headingGap(page: Page, tab: TabId): Promise<number> {
+  return page.evaluate((id) => {
+    const heading = document.getElementById(id)!;
+    const landing = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+    return heading.getBoundingClientRect().top - landing;
+  }, sectionHeadingId(tab));
+}
+
+/**
+ * Presses `target`, a control in the pinned top, where it is drawn: a tap on a phone, a click
+ * elsewhere. Not Playwright's `click`, which first scrolls the page to bring the control below the
+ * page's `scroll-padding-top`, where nothing pinned ever is, and so moves the page a reader's press
+ * never would. A section button outside its row's view (a phone's row scrolls sideways) is brought
+ * into it by the row's own scroll first.
+ */
+export async function pressPinned(page: Page, target: Locator): Promise<void> {
+  await target.evaluate((el) => {
+    const row = el.closest("nav");
+    if (!row) return;
+    const box = el.getBoundingClientRect();
+    const edges = row.getBoundingClientRect();
+    if (box.left < edges.left) row.scrollLeft -= edges.left - box.left;
+    else if (box.right > edges.right) row.scrollLeft += box.right - edges.right;
+  });
+  const box = (await target.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  if (test.info().project.name.startsWith("phone")) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
 }
 
 // ---------------------------------------------------------------------------------------------

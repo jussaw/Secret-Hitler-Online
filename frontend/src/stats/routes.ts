@@ -3,8 +3,8 @@ import type { StatsData } from "./record";
 
 /**
  * The stats pages' addresses, read and written with the History API (no router library): one
- * route per path, `navigate` to move without a reload, and `useLocation` to follow the address,
- * the back and forward buttons included.
+ * route per path, `navigate` to move without a reload, `useLocation` to follow the address, the
+ * back and forward buttons included, and `lastNavigation` to say how the page came to it.
  *
  * This module imports React and the record's types only, never `src/constants`, so the browser
  * tests can use `routePath`.
@@ -19,8 +19,17 @@ export type StatsRoute =
   | { page: "player"; number: number }
   | { page: "notFound" };
 
-/** Every tab, in the tab row's order. OVERVIEW is `/stats`; each other tab `/stats/<tab>`. */
+/**
+ * Every tab, in the order of the stats page's sections and their buttons. OVERVIEW is `/stats`;
+ * each other tab `/stats/<tab>`, a place on the one stats page.
+ */
 export const TAB_IDS: TabId[] = ["overview", "roles", "votes", "rivals", "endings", "activity", "records"];
+
+/** The id of a tab's section on the stats page (`section#stats-<tab>`), which the browser tests look inside. */
+export const sectionId = (tab: TabId): string => `stats-${tab}`;
+
+/** The id of that section's heading, which a press or a landing scrolls to just under the bar. */
+export const sectionHeadingId = (tab: TabId): string => `stats-${tab}-heading`;
 
 /** The props of every stats page component. */
 export interface PageProps {
@@ -93,16 +102,81 @@ export function routePath(route: StatsRoute): string {
 const LOCATION_EVENT = "stats-location";
 
 /**
- * Moves to `pathAndSearch` without a reload: one new history entry (none for the address the
- * page is at), then the scroll back to the top for a new page. A change of the search alone,
- * such as a filter, keeps the scroll position.
+ * The key, in a history entry's state, of the window's `scrollY` when the reader was last there:
+ * `navigate` writes it in the entry it leaves, and the stats page keeps it fresh while the reader
+ * scrolls, so back and forward can put the reader back.
  */
-export function navigate(pathAndSearch: string): void {
+export const SCROLL_STATE_KEY = "statsScrollY";
+
+/** The place the current entry was left at (`SCROLL_STATE_KEY` in its state), or null for none. */
+export function savedScrollPlace(): number | null {
+  const state: unknown = window.history.state;
+  if (state === null || typeof state !== "object") return null;
+  const y = (state as Record<string, unknown>)[SCROLL_STATE_KEY];
+  return typeof y === "number" && Number.isFinite(y) ? y : null;
+}
+
+/** Writes the window's `scrollY` in the current entry's state (`SCROLL_STATE_KEY`), keeping the rest of it. */
+export function saveScrollPlace(): void {
+  const state: unknown = window.history.state;
+  const kept = state !== null && typeof state === "object" ? state : {};
+  window.history.replaceState({ ...kept, [SCROLL_STATE_KEY]: window.scrollY }, "");
+}
+
+/** How the page came to its address: a load or reload, `navigate`, or back or forward. */
+export type NavigationKind = "load" | "push" | "pop";
+
+/**
+ * The kind a document starts with: `"pop"` when the browser brought it back with back or forward
+ * from another document (the entry's state kept), else `"load"` (a load, a reload, or no timing).
+ */
+function startingNavigation(): NavigationKind {
+  if (typeof performance === "undefined" || typeof performance.getEntriesByType !== "function") return "load";
+  const entry = performance.getEntriesByType("navigation")[0] as { type?: string } | undefined;
+  return entry?.type === "back_forward" ? "pop" : "load";
+}
+
+let navigation: NavigationKind = startingNavigation();
+
+// Followed from when this module loads, before any component listens, so a page that reads it in
+// its own popstate handling reads it right. (The browser tests load this module in Node, where
+// there is no window.)
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", () => {
+    navigation = "pop";
+  });
+}
+
+/** How the page came to its address last: `"load"`, `"push"` (`navigate`) or `"pop"`. */
+export function lastNavigation(): NavigationKind {
+  return navigation;
+}
+
+/** For tests only: the kind back to the document's starting one. */
+export function resetNavigationForTests(): void {
+  navigation = startingNavigation();
+}
+
+/** What `navigate` does with the scroll: `"top"` for a new path (the default), or `"none"`. */
+export interface NavigateOptions {
+  scroll?: "top" | "none";
+}
+
+/**
+ * Moves to `pathAndSearch` without a reload: one new history entry (none for the address the
+ * page is at), then the scroll back to the top for a new page, unless `options.scroll` is
+ * `"none"` (the stats page's section buttons, which scroll the page themselves). A change of the
+ * search alone, such as a filter, keeps the scroll position. Before it pushes, it saves the
+ * window's `scrollY` in the entry it leaves (`saveScrollPlace`).
+ */
+export function navigate(pathAndSearch: string, options: NavigateOptions = {}): void {
   const before = window.location.pathname;
   if (pathAndSearch === before + window.location.search) return;
+  saveScrollPlace();
   window.history.pushState(null, "", pathAndSearch);
+  navigation = "push";
   window.dispatchEvent(new Event(LOCATION_EVENT));
-  if (window.location.pathname !== before) window.scrollTo(0, 0);
+  if ((options.scroll ?? "top") === "top" && window.location.pathname !== before) window.scrollTo(0, 0);
 }
 
 let snapshot: { pathname: string; search: string } = { pathname: "", search: "" };

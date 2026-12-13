@@ -3,15 +3,15 @@ import type { StatsData } from "../src/stats/record";
 import { makeRecord, makeSeats } from "../src/stats/testRecords";
 import { MIN_TARGET } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, checkStatsPage, dataCard, statsSizesFor, stubStats } from "./stats";
+import { bigStatsData, checkStatsPage, dataCard, sectionScope, statsSizesFor, stubStats } from "./stats";
 
 /**
  * RECORDS in the browser: the tab fits at every stats size with its game link a 44px target, the
  * link opens the upset's game, and the player of the month follows the browser's time zone.
  */
 
-/** The part of the page RECORDS' checks and card look-ups look inside. */
-const SCOPE = ".stats-main";
+/** RECORDS' section of the stats page, which its checks and card look-ups look inside. */
+const SCOPE = sectionScope("records");
 
 const desktopOnly = () => test.skip(test.info().project.name !== "desktop", "one browser is enough");
 

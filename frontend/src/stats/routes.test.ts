@@ -1,6 +1,20 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { navigate, parseRoute, routePath, TAB_IDS, useLocation, type StatsRoute } from "./routes";
+import {
+  lastNavigation,
+  navigate,
+  parseRoute,
+  resetNavigationForTests,
+  routePath,
+  savedScrollPlace,
+  saveScrollPlace,
+  SCROLL_STATE_KEY,
+  sectionHeadingId,
+  sectionId,
+  TAB_IDS,
+  useLocation,
+  type StatsRoute,
+} from "./routes";
 
 const cases: [string, StatsRoute][] = [
   ["/stats", { page: "tab", tab: "overview" }],
@@ -76,10 +90,12 @@ describe("navigate and useLocation", () => {
     history.replaceState(null, "", "/games");
     scrollTo = vi.fn();
     vi.stubGlobal("scrollTo", scrollTo);
+    resetNavigationForTests();
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("navigate pushes once and tells useLocation", () => {
@@ -116,5 +132,108 @@ describe("navigate and useLocation", () => {
     expect(result.current.pathname).toBe("/players");
     act(() => history.back());
     await waitFor(() => expect(result.current.pathname).toBe("/games"));
+  });
+
+  it("navigateCanLeaveTheScroll", () => {
+    act(() => navigate("/games/g1", { scroll: "none" }));
+    expect(location.pathname).toBe("/games/g1");
+    expect(scrollTo).not.toHaveBeenCalled();
+    act(() => navigate("/players"));
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+
+  it("navigateSavesThePlaceItLeaves", () => {
+    history.replaceState({ kept: "yes" }, "", "/games");
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(640);
+    const calls: string[] = [];
+    const replace = vi.spyOn(history, "replaceState");
+    const push = vi.spyOn(history, "pushState");
+    replace.mockImplementation(function (this: History, ...args: Parameters<History["replaceState"]>) {
+      calls.push("replace");
+      return History.prototype.replaceState.apply(this, args);
+    });
+    push.mockImplementation(function (this: History, ...args: Parameters<History["pushState"]>) {
+      calls.push("push");
+      return History.prototype.pushState.apply(this, args);
+    });
+    act(() => navigate("/games/g1"));
+    expect(calls).toEqual(["replace", "push"]);
+    expect(replace.mock.calls[0][0]).toEqual({ kept: "yes", [SCROLL_STATE_KEY]: 640 });
+    act(() => history.back());
+
+    replace.mockClear();
+    push.mockClear();
+    act(() => navigate(location.pathname + location.search));
+    expect(replace).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe("the scroll place and the sections' ids", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    history.replaceState(null, "", "/stats");
+  });
+
+  it("savesAndReadsThePlaceKeepingTheRestOfTheState", () => {
+    history.replaceState({ kept: "yes" }, "", "/stats");
+    expect(savedScrollPlace(), "none yet").toBeNull();
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(321);
+    saveScrollPlace();
+    expect(history.state).toEqual({ kept: "yes", [SCROLL_STATE_KEY]: 321 });
+    expect(savedScrollPlace()).toBe(321);
+    for (const state of [null, "a string", { [SCROLL_STATE_KEY]: "12" }, { [SCROLL_STATE_KEY]: Number.NaN }]) {
+      history.replaceState(state, "", "/stats");
+      expect(savedScrollPlace(), JSON.stringify(state)).toBeNull();
+    }
+  });
+
+  it("namesEachSectionAndItsHeading", () => {
+    expect(TAB_IDS.map(sectionId)).toEqual(TAB_IDS.map((tab) => `stats-${tab}`));
+    expect(sectionHeadingId("votes")).toBe("stats-votes-heading");
+  });
+});
+
+describe("lastNavigation", () => {
+  beforeEach(() => {
+    history.replaceState(null, "", "/stats");
+    vi.stubGlobal("scrollTo", vi.fn());
+    resetNavigationForTests();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    resetNavigationForTests();
+  });
+
+  it("lastNavigationFollowsLoadPushAndPop", () => {
+    expect(lastNavigation()).toBe("load");
+    navigate("/stats/votes");
+    expect(lastNavigation()).toBe("push");
+    // Before any component listens: routes.ts follows the history itself.
+    dispatchEvent(new PopStateEvent("popstate"));
+    expect(lastNavigation()).toBe("pop");
+    navigate("/stats/roles");
+    expect(lastNavigation()).toBe("push");
+  });
+
+  it("aBackFromAnotherDocumentStartsAsAPop", () => {
+    // jsdom has no navigation timing: the test gives the page its navigation entry.
+    const entries = vi.fn((): unknown[] => [{ type: "back_forward" }]);
+    Object.defineProperty(performance, "getEntriesByType", { value: entries, configurable: true });
+    try {
+      resetNavigationForTests();
+      expect(lastNavigation()).toBe("pop");
+      entries.mockReturnValue([{ type: "reload" }]);
+      resetNavigationForTests();
+      expect(lastNavigation()).toBe("load");
+      entries.mockReturnValue([]);
+      resetNavigationForTests();
+      expect(lastNavigation()).toBe("load");
+    } finally {
+      delete (performance as { getEntriesByType?: unknown }).getEntriesByType;
+    }
   });
 });

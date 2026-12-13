@@ -1,18 +1,19 @@
-/* The tab row: links in App.css's button look, the current tab the default orange face and the
-   others the lobby's grey (greyButtons.css). App.css gives every link and .button-link a big size and margin, so
-   these set their own. Desktop and tall windows: a wrapping row. */
-.stats-tabs {
+/* The stats page's section buttons, in its pinned bar: links in App.css's button look, the lit one
+   (the section on screen) the default orange face and the others the lobby's grey
+   (greyButtons.css). App.css gives every link and .button-link a big size and margin, so these set
+   their own. Desktop and tall windows: a wrapping row. */
+.section-nav {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
     min-width: 0;
 }
 
-.stats-tabs > * {
+.section-nav > * {
     min-width: 0;
 }
 
-.stats-screen a.stats-tab {
+.stats-screen a.section-link {
     --button-depth: 3px;
     margin: 0;
     padding: 7px 12px;
@@ -26,24 +27,24 @@
     white-space: nowrap;
 }
 
-/* The current tab keeps App.css's orange; the others are grey (greyButtons.css). */
-.stats-screen a.stats-tab[aria-current="page"]:focus {
+/* The lit button keeps App.css's orange; the others are grey (greyButtons.css). */
+.stats-screen a.section-link[aria-current="location"]:focus {
     --button-face: var(--buttonFill);
 }
 
-.stats-screen a.stats-tab[aria-current="page"]:hover,
-.stats-screen a.stats-tab[aria-current="page"]:focus-visible {
+.stats-screen a.section-link[aria-current="location"]:hover,
+.stats-screen a.section-link[aria-current="location"]:focus-visible {
     --button-face: var(--buttonHoverFill);
 }
 
-.stats-screen a.stats-tab[aria-current="page"]:focus-visible {
+.stats-screen a.section-link[aria-current="location"]:focus-visible {
     outline: 2px solid var(--selectionHover);
     outline-offset: 2px;
 }
 
-/* Wherever the game's stacked query matches, each tab is a 44px target. */
+/* Wherever the game's stacked query matches, each button is a 44px target. */
 @media (max-width: 768px), (aspect-ratio < 5/4), (max-height: 500px) {
-    .stats-screen a.stats-tab {
+    .stats-screen a.section-link {
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -54,18 +55,18 @@
 
 /* Phones (the game's phone-only query): one row that scrolls sideways. */
 @media ((max-width: 768px) or (aspect-ratio < 5/4) or (max-height: 500px)) and (not ((min-width: 700px) and (aspect-ratio < 5/4))) {
-    .stats-tabs {
+    .section-nav {
         flex-wrap: nowrap;
         overflow-x: auto;
         scrollbar-width: none;
         overscroll-behavior-x: contain;
     }
 
-    .stats-tabs::-webkit-scrollbar {
+    .section-nav::-webkit-scrollbar {
         display: none;
     }
 
-    .stats-tabs > * {
+    .section-nav > * {
         flex: none;
     }
 }
