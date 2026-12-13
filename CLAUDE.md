@@ -733,10 +733,17 @@ keeps credit to upstream and to the board game's creators.
   read the last seven days), `routes.ts` (`TabId`, `TAB_IDS`, `StatsRoute`,
   `PageProps`, `parseRoute`, `routePath`: the tabs under `/stats`, GAMES at `/games` and a game at
   `/games/<id>`, PLAYERS at `/players` and a player at `/players/<n>`, since Phase 23; `navigate`, which pushes one history entry, none for the
-  address the page is at, and scrolls to the top only for a new path, and `useLocation`, which
-  follows `navigate` and the back and forward buttons; no router library), `StatsLink` (the one
-  in-page link: an `<a href>` whose plain click navigates in place, while a modified or middle
-  click, or a link with a `target`, is the browser's; every other prop goes to the `<a>`),
+  address the page is at, first saving the window's `scrollY` in the entry it leaves
+  (`saveScrollPlace`, which writes `SCROLL_STATE_KEY` keeping the rest of the entry's state, and
+  `savedScrollPlace`, which reads it, null for none), and scrolls to the top only for a new path
+  unless `{ scroll: "none" }` (the stats page's section buttons, Phase 29C-B); `lastNavigation`,
+  below, with `resetNavigationForTests`, which puts it back to the document's starting kind;
+  `sectionId(tab)` and `sectionHeadingId(tab)`, the ids of a tab's section and its heading on the
+  stats page (`stats-<tab>` and `stats-<tab>-heading`), which the browser tests use too; and
+  `useLocation`, which follows `navigate` and the back and forward buttons; no router library),
+  `StatsLink` (the one in-page link: an `<a href>` whose plain click navigates in place, while a
+  modified or middle click (`isPlainClick`, which the section buttons share), or a link with a
+  `target`, is the browser's; every other prop goes to the `<a>`),
   `api.ts` (`fetchStatsData`, which rejects a non-2xx status, a network error, a body that is not
   JSON and a response `parseStatsData` refuses; `useStatsData`, one shared request per page load,
   forgotten when it fails so the next mount asks again; `STATS_LOAD_ERROR`;
@@ -786,7 +793,8 @@ keeps credit to upstream and to the board game's creators.
   tall and scrolls inside itself (`overflow-x: hidden; overflow-y: auto; overscroll-behavior:
   contain`); desktop and tall windows leave its overflow alone, so a panel can hang below it.
   `.stats-screen .pinned-bar .filter-bar` takes off `FilterBar.css`'s own box inside the band.
-  GAMES' filter, PLAYERS' search box and switch and a player page's switch are its bars (below);
+  GAMES' filter, PLAYERS' search box and switch, a player page's switch and the stats page's
+  filter and section buttons are its bars (below);
   `testPinnedSlot.tsx`'s `renderWithSlot(ui)`, test only, renders `ui` under a slot as `StatsApp`
   does.
   `rounds.ts` (Phase 16) turns a record into rounds, `rounds(record)`, which the game page draws
@@ -863,7 +871,7 @@ keeps credit to upstream and to the board game's creators.
   region named by its title, `.stats-card-title`, the definition, then the stat, or for `empty`
   `NO_GAMES`, "No games yet with these players.", or `empty`'s own line; the title's level is
   `TitleLevelContext`'s (Phase 29C-A: a `TitleLevel`, `3 | 4`, 3 unless a page provides 4, as the
-  one stats page will, so a player's page and PLAYERS keep `h3`), and its class states its whole
+  one stats page does since Phase 29C-B, so a player's page and PLAYERS keep `h3`), and its class states its whole
   look, whatever its element; `headingTag(level)`, `h4` at 4, `h3` at 3 and `h2` below, the one
   rule from a level to its element, which `StatGroup` shares), `StatGroup` (Phase 29C-A,
   `StatGroup.tsx`: a tab's sub-heading and the cards under it in one `section`, a region named by
@@ -1026,17 +1034,55 @@ keeps credit to upstream and to the board game's creators.
   `src/game/testPhoneLayout.ts`' `fakeLayout(phone)` and `clearFakeLayout` stub the phone-only
   query for its tests, the roster's and `PinnedBar`'s. `showPlayers={false}` shows the switch alone, as before
   the dropdown, after `beforeSwitch` when it is given, which only PLAYERS fills,
-  `.has-before-switch`: one line where both fit, their tops in line), `TabRow` (a `nav`
-  "Stats sections" of seven
-  `StatsLink`s in the button
-  look carrying the filter, the current one orange and `aria-current="page"`, which the row (never
-  the page) scrolls to show, again once the web fonts load; it wraps on desktop and in tall windows and scrolls sideways in one row on phones, 44px targets in
-  the stacked query) and `tabs/` (`tabs/tabs.ts`'s `TABS`, the seven tabs in order with their
-  labels, OVERVIEW to RECORDS, each a file of its own, `OverviewTab` to `RecordsTab`, every one
-  filled, and (Phase 29C-A) each one's `heading`, its name in words as a section of the one stats
-  page: "Overview", "Roles & cards", "Votes & powers", "Rivals", "Endings", "Activity",
-  "Records"). `TabsPage` shows
-  the filter, the tab row and the route's tab, and a filter change stays on the tab (`navigate`).
+  `.has-before-switch`: one line where both fit, their tops in line), `SectionNav` (Phase 29C-B,
+  with `SectionNav.css`: a `nav` "Stats sections" of seven `StatsLink`s in the button look, each to
+  its section's address carrying the filter, so a modified or middle click opens it in a new tab;
+  the lit one, the section on screen, orange and `aria-current="location"`, the others grey, and
+  the row (never the page) scrolls to show the lit one, again once the web fonts load; it wraps on
+  desktop and in tall windows and scrolls sideways in one row on phones, 44px targets in the
+  stacked query. A plain press is the page's `onPress`, after `usePinnedBar().hold`, held again at
+  each move of the scroll it makes until `pressScroll.ts`' `followPressScroll(onScroll, onEnd)`
+  says the scroll has ended, and then the page's `onPressEnd`: at `scrollend` where the browser
+  sends it (then `onEnd` after `PRESS_SCROLL_WAIT_MS`, 1 s, with no move), else once the page has
+  been still for `HOLD_QUIET_MS`; its listeners capture, so they run before the page's own, and
+  hear only the window's own scroll (an element's, such as the row's sideways one on phones,
+  neither moves nor ends it), and it returns a stop that ends it quietly, which a newer press and
+  an unmount call. `litSection(tops, pinnedTop, atEnd)` is the lit rule: of the shown
+  sections, in order, the last whose top has reached the pinned top's bottom edge, with 1px to
+  spare, the first when none has, and the last once the page is scrolled to its end, so a short
+  last section can be lit; OVERVIEW when none is shown) and `tabs/` (`tabs/tabs.ts`'s `TABS`, the
+  seven tabs in order with their labels, OVERVIEW to RECORDS, which the section buttons show,
+  each a file of its own, `OverviewTab` to `RecordsTab`, every one filled, and (Phase 29C-A) each
+  one's `heading`, its name in words as a section of the one stats page: "Overview", "Roles &
+  cards", "Votes & powers", "Rivals", "Endings", "Activity", "Records"). The stats page (#140,
+  Phase 29C-B), `/stats` and `/stats/<tab>` alike, is `StatsPage` (with `StatsPage.css`): every
+  tab as a section of one page in `TABS`' order (`StatsSection`, memoized, so a press or an open
+  panel draws no section: `section#stats-<id>.stats-section` named by its `h2`,
+  `#stats-<id>-heading.stats-section-heading` (`sectionId`, `sectionHeadingId`), its `heading` in
+  Germania One at 32px, 28px on phones), under a `PinnedBar` (`keepShown` while the Players panel is open) of the filter
+  (`FilterBar`, in `.stats-bar-row`) over the section buttons. The headings nest: the sections'
+  `h2`, each tab's groups `h3` and, through `TitleLevelContext` at 4, the card titles `h4`. A
+  filter change goes to the address (`navigate`) and stays on the path; the sections read the
+  stats through `useDeferredValue`, so a chip redraws the bar at once and the sections after,
+  `div.stats-sections` carrying `aria-busy` while they lag. A press of a section's button lights
+  it at once and keeps it lit until its scroll ends (`pressScrolling`, until `onPressEnd`), pushes its address with
+  `navigate(…, { scroll: "none" })` and scrolls its heading to just under the bar (OVERVIEW to the
+  top), smoothly unless the reader asks for less motion; otherwise the lit button follows the page
+  (`litSection`, once a frame on a scroll or a resize, and after each draw). The page scrolls
+  itself only once the sections are drawn with the stats and two frames have let the charts
+  measure, and only on mount and on back or forward (`routes.ts`' `lastNavigation()`, `"load"`,
+  `"push"` or `"pop"`, a document brought back by back or forward from another one starting at
+  `"pop"`): a load or a link lands a section's address at its heading (`/stats` stays where the
+  browser puts it), and back or forward, to another section or another filter, at the place the
+  entry was left at, `SCROLL_STATE_KEY` (`statsScrollY`) in its state, which `navigate` writes in
+  the entry it leaves and the page keeps fresh (`useFreshPlace`: `HOLD_QUIET_MS` after the
+  reader's last move, and on `pagehide`, forgetting a write still waiting when back or forward
+  comes first); a pop with no place to another section lands at its
+  heading, but one to OVERVIEW, or to another filter of the same section, scrolls nothing. When the web fonts come it lands
+  again, unless the reader has moved the page since (a wheel, a touch move, a key or a press). A
+  chip scrolls nothing: the browser's scroll anchoring keeps the reader's place.
+  `statsPage.speed.test.ts` holds the seven sections' modules, which all run on the first load,
+  under a second together at 1,000 games (`timeOnThread`).
   `testGames.ts` holds test builders the browser tests may import too (`ROLES` per seat count,
   `seatsOf`, `game`, `match`, and `generateData`, seeded). The stats tests hold on a busy machine
   (#101): `testTiming.ts`'s `timeOnThread(run)`, test only, gives what `run` returns and the
@@ -2137,10 +2183,18 @@ keeps credit to upstream and to the board game's creators.
   (Phase 29C-A: the region named `name` exactly inside `scope`, as a card's title can repeat
   across a page or hold another's as a part) and `dataCard(page, slug, scope = ".stats-main")`
   (the `[data-card="slug"]` cell inside it; each tab's spec, `stats-overview`, `-roles`, `-votes`,
-  `-rivals`, `-activity` and `-records`, and `stats-sort`, declares `const SCOPE = ".stats-main"`
-  and passes it to every `checkStatsPage` and `expectWholeTables` and every look-up of a card, a
-  cell, a chart or a heading by its name or slug, while the pinned bar's chips and switch are
-  looked for on the whole page), `STATS_ONLY_STRINGS` and
+  `-activity` and `-records`, declares `const SCOPE = sectionScope("<tab>")`, its section of the
+  stats page (Phase 29C-B; `stats-rivals` gives each of RIVALS and ENDINGS its own `scope`, and
+  `stats-sort` each test the section it opens), and passes it to every
+  `checkStatsPage` and `expectWholeTables` and every look-up of a card, a cell, a chart or a
+  heading by its name or slug, while the pinned bar's chips and switch are looked for on the
+  whole page), the one stats page's helpers (Phase 29C-B: `sectionScope(tab)`, `#stats-<tab>`
+  from `routes.ts`' `sectionId`; `headingGap(page, tab)`, the section heading's top less App.css's
+  computed `scroll-padding-top`, 0 where a scroll into view lands it just under the bar; and
+  `pressPinned(page, target)`, which presses a control in the pinned top where it is drawn, a tap
+  on phones and a mouse click elsewhere, a section button first shown by its row's own sideways
+  scroll, never with Playwright's `click`, which first scrolls the control below
+  `scroll-padding-top`, where nothing pinned is, and so moves the page), `STATS_ONLY_STRINGS` and
   `downloads(page, path)` (every same-origin response of a load, with scripts' and stylesheets'
   text). `stats-shell.spec.ts` checks `bigStatsData` (its formats and levels too) and the page
   check itself (a ranked table over its card's padding or in a scroll region it makes scroll
@@ -2153,30 +2207,31 @@ keeps credit to upstream and to the board game's creators.
   line at 320px, that the game's first download holds no stats code and fetches the clips while the
   stats fetch their chunk and no clip, the header moving in place, the login page's header
   matching the stats' at every size (its box, the title's and each link's, PLAY marked, no
-  speaker), and back, forward, reload and a deep link. `stats-game.spec.ts` checks the game page at every size against `bigStatsData()` (its
+  speaker), and back, forward, reload and a deep link (back to `/stats` showing `#stats-overview`
+  with OVERVIEW lit). `stats-game.spec.ts` checks the game page at every size against `bigStatsData()` (its
   largest game, ten twelve-character names voting, its first incomplete and first unfinished
   games, its largest format 2 game with bots, whose facts end with their level, and an unknown ID; at every size each line and name inside its card's padding, and on
   phones each round's block at least the window's width less 32px), a round's 6px edge in its
   policy's colour and its lines' 4px spacing, All games moving in place from the not-found page,
   and (`desktop`) a real seven-seat game's page
   opened by its `gameId`: a block per round, the first election failed, a decision's time and the
-  accepted veto. `stats-engine.spec.ts` checks the filter and the tab row at every size (on phones
-  the tab row one row that scrolls, and at every size the open panel of ten twelve-character chips
-  fitting, at 320x568 too), that the open panel stays inside the window, and on desktop and in
-  tall windows lies over the page (the tab row unmoved) `PANEL_GAP` under its button, from its
-  left, inside the page's column and `PANEL_MARGIN` above the window's bottom (both mirrored from
-  `FilterBar`), every chip inside it, that sixty players scroll inside the panel at 1280x720 and
-  820x1180, a wheel over it leaving the page put (`desktop` and `firefox`), that the closed bar is
+  accepted veto. `stats-engine.spec.ts` checks the stats page's bar at every size
+  (`checkStatsPage(page, size, ".stats-top")`, closed and with the open panel of ten
+  twelve-character chips, at 320x568 too), that the open panel stays inside the window, and on
+  desktop and in tall windows lies over the page (the section buttons unmoved) `PANEL_GAP` under
+  its button, from its left, inside the page's column and `PANEL_MARGIN` above the window's bottom
+  (both mirrored from `FilterBar`), every chip inside it, that eighty players scroll inside the
+  panel at 1280x720 and 820x1180 (sixty fit at 1280x720 in the bar), a wheel over it leaving the page put (`desktop` and `firefox`), that the closed bar is
   as tall with ten long names as with three and, off phones, the button and the switch on one
   line, that PLAYERS' and a player page's switch-only bars keep what `development` drew before the
   dropdown (`SWITCH_ONLY`, by layout: the height of the bar's content box and the places in it,
   and, while the bar is in the page's column, its place and padding there), that the chips and
   the CPU switch change the address and follow back and a reload with the panel open, that the
-  tabs keep the filter and a link to a tab shows it in the row, that the Players dropdown opens
-  and closes at every size (its words by layout, a chip keeping it open, Escape, a press outside
-  and a Tab out of the bar closing it and, on phones, a finger's drag outside scrolling the page
+  Players dropdown opens and closes at every size (its words by layout, a chip keeping it open,
+  Escape, a press outside and a Tab out of the filter, to the section buttons, closing it and, on phones, a finger's drag outside scrolling the page
   and closing nothing, sent through Chromium's own touch events), that every
-  flex or grid child with text can shrink, that the grey controls share one look, and, on
+  flex or grid child with text in the pinned top or the page can shrink, that the grey controls,
+  the section buttons not lit among them, share one look, and, on
   `charts.css` alone, that a tooltip keeps its width at either edge and a hovered bar is
   outlined. `stats-overview.spec.ts` checks OVERVIEW at every size against `bigStatsData()`
   two days after its last game (twelve-character leaders, CPU games off and on), that its numbers
@@ -2207,7 +2262,8 @@ keeps credit to upstream and to the board game's creators.
   that a wide
   table scrolls inside its card at 320px (`phone-360`), that two twelve-character names differing
   only in their last letter are drawn whole inside a split table's name column at 320x568 (by the
-  text's own boxes, not its `textContent`), and that the tab row opens the tab keeping the filter.
+  text's own boxes, not its `textContent`), and that its section button (`pressPinned`) brings its
+  heading just under the bar (`headingGap`), its groups `h3`, keeping the filter.
   `stats-activity.spec.ts` opens ACTIVITY with the clock
   (`page.clock.setFixedTime`) an hour after the latest game and checks it at every size, with CPU
   games and without (no chart
@@ -2235,10 +2291,11 @@ keeps credit to upstream and to the board game's creators.
   without, its game link 44px both ways, and (`desktop`) that See the game opens one of its games,
   and with `timezoneId` that a
   game from 23:30 UTC on 31 October, won by Ann and Bo, makes them November's players of the month
-  in Paris and October's in Los Angeles. `stats-names.spec.ts` (Phase 22A) opens every tab, GAMES
-  and a game page against `bigStatsData()` and checks each with `checkStatsPage` at every
-  `statsSizesFor` size, and where the stacked query matches that no two name links in one column of
-  a table overlap (`overlappingNameLinks`) and that names in seat lists (GAMES' rows, a game's
+  in Paris and October's in Los Angeles. `stats-names.spec.ts` (Phase 22A) opens the stats page
+  once (every section's address draws the same page), GAMES, a game page, PLAYERS and a player's
+  page against `bigStatsData()` and checks each with `checkStatsPage` at every `statsSizesFor`
+  size, and where the stacked query matches that no two name links in one column of a table in
+  `.stats-main` overlap (`overlappingNameLinks`) and that names in seat lists (GAMES' rows, a game's
   header, ENDINGS' games) are 44px targets; that a name in GAMES' last row opens its player's page
   (not the row's game) at its top; and that a counted game's page shows its Elo line and an
   unfinished one's none. `stats-players.spec.ts` (Phase 22B) checks PLAYERS (with CPU games and
@@ -2283,7 +2340,25 @@ keeps credit to upstream and to the board game's creators.
   People sorts by Nemesis's losses both ways; RECORDS' players of the month by Wins, then back to
   the latest month first by Month and round to the earliest; ENDINGS' Game length by Average
   length both ways, All still the last row, and the Liberal win rate by Win rate; and each of those
-  four tables, sorted, passes `checkStatsPage` at 320x568 (`phone-360`). That every ranked table stays inside its card's
+  four tables, sorted, passes `checkStatsPage` at 320x568 (`phone-360`). `stats-page.spec.ts`
+  (#140, Phase 29C-B; every project) checks the one stats page against `bigStatsData()` an hour
+  after its last game: the whole page passes `checkStatsPage` at every `statsSizesFor` size, with
+  CPU games and without; each button brings its heading just under the bar (`headingGap`, within
+  1px), with reduced motion too; a second press mid-scroll wins; the lit button follows a scroll
+  in 100px steps, checked after each within a few frames, by `litSection`'s rule and the last section stays lit at the page's end
+  (RECORDS, at 1600x900 too, and under a filter that counts no game); a section's address loads
+  and reloads at its section; the fonts coming late (`desktop` and `firefox`: every font held back
+  until the test lets it in, the load and the reload not waiting for the load event, which
+  Firefox holds back for the fonts) land it again, but not after a wheel turn; back and forward return to the place left after a
+  press, a link to a player's page and back from another document (with no clock, which would
+  replace `performance`); a chip far down scrolls nothing (no `scrollTo`, `scroll`, `scrollBy` or
+  `scrollIntoView` call), VOTES & POWERS stays lit and the same card is first under the bar
+  (`scrollY` itself moves, as the sections above change with the filter and the browser's scroll
+  anchoring keeps what is on screen in place), and back puts the place back there (each wait for
+  the sections to catch up allowed `CATCH_UP_MS`, 20 s, as Firefox under a full run's load took up
+  to 3.5 s); the bar stays shown through a press
+  on phones; the buttons keep the filter; a section's address lights its button; and on phones
+  the buttons scroll sideways in one row. It presses what is pinned with `pressPinned`. That every ranked table stays inside its card's
   content box is `checkStatsPage`'s (`outsideCards`), which each tab's own spec and PLAYERS' run
   at every `statsSizesFor` size in all four projects, those with ranked tables (OVERVIEW, ROLES &
   CARDS, VOTES & POWERS, ACTIVITY, RECORDS and PLAYERS) with CPU games and without; that the
