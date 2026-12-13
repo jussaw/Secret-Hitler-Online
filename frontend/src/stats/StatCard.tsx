@@ -1,4 +1,6 @@
 import { createContext, useContext, useId, type ReactNode } from "react";
+import { useTitleMatch } from "./StatSearchBox";
+import type { TitleMatch } from "./statSearch";
 import "./StatCard.css";
 
 /** What a card says when the filter leaves it no games. */
@@ -31,19 +33,38 @@ export interface StatCardProps {
   children?: ReactNode;
 }
 
+/** A title with the part of it that matched the search in a `mark`; the plain title for none. */
+function MarkedTitle({ title, match }: { title: string; match: TitleMatch | null }): JSX.Element {
+  if (match === null || match.end <= match.start) return <>{title}</>;
+  return (
+    <>
+      {title.slice(0, match.start)}
+      <mark className="stat-search-mark">{title.slice(match.start, match.end)}</mark>
+      {title.slice(match.end)}
+    </>
+  );
+}
+
 /**
  * One stat in the game's card look: a region named by its title (a heading at
  * `TitleLevelContext`'s level), the definition, then the stat (a table or a chart), or the empty
- * line.
+ * line. Under the stats page's search (`StatQueryContext`, `useTitleMatch`) it is `hidden` when
+ * its title does not match, and the part that matched is a `mark`; the heading's text, and so the
+ * card's name, stays the title.
  */
 export function StatCard({ title, definition, empty, className, children }: StatCardProps): JSX.Element {
   const titleId = useId();
   const Title = headingTag(useContext(TitleLevelContext));
+  const match = useTitleMatch(title);
   const emptyLine = empty === true ? NO_GAMES : typeof empty === "string" ? empty : null;
   return (
-    <section className={`stats-card stat-card${className ? ` ${className}` : ""}`} aria-labelledby={titleId}>
+    <section
+      className={`stats-card stat-card${className ? ` ${className}` : ""}`}
+      aria-labelledby={titleId}
+      hidden={match === null}
+    >
       <Title className="stats-card-title" id={titleId}>
-        {title}
+        <MarkedTitle title={title} match={match} />
       </Title>
       <p className="stat-card-definition">{definition}</p>
       {emptyLine !== null ? <p className="stat-card-empty">{emptyLine}</p> : children}

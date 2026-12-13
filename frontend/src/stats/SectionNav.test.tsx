@@ -162,6 +162,43 @@ describe("SectionNav", () => {
     expect(location.pathname).toBe("/stats");
   });
 
+  it("showsCountsWhileSearching", () => {
+    const { rerender } = render(
+      <SectionNav lit="overview" search="" onPress={() => undefined} counts={{ overview: 2, roles: 1, votes: 3, rivals: 0 }} />
+    );
+    const name = (label: string) => within(nav()).getByRole("link", { name: new RegExp(`^${label} `) });
+    expect(name("ROLES & CARDS")).toHaveAccessibleName("ROLES & CARDS 1 match");
+    expect(name("VOTES & POWERS")).toHaveAccessibleName("VOTES & POWERS 3 matches");
+    expect(name("RIVALS")).toHaveAccessibleName("RIVALS no matches");
+    const pill = name("VOTES & POWERS").querySelector(".section-count")!;
+    expect(pill.textContent).toBe("3");
+    expect(pill).toHaveAttribute("aria-hidden", "true");
+    // A section the counts leave out shows none.
+    expect(within(nav()).getByRole("link", { name: "ENDINGS" }).querySelector(".section-count")).toBeNull();
+    expect(name("OVERVIEW"), "the lit one keeps its face").toHaveAttribute("aria-current", "location");
+
+    rerender(<SectionNav lit="overview" search="" onPress={() => undefined} />);
+    expect(links().map((a) => a.textContent)).toEqual(LABELS);
+    expect(nav().querySelector(".section-count")).toBeNull();
+    for (const a of links()) expect(a).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("aDisabledButtonDoesNothing", () => {
+    const onPress = vi.fn();
+    render(<SectionNav lit="roles" search="" onPress={onPress} counts={{ overview: 2, roles: 0, votes: 1 }} />);
+    const roles = within(nav()).getByRole("link", { name: "ROLES & CARDS no matches" });
+    expect(roles).toHaveAttribute("aria-disabled", "true");
+    expect(roles, "grey, never the orange, lit or not").toHaveClass("stats-grey");
+    expect(roles).not.toHaveAttribute("aria-current");
+    expect(within(nav()).getByRole("link", { name: "VOTES & POWERS 1 match" })).not.toHaveAttribute("aria-disabled");
+
+    const allowed = [fireEvent.click(roles), fireEvent(roles, new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }))];
+    expect(allowed, "each one's default prevented").toEqual([false, false]);
+    expect(fireEvent.click(roles, { ctrlKey: true }), "a modified click's too").toBe(false);
+    expect(onPress).not.toHaveBeenCalled();
+    expect(location.pathname).toBe("/stats");
+  });
+
   it("litSectionFollowsTheRule", () => {
     const tops = [
       { id: "overview" as const, top: -900 },

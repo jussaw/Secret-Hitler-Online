@@ -1,0 +1,135 @@
+/* The stats page's search box (StatSearchBox.tsx), in its pinned bar: PLAYERS' search box's look
+   (players/PlayersPage.css' .players-search), GAMES' dark field with Lucide's Search inside it at
+   the left, and the clear button inside its right end while it holds text. App.css sizes every
+   input for the login page and gives every button the game's look, so these set their own. Where
+   it stands in the bar is StatsPage.css'. */
+.stat-search {
+    position: relative;
+    display: flex;
+    min-width: 0;
+}
+
+.stat-search-icon {
+    position: absolute;
+    top: 50%;
+    left: 8px;
+    width: 16px;
+    height: 16px;
+    transform: translateY(-50%);
+    color: var(--textColorOnDark);
+    pointer-events: none;
+}
+
+/* The field: as tall as the Players button's face, its right end left free for the clear button.
+   The appearance is reset, since Safari's search field look keeps its own padding and border. */
+.stats-screen .stat-search input {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 6px 30px 6px 30px;
+    font-family: var(--textFont);
+    font-weight: 600;
+    font-size: 14px;
+    line-height: 1.2;
+    color: var(--textColorWhite);
+    background-color: var(--backgroundLight);
+    border: 1px solid #6e655e;
+    border-radius: 6px;
+    color-scheme: dark;
+    outline: none;
+}
+
+/* Safari's magnifier, and the browsers' own clear button: the box has Lucide's in their place. */
+.stats-screen .stat-search input::-webkit-search-decoration,
+.stats-screen .stat-search input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+}
+
+.stats-screen .stat-search input::placeholder {
+    color: var(--textColorOnDark);
+    opacity: 1;
+}
+
+.stats-screen .stat-search input:focus-visible {
+    outline: 2px solid var(--headerTextColor);
+    outline-offset: 1px;
+}
+
+/* The clear button: Lucide's X and no face of its own (App.css's button look undone, as the
+   header's speaker undoes it), inside the field's right end. */
+.stats-screen .stat-search-clear,
+.stats-screen .stat-search-clear:hover,
+.stats-screen .stat-search-clear:focus,
+.stats-screen .stat-search-clear:active {
+    position: absolute;
+    top: 50%;
+    right: 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    box-shadow: none;
+    color: var(--textColorOnDark);
+    transform: translateY(-50%);
+    cursor: pointer;
+}
+
+.stats-screen .stat-search-clear::before {
+    content: none;
+}
+
+.stats-screen .stat-search-clear:hover,
+.stats-screen .stat-search-clear:focus-visible {
+    color: var(--textColorWhite);
+}
+
+.stats-screen .stat-search-clear:focus-visible {
+    outline: 2px solid var(--headerTextColor);
+    outline-offset: -2px;
+}
+
+.stat-search-clear-icon {
+    width: 16px;
+    height: 16px;
+    pointer-events: none;
+}
+
+/* The part of a card's title that matched, in the switch's orange behind the card's dark colour. */
+.stats-screen .stat-search-mark {
+    background-color: #f08a5d;
+    color: var(--backgroundDark);
+    border-radius: 2px;
+}
+
+/* Wherever the game's stacked query matches, the field and the clear button are 44px targets, and
+   the field's text 16px. */
+@media (max-width: 768px), (aspect-ratio < 5/4), (max-height: 500px) {
+    .stats-screen .stat-search input {
+        min-height: 44px;
+        padding-right: 46px;
+        font-size: 16px;
+    }
+
+    .stats-screen .stat-search-clear,
+    .stats-screen .stat-search-clear:hover,
+    .stats-screen .stat-search-clear:focus,
+    .stats-screen .stat-search-clear:active {
+        right: 0;
+        width: 44px;
+        height: 44px;
+    }
+}
