@@ -1,4 +1,15 @@
-import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useContext,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { HOLD_QUIET_MS } from "../pinned/useSlideAway";
 import { filterSearch } from "./counting";
 import { FilterBar } from "./FilterBar";
@@ -17,34 +28,136 @@ import {
 } from "./routes";
 import { litSection, SectionNav, type SectionTop } from "./SectionNav";
 import { TitleLevelContext } from "./StatCard";
+import { normalizeQuery } from "./statSearch";
+import {
+  createMatchRegistry,
+  MatchScope,
+  StatQueryContext,
+  StatSearchBox,
+  useMatchCount,
+  type MatchCount,
+  type MatchRegistry,
+} from "./StatSearchBox";
 import { TABS, type StatsTab } from "./tabs/tabs";
 import { useStats, type StatsContext } from "./useStats";
 import "./StatsPage.css";
 
 /**
- * One section of the stats page: a region named by its heading, the section's name in words
- * (`TABS`' `heading`), then its tab's cards. Drawn again only for a new tab or new stats, so the
- * bar's own changes (a press, an open panel) draw no section.
+ * A section's frame: a region named by its heading, the section's name in words (`TABS`'
+ * `heading`), then its tab (`children`). Its cards report to its registry (`MatchScope`), and
+ * under a search it is `hidden`, its heading with it, when none of them matches. It reads the
+ * query, so a keystroke draws it again, but its `children` is the element `StatsSection` made
+ * last, which React leaves alone: no tab and no table is drawn again for a keystroke.
  */
-const StatsSection = memo(function StatsSection({ tab, stats }: { tab: StatsTab; stats: StatsContext }) {
-  const Tab = tab.Component;
+function SectionFrame(props: { tab: StatsTab; registry: MatchRegistry; children: ReactNode }): JSX.Element {
+  const { tab, registry, children } = props;
+  const query = useContext(StatQueryContext);
+  const { matches } = useMatchCount(registry);
   return (
-    <section id={sectionId(tab.id)} className="stats-section" aria-labelledby={sectionHeadingId(tab.id)}>
+    <section
+      id={sectionId(tab.id)}
+      className="stats-section"
+      aria-labelledby={sectionHeadingId(tab.id)}
+      hidden={query !== "" && matches === 0}
+    >
       <h2 id={sectionHeadingId(tab.id)} className="stats-section-heading">
         {tab.heading}
       </h2>
-      <Tab stats={stats} />
+      <MatchScope registry={registry}>{children}</MatchScope>
     </section>
+  );
+}
+
+/**
+ * One section of the stats page, its tab in its frame (`SectionFrame`). Drawn again only for a new
+ * tab or new stats, so the bar's own changes (a press, an open panel, the search) draw no tab.
+ */
+const StatsSection = memo(function StatsSection(props: { tab: StatsTab; stats: StatsContext; registry: MatchRegistry }) {
+  const { tab, stats, registry } = props;
+  const Tab = tab.Component;
+  return (
+    <SectionFrame tab={tab} registry={registry}>
+      <Tab stats={stats} />
+    </SectionFrame>
   );
 });
 
-/** Where the page lands: a section's heading under the bar, or a place the reader left. */
-type Landing = { section: TabId } | { y: number };
+/** Where the page lands: a section's heading under the bar, the sections' top, or a place the reader left. */
+type Landing = { section: TabId } | { sections: true } | { y: number };
 
 /** Goes to `landing` at once. */
 function goTo(landing: Landing): void {
   if ("y" in landing) window.scrollTo(0, landing.y);
+  else if ("sections" in landing) document.querySelector(".stats-sections")?.scrollIntoView({ block: "start", behavior: "auto" });
   else document.getElementById(sectionHeadingId(landing.section))?.scrollIntoView({ block: "start", behavior: "auto" });
+}
+
+/**
+ * The key, in a history entry's state, of the search the reader had there (normalized, `""` for
+ * none), beside `SCROLL_STATE_KEY`'s place: back and forward restore a place only under the
+ * search it was left under, as another hides other cards.
+ */
+export const QUERY_STATE_KEY = "statsQuery";
+
+/** The search the current entry was left under (`QUERY_STATE_KEY`), `""` when it has none. */
+function savedQuery(): string {
+  const state: unknown = window.history.state;
+  if (state === null || typeof state !== "object") return "";
+  const query = (state as Record<string, unknown>)[QUERY_STATE_KEY];
+  return typeof query === "string" ? query : "";
+}
+
+/** Writes `query` in the current entry's state (`QUERY_STATE_KEY`), keeping the rest, if it is not there. */
+function saveQuery(query: string): void {
+  const state: unknown = window.history.state;
+  const kept = state !== null && typeof state === "object" ? (state as Record<string, unknown>) : {};
+  if (kept[QUERY_STATE_KEY] === query) return;
+  try {
+    window.history.replaceState({ ...kept, [QUERY_STATE_KEY]: query }, "");
+  } catch {
+    // A browser that limits how often the state may change (Safari) keeps the last one written.
+  }
+}
+
+/** The first card shown whose bottom is below the pinned top: the one a reader sees first under the bar. */
+function firstCardUnderBar(): Element | null {
+  const edge = pinnedTop();
+  for (const card of Array.from(document.querySelectorAll(".stats-sections .stats-card"))) {
+    const box = card.getBoundingClientRect();
+    if (box.height > 0 && box.bottom > edge) return card;
+  }
+  return null;
+}
+
+/** The words of the search's hidden status line: "1 stat matches", "3 stats match". */
+function statusWords(count: number): string {
+  return count === 1 ? "1 stat matches" : `${count} stats match`;
+}
+
+type SectionCounts = Record<TabId, number>;
+
+/**
+ * Each section's count of matching cards, from its registry, followed as they change: the same
+ * object until one does, as `useSyncExternalStore` needs.
+ */
+function useSectionCounts(registries: ReadonlyMap<TabId, MatchRegistry>): SectionCounts {
+  const last = useRef<{ snapshots: MatchCount[]; counts: SectionCounts } | null>(null);
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const stops = Array.from(registries.values(), (registry) => registry.subscribe(onChange));
+      return () => stops.forEach((stop) => stop());
+    },
+    [registries]
+  );
+  const read = useCallback(() => {
+    const snapshots = TABS.map((tab) => registries.get(tab.id)!.snapshot());
+    const before = last.current;
+    if (before && before.snapshots.every((snapshot, i) => snapshot === snapshots[i])) return before.counts;
+    const counts = Object.fromEntries(TABS.map((tab, i) => [tab.id, snapshots[i].matches])) as SectionCounts;
+    last.current = { snapshots, counts };
+    return counts;
+  }, [registries]);
+  return useSyncExternalStore(subscribe, read);
 }
 
 /** The pinned top's height (`--pinned-top`, which `usePinnedTop` sets on the root), 0 without it. */
@@ -125,12 +238,25 @@ function useFreshPlace(): void {
  *   browser's scroll anchoring keeps the reader's place.
  * - The sections read the stats through `useDeferredValue`: a filter change redraws the bar at
  *   once and the sections after, which say so with `aria-busy` while they lag.
+ * - The search box (`StatSearchBox`) narrows the page to the cards whose title matches its query
+ *   (`StatQueryContext`, normalized): each section counts its matches (a registry each), which its
+ *   button shows while there is a query, and hides with none; with no match anywhere the page says
+ *   so, and a hidden status line says how many match. The query is this page's state, never the
+ *   address: a filter change, a press and back and forward keep it, a reload or another page
+ *   forgets it. Each change to another query scrolls the sections' top just under the bar; clearing
+ *   it brings the card that was first under the bar back there. Each entry keeps the query it was
+ *   left under (`QUERY_STATE_KEY`), and back or forward restores an entry's place only under that
+ *   query, else lands as a load does (its section, or the sections' top under a query).
  */
 export default function StatsPage({ route }: PageProps): JSX.Element {
   const stats = useStats();
   const deferred = useDeferredValue(stats);
-  const { pathname } = useLocation();
+  const { pathname, search: addressSearch } = useLocation();
   const [panelOpen, setPanelOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const query = normalizeQuery(typed);
+  const [registries] = useState(() => new Map<TabId, MatchRegistry>(TABS.map((tab) => [tab.id, createMatchRegistry()])));
+  const counts = useSectionCounts(registries);
   const routed: TabId = route.page === "tab" ? route.tab : "overview";
   const [lit, setLit] = useState<TabId>(routed);
   const hasStats = stats !== null;
@@ -149,6 +275,11 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
   // The section and filter the page last decided where to land for, null before the first draw.
   const scrolledFor = useRef<{ routed: TabId; search: string } | null>(null);
   const live = useRef(true);
+  // The query now, for the landing (which a new query does not run again); the query the page
+  // last scrolled for; and the card to bring back under the bar once a cleared search has drawn.
+  const queryNow = useRef(query);
+  const scrolledForQuery = useRef(query);
+  const keepInView = useRef<Element | null>(null);
 
   const updateLit = useCallback(() => {
     if (!pressScrolling.current) setLit(sectionOnScreen());
@@ -230,10 +361,16 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
     };
   }, []);
 
+  useLayoutEffect(() => {
+    queryNow.current = query;
+  });
+
   // Where the page scrolls itself: on its first draw, and when back or forward changes the
   // section or the filter; never for a press, a link or a chip (a push), which scroll themselves
   // or keep the place. It lands once the sections have caught up with the stats (a pop to another
-  // filter redraws them a moment after the bar), so what they change moves nothing after it.
+  // filter redraws them a moment after the bar), so what they change moves nothing after it. A
+  // place left under another search names cards that may be hidden now: back or forward to it lands
+  // as a load does.
   const search = stats ? filterSearch(stats.filter) : "";
   const caughtUp = stats !== null && (deferred ?? stats) === stats;
   useLayoutEffect(() => {
@@ -247,7 +384,11 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
         pending.current = null;
       } else {
         const y = kind === "pop" ? savedScrollPlace() : null;
-        pending.current = y !== null ? { y } : routed === "overview" || !newSection ? null : { section: routed };
+        if (y !== null && savedQuery() !== queryNow.current) {
+          pending.current = routed !== "overview" ? { section: routed } : queryNow.current !== "" ? { sections: true } : null;
+        } else {
+          pending.current = y !== null ? { y } : routed === "overview" || !newSection ? null : { section: routed };
+        }
       }
     }
     // A landing still waiting (for the sections, or StrictMode's second run) is scheduled again.
@@ -278,8 +419,35 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
     updateLit();
   }, [updateLit]);
 
+  // A change to another query scrolls the sections' top just under the bar, so the matches show
+  // from the first; clearing it brings back under the bar the card that was first there. Either
+  // is the reader's: no landing comes after it, not even the fonts'.
+  useLayoutEffect(() => {
+    if (scrolledForQuery.current === query) return;
+    scrolledForQuery.current = query;
+    cancelFrames.current();
+    pending.current = null;
+    landings.current += 1;
+    moved.current = true;
+    const card = keepInView.current;
+    keepInView.current = null;
+    if (query !== "") document.querySelector(".stats-sections")?.scrollIntoView({ block: "start", behavior: "auto" });
+    else card?.scrollIntoView({ block: "start", behavior: "auto" });
+  }, [query]);
+
+  // The current entry keeps the query (once the landing has read the one it was left under).
+  useLayoutEffect(() => {
+    if (hasStats) saveQuery(query);
+  }, [hasStats, query, pathname, addressSearch]);
+
+  const onType = (next: string) => {
+    if (query !== "" && normalizeQuery(next) === "") keepInView.current = firstCardUnderBar();
+    setTyped(next);
+  };
+
   if (!stats) return <></>; // the records are on their way (StatsApp shows them once they come)
   const shown = deferred ?? stats;
+  const matching = TABS.reduce((sum, tab) => sum + counts[tab.id], 0);
   return (
     <>
       <PinnedBar keepShown={panelOpen}>
@@ -291,17 +459,30 @@ export default function StatsPage({ route }: PageProps): JSX.Element {
               onChange={(next) => navigate(pathname + filterSearch(next))}
               onOpenChange={setPanelOpen}
             />
+            <StatSearchBox value={typed} onChange={onType} />
           </div>
-          <SectionNav lit={lit} search={search} onPress={onPress} onPressEnd={onPressEnd} />
+          <SectionNav
+            lit={lit}
+            search={search}
+            onPress={onPress}
+            onPressEnd={onPressEnd}
+            counts={query !== "" ? counts : undefined}
+          />
         </div>
       </PinnedBar>
-      <TitleLevelContext.Provider value={4}>
-        <div className="stats-sections" aria-busy={shown !== stats ? "true" : undefined}>
-          {TABS.map((tab) => (
-            <StatsSection key={tab.id} tab={tab} stats={shown} />
-          ))}
-        </div>
-      </TitleLevelContext.Provider>
+      <div className="stats-search-status" role="status">
+        {query !== "" ? statusWords(matching) : ""}
+      </div>
+      <StatQueryContext.Provider value={query}>
+        <TitleLevelContext.Provider value={4}>
+          <div className="stats-sections" aria-busy={shown !== stats ? "true" : undefined}>
+            {query !== "" && matching === 0 && <p className="stats-no-match">{`No stats match “${query}”.`}</p>}
+            {TABS.map((tab) => (
+              <StatsSection key={tab.id} tab={tab} stats={shown} registry={registries.get(tab.id)!} />
+            ))}
+          </div>
+        </TitleLevelContext.Provider>
+      </StatQueryContext.Provider>
     </>
   );
 }

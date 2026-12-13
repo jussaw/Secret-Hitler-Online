@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useStatsData } from "./api";
 import type { StatsData } from "./record";
 import { parseRoute, resetNavigationForTests, SCROLL_STATE_KEY, useLocation, type TabId } from "./routes";
-import StatsPage from "./StatsPage";
+import StatsPage, { QUERY_STATE_KEY } from "./StatsPage";
 import { RivalsTab } from "./tabs/RivalsTab";
 import { renderWithSlot } from "./testPinnedSlot";
 import { makeData, makeRecord, makeSeats } from "./testRecords";
@@ -12,14 +12,81 @@ vi.mock("./api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./api")>()),
   useStatsData: vi.fn(),
 }));
-// Every tab but ROLES & CARDS is a stub, so the page's own parts are what these tests draw; RIVALS'
-// stub counts its draws.
-vi.mock("./tabs/OverviewTab", () => ({ OverviewTab: () => <p>overview tab</p> }));
-vi.mock("./tabs/VotesTab", () => ({ VotesTab: () => <p>votes tab</p> }));
-vi.mock("./tabs/RivalsTab", () => ({ RivalsTab: vi.fn(() => <p>rivals tab</p>) }));
-vi.mock("./tabs/EndingsTab", () => ({ EndingsTab: () => <p>endings tab</p> }));
-vi.mock("./tabs/ActivityTab", () => ({ ActivityTab: () => <p>activity tab</p> }));
-vi.mock("./tabs/RecordsTab", () => ({ RecordsTab: () => <p>records tab</p> }));
+// Every tab but ROLES & CARDS is a stub, so the page's own parts are what these tests draw: a line
+// and a few cards by their real titles, for the search. RIVALS' stub counts its draws, and ENDINGS'
+// draws one card only while games count, so a filter change moves the counts.
+vi.mock("./tabs/OverviewTab", async () => {
+  const { StatCard } = await import("./StatCard");
+  return {
+    OverviewTab: () => (
+      <>
+        <p>overview tab</p>
+        <StatCard title="Win streak" definition="d" />
+        <StatCard title="Win rate" definition="d" />
+        <StatCard title="Hot hand" definition="d" />
+      </>
+    ),
+  };
+});
+vi.mock("./tabs/VotesTab", async () => {
+  const { StatCard } = await import("./StatCard");
+  return {
+    VotesTab: () => (
+      <>
+        <p>votes tab</p>
+        <StatCard title="JA RATE" definition="d" />
+        <StatCard title="TIMES EXECUTED" definition="d" />
+      </>
+    ),
+  };
+});
+vi.mock("./tabs/RivalsTab", async () => {
+  const { StatCard } = await import("./StatCard");
+  return {
+    RivalsTab: vi.fn(() => (
+      <>
+        <p>rivals tab</p>
+        <StatCard title="Closest rivalry" definition="d" />
+      </>
+    )),
+  };
+});
+vi.mock("./tabs/EndingsTab", async () => {
+  const { StatCard } = await import("./StatCard");
+  return {
+    EndingsTab: ({ stats }: { stats: { counted: readonly unknown[] } }) => (
+      <>
+        <p>endings tab</p>
+        <StatCard title="Liberal win rate by player count" definition="d" />
+        <StatCard title="Game length" definition="d" />
+        {stats.counted.length > 0 && <StatCard title="Rate of fastest wins" definition="d" />}
+      </>
+    ),
+  };
+});
+vi.mock("./tabs/ActivityTab", async () => {
+  const { StatCard } = await import("./StatCard");
+  return {
+    ActivityTab: () => (
+      <>
+        <p>activity tab</p>
+        <StatCard title="Decision times" definition="d" />
+      </>
+    ),
+  };
+});
+vi.mock("./tabs/RecordsTab", async () => {
+  const { StatCard } = await import("./StatCard");
+  return {
+    RecordsTab: () => (
+      <>
+        <p>records tab</p>
+        <StatCard title="Longest win streak" definition="d" />
+        <StatCard title="Current streaks" definition="d" />
+      </>
+    ),
+  };
+});
 
 const IDS: TabId[] = ["overview", "roles", "votes", "rivals", "endings", "activity", "records"];
 const HEADINGS = ["Overview", "Roles & cards", "Votes & powers", "Rivals", "Endings", "Activity", "Records"];
@@ -79,6 +146,18 @@ function chipPressed(name: string): boolean {
   if (!screen.queryByRole("group", { name: "Players" })) openPlayers();
   return chip(name).getAttribute("aria-pressed") === "true";
 }
+
+const field = () => screen.getByRole<HTMLInputElement>("searchbox", { name: "Search stats" });
+/** Types `text` in the search box, as one change. */
+const type = (text: string) => fireEvent.change(field(), { target: { value: text } });
+/** The titles of the cards shown, in the page's order. */
+const shownTitles = () =>
+  Array.from(document.querySelectorAll<HTMLElement>(".stats-sections .stats-card"))
+    .filter((card) => card.closest("[hidden]") === null)
+    .map((card) => card.querySelector(".stats-card-title")!.textContent);
+const sectionHidden = (id: TabId) => document.getElementById(`stats-${id}`)!.hidden;
+const statusLine = () => document.querySelector(".stats-search-status")!.textContent;
+const sectionsTop = () => document.querySelector(".stats-sections");
 
 /** Puts each section's top at the given place in the window (others far below), the page tall. */
 function placeSections(tops: Partial<Record<TabId, number>>): void {
@@ -393,5 +472,203 @@ describe("StatsPage", () => {
     expect(screen.getByRole("group", { name: "Players" })).toBeVisible();
     fireEvent.click(button("VOTES & POWERS"));
     expect(vi.mocked(RivalsTab).mock.calls.length).toBe(draws);
+  });
+  describe("search", () => {
+    it("theBoxIsInTheBarRow", () => {
+      const { container } = openAt("/stats");
+      const row = within(container.querySelector<HTMLElement>(".stats-bar-slot .stats-bar-row")!);
+      const players = row.getByRole("button", { name: /^Players: / });
+      const box = row.getByRole("searchbox", { name: "Search stats" });
+      expect(players.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(box).toHaveValue("");
+    });
+
+    it("aSearchNarrowsThePage", () => {
+      openAt("/stats");
+      expect(shownTitles()).toContain("Role split");
+      type("streak");
+      expect(shownTitles()).toEqual(["Win streak", "Longest win streak", "Current streaks"]);
+      for (const title of shownTitles()) expect(title!.toLowerCase()).toContain("streak");
+      expect(sectionHidden("overview")).toBe(false);
+      expect(sectionHidden("records")).toBe(false);
+      expect(sectionHidden("roles")).toBe(true);
+      expect(screen.getByRole("heading", { name: "Win streak" }).querySelector("mark")).toHaveTextContent("streak");
+    });
+
+    it("theButtonsCountTheirMatches", () => {
+      openAt("/stats");
+      expect(nav().getByRole("link", { name: "OVERVIEW" })).toBeInTheDocument();
+      type("streak");
+      expect(nav().getByRole("link", { name: "OVERVIEW 1 match" })).not.toHaveAttribute("aria-disabled");
+      expect(nav().getByRole("link", { name: "RECORDS 2 matches" })).not.toHaveAttribute("aria-disabled");
+      const roles = nav().getByRole("link", { name: "ROLES & CARDS no matches" });
+      expect(roles).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(roles);
+      expect(location.pathname, "a button at 0 does nothing").toBe("/stats");
+      type("");
+      expect(nav().getByRole("link", { name: "ROLES & CARDS" })).not.toHaveAttribute("aria-disabled");
+    });
+
+    it("theNoMatchLine", () => {
+      openAt("/stats");
+      expect(screen.queryByText(/^No stats match/)).toBeNull();
+      type("zzz");
+      expect(screen.getByText("No stats match “zzz”.")).toBeInTheDocument();
+      for (const id of IDS) expect(sectionHidden(id), id).toBe(true);
+      expect(statusLine()).toBe("0 stats match");
+    });
+
+    it("theStatusCounts", () => {
+      openAt("/stats");
+      expect(statusLine()).toBe("");
+      type("streak");
+      expect(statusLine()).toBe("3 stats match");
+      type("hot hand");
+      expect(statusLine()).toBe("1 stat matches");
+      type("   ");
+      expect(statusLine()).toBe("");
+      expect(shownTitles()).toContain("Role split");
+    });
+
+    it("aFilterChangeKeepsTheSearch", async () => {
+      openAt("/stats");
+      type("rate");
+      // OVERVIEW 1, ROLES & CARDS' four win rates, VOTES 1 and ENDINGS 2.
+      expect(statusLine()).toBe("8 stats match");
+      expect(nav().getByRole("link", { name: "ENDINGS 2 matches" })).toBeInTheDocument();
+      openPlayers();
+      fireEvent.click(chip("P1"));
+      await act(async () => undefined);
+      expect(location.search).toBe("?players=2,3,4,5");
+      expect(field()).toHaveValue("rate");
+      expect(statusLine(), "the counts follow the new stats").toBe("7 stats match");
+      expect(nav().getByRole("link", { name: "ENDINGS 1 match" })).toBeInTheDocument();
+      for (const title of shownTitles()) expect(title!.toLowerCase()).toContain("rate");
+    });
+
+    it("aPressKeepsTheSearch", () => {
+      openAt("/stats");
+      type("rate");
+      fireEvent.click(nav().getByRole("link", { name: /^ENDINGS / }));
+      expect(location.pathname).toBe("/stats/endings");
+      expect(field()).toHaveValue("rate");
+      expect(statusLine()).toBe("8 stats match");
+    });
+
+    it("aChangeScrollsToTheSections", () => {
+      openAt("/stats");
+      frames(3);
+      scrollIntoView().mockClear();
+      type("r");
+      expect(scrollIntoView().mock.contexts).toEqual([sectionsTop()]);
+      expect(scrollIntoView()).toHaveBeenCalledWith({ block: "start", behavior: "auto" });
+      type("ra");
+      expect(scrollIntoView().mock.contexts).toEqual([sectionsTop(), sectionsTop()]);
+      type("ra ");
+      expect(scrollIntoView(), "the same query once trimmed").toHaveBeenCalledTimes(2);
+      frames(3);
+      expect(scrollIntoView(), "no landing after it").toHaveBeenCalledTimes(2);
+      expect(window.scrollTo).not.toHaveBeenCalled();
+    });
+
+    it("aKeystrokeDrawsNoTabAgain", () => {
+      openAt("/stats");
+      const draws = vi.mocked(RivalsTab).mock.calls.length;
+      expect(draws).toBeGreaterThan(0);
+      type("r");
+      type("ri");
+      type("riv");
+      expect(sectionHidden("rivals")).toBe(false);
+      type("zzz");
+      expect(sectionHidden("rivals")).toBe(true);
+      expect(vi.mocked(RivalsTab).mock.calls.length).toBe(draws);
+    });
+
+    it("aHiddenSectionIsNeverLit", () => {
+      placeSections({ overview: -2000, roles: 0, votes: 600 });
+      openAt("/stats");
+      expect(litLabels()).toEqual(["ROLES & CARDS"]);
+      type("streak");
+      expect(sectionHidden("roles")).toBe(true);
+      expect(nav().getByRole("link", { name: "OVERVIEW 1 match" })).toHaveAttribute("aria-current", "location");
+      expect(litLabels()).toHaveLength(1);
+      expect(nav().getByRole("link", { name: "ROLES & CARDS no matches" })).not.toHaveAttribute("aria-current");
+    });
+
+    it("aPopUnderAnotherQueryLandsOnTheSection", () => {
+      openAt("/stats");
+      frames(2);
+      act(() => {
+        history.replaceState({ [SCROLL_STATE_KEY]: 1200, [QUERY_STATE_KEY]: "rate" }, "", "/stats/endings");
+        dispatchEvent(new PopStateEvent("popstate"));
+      });
+      frames(2);
+      expect(window.scrollTo).not.toHaveBeenCalled();
+      expect(scrolledTo()).toEqual(["stats-endings-heading"]);
+
+      scrollIntoView().mockClear();
+      act(() => {
+        history.replaceState({ [SCROLL_STATE_KEY]: 1200, [QUERY_STATE_KEY]: "" }, "", "/stats/votes");
+        dispatchEvent(new PopStateEvent("popstate"));
+      });
+      frames(2);
+      expect(window.scrollTo, "left under the same search").toHaveBeenCalledWith(0, 1200);
+      expect(scrollIntoView()).not.toHaveBeenCalled();
+    });
+
+    it("aPopToTheTopUnderAnotherQueryLandsOnTheSections", () => {
+      openAt("/stats/votes");
+      frames(2);
+      type("rate");
+      frames(2);
+      scrollIntoView().mockClear();
+      vi.mocked(window.scrollTo).mockClear();
+      act(() => {
+        history.replaceState({ [SCROLL_STATE_KEY]: 700, [QUERY_STATE_KEY]: "" }, "", "/stats");
+        dispatchEvent(new PopStateEvent("popstate"));
+      });
+      frames(2);
+      expect(window.scrollTo).not.toHaveBeenCalled();
+      expect(scrollIntoView().mock.contexts).toEqual([sectionsTop()]);
+
+      scrollIntoView().mockClear();
+      act(() => {
+        history.replaceState({ [SCROLL_STATE_KEY]: 300, [QUERY_STATE_KEY]: "rate" }, "", "/stats/roles");
+        dispatchEvent(new PopStateEvent("popstate"));
+      });
+      frames(2);
+      expect(window.scrollTo, "left under this search").toHaveBeenCalledWith(0, 300);
+      expect(scrollIntoView()).not.toHaveBeenCalled();
+    });
+
+    it("theQueryIsKeptInTheEntry", () => {
+      openAt("/stats");
+      expect(history.state?.[QUERY_STATE_KEY]).toBe("");
+      type("  rate ");
+      expect(history.state?.[QUERY_STATE_KEY]).toBe("rate");
+      fireEvent.click(nav().getByRole("link", { name: /^ENDINGS / }));
+      expect(location.pathname).toBe("/stats/endings");
+      expect(history.state?.[QUERY_STATE_KEY], "the new entry too").toBe("rate");
+      type("");
+      expect(history.state?.[QUERY_STATE_KEY]).toBe("");
+    });
+
+    it("clearingBringsBackTheFirstCardUnderTheBar", () => {
+      openAt("/stats");
+      frames(3);
+      type("streak");
+      // The first card under the bar: every card's box at the top but RECORDS' "Current streaks".
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        const current = this.textContent?.startsWith("Current streaks") && this.classList.contains("stats-card");
+        const top = current ? 40 : -500;
+        return { top, bottom: top + 100, left: 0, right: 100, width: 100, height: 100, x: 0, y: top } as DOMRect;
+      });
+      scrollIntoView().mockClear();
+      fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+      expect(field()).toHaveValue("");
+      const card = screen.getByText("Current streaks").closest("section");
+      expect(scrollIntoView().mock.contexts).toEqual([card]);
+      expect(shownTitles()).toContain("Role split");
+    });
   });
 });
