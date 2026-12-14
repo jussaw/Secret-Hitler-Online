@@ -73,7 +73,7 @@ Every phase ends with a **Start Phase N** block. A phase is not finished until t
 | 29B. Players dropdown | `phase-29b-players-dropdown` | done |
 | 29C-A. Stat groups and scopes | `phase-29c-a-stat-groups` | done |
 | 29C-B. One stats page | `phase-29c-b-one-stats-page` | done |
-| 29D. Stat search | `phase-29d-stat-search` | not started |
+| 29D. Stat search | `phase-29d-stat-search` | done |
 
 ---
 
@@ -1388,14 +1388,14 @@ Breakdown: [`docs/superpowers/plans/2026-12-11-phase-29d-stat-search.md`](superp
 
 Issue #140, last part. Starts once 29C-B has merged.
 
-- [ ] A search box in the bar narrows the page to the cards whose title matches (a part anywhere, or the whole title with `*` and `?`), hiding empty groups and sections, the match highlighted, each section button counting its matches and greyed at none, and a line when nothing matches
-- [ ] The search kept through filter changes, section presses and back and forward, never in the address; `checkStatsPage` passing on a searched page at every size in all four projects, checked with Linux fonts too
-- [ ] `CLAUDE.md` and `README.md` updated; the pull request shows the page searched, by a wildcard and with no match, on desktop and on a phone
+- [x] A search box in the bar narrows the page to the cards whose title matches (a part anywhere, or the whole title with `*` and `?`), hiding empty groups and sections, the match highlighted, each section button counting its matches and greyed at none, and a line when nothing matches
+- [x] The search kept through filter changes, section presses and back and forward, never in the address; `checkStatsPage` passing on a searched page at every size in all four projects, checked with Linux fonts too
+- [x] `CLAUDE.md` and `README.md` updated; the pull request shows the page searched, by a wildcard and with no match, on desktop and on a phone
 
 **Phase 29D acceptance**
 
-- [ ] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
-- [ ] PR merged into `development`, closing issue #140
+- [x] Frontend unit tests pass, the frontend builds, and the browser tests pass in all four Playwright projects
+- [x] PR merged into `development`, closing issue #140
 
 ---
 

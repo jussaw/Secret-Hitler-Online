@@ -2,7 +2,7 @@
    column, each a heading over its tab's cards. Every child has min-width: 0, so a long name wraps
    inside its column instead of widening the page. */
 
-/* The bar: a row of the filter (and, later, the search box), then the section buttons. */
+/* The bar: a row of the filter and the search box, then the section buttons. */
 .stats-bar {
     display: flex;
     flex-direction: column;
@@ -26,6 +26,16 @@
     min-width: 0;
 }
 
+/* The search box (StatSearchBox.css), after the filter: at the row's right end, taking the room
+   the filter leaves up to 24em, and a line of its own where 12em is not left (the 700px-wide
+   window leaves about 13em). */
+.stats-bar-row > .stat-search {
+    flex: 1 1 12em;
+    min-width: min(100%, 12em);
+    max-width: 24em;
+    margin-left: auto;
+}
+
 .stats-sections {
     display: flex;
     flex-direction: column;
@@ -43,6 +53,38 @@
 .stats-sections > *,
 .stats-section > * {
     min-width: 0;
+}
+
+/* The search hides a card whose title does not match, and a group or a section with none left
+   (the hidden attribute), whatever display the stats' own rules give it; and the grid cell that
+   holds a hidden card (ACTIVITY's and RECORDS'), so the grid closes up as it would for fewer cards. */
+.stats-sections [hidden] {
+    display: none !important;
+}
+
+.stats-sections :is(.activity-cell, .records-cell):has(> .stat-card[hidden]) {
+    display: none;
+}
+
+/* What the page says in place of the sections when no card matches. */
+.stats-screen p.stats-no-match {
+    margin: 0;
+    font-weight: 700;
+    color: var(--headerTextColor);
+    overflow-wrap: anywhere;
+}
+
+/* The search's status line, for a screen reader only (charts/charts.css' clip). */
+.stats-search-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 /* A section's heading, above its tab's sub-headings: the header font, larger than they are. Its
@@ -68,6 +110,13 @@
 @media ((max-width: 768px) or (aspect-ratio < 5/4) or (max-height: 500px)) and (not ((min-width: 700px) and (aspect-ratio < 5/4))) {
     .stats-bar-row > .filter-bar {
         flex: 1 1 100%;
+    }
+
+    /* The search box on a line of its own, between the Players line and the buttons. */
+    .stats-bar-row > .stat-search {
+        flex: 1 1 100%;
+        max-width: none;
+        margin-left: 0;
     }
 
     .stats-sections {

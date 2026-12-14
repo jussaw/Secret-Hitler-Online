@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { StatCard, TitleLevelContext } from "./StatCard";
 import { StatGroup } from "./StatGroup";
+import { createMatchRegistry, MatchRegistryContext, StatQueryContext } from "./statMatches";
 
 describe("StatGroup", () => {
   it("aHeadingOneAboveItsCards", () => {
@@ -75,5 +76,61 @@ describe("StatGroup", () => {
     );
     expect(screen.getByRole("region", { name: "Wins" })).toHaveTextContent("one");
     expect(screen.getByRole("region", { name: "Sessions" })).toHaveTextContent("two");
+  });
+
+  it("hidesWithNoMatchLeft", () => {
+    const group = (query: string) => (
+      <StatQueryContext.Provider value={query}>
+        <StatGroup heading="Ratings">
+          <StatCard title="Power ranking" definition="Elo ratings." />
+          <StatCard title="Rating history" definition="Each rating." />
+        </StatGroup>
+      </StatQueryContext.Provider>
+    );
+    const { rerender } = render(group(""));
+    // A hidden region has no accessible name: found by its heading's text.
+    const region = () => screen.getByText("Ratings").closest("section")!;
+    expect(region()).not.toHaveAttribute("hidden");
+    rerender(group("zzz"));
+    expect(region(), "no card left").toHaveAttribute("hidden");
+    expect(screen.queryByRole("heading", { name: "Ratings" }), "its heading hidden with it").toBeNull();
+    rerender(group("history"));
+    expect(region(), "one card left").not.toHaveAttribute("hidden");
+    expect(within(region()).getAllByRole("region").map((card) => card.querySelector("h3")?.textContent)).toEqual([
+      "Rating history",
+    ]);
+    rerender(group(""));
+    expect(region(), "no search").not.toHaveAttribute("hidden");
+  });
+
+  it("aGroupWithNoTitleHidesToo", () => {
+    render(
+      <StatQueryContext.Provider value="zzz">
+        <StatGroup label="At a glance">
+          <StatCard title="Last game" definition="The most recent counted game." />
+        </StatGroup>
+      </StatQueryContext.Provider>
+    );
+    expect(screen.queryByRole("region", { name: "At a glance" })).toBeNull();
+    expect(document.querySelector('section[aria-label="At a glance"]')).toHaveAttribute("hidden");
+  });
+
+  it("registersItsCardsWithTheSectionToo", () => {
+    const section = createMatchRegistry();
+    const page = (query: string) => (
+      <StatQueryContext.Provider value={query}>
+        <MatchRegistryContext.Provider value={[section]}>
+          <StatGroup heading="Ratings">
+            <StatCard title="Power ranking" definition="Elo ratings." />
+            <StatCard title="Rating history" definition="Each rating." />
+          </StatGroup>
+          <StatCard title="Win rate" definition="Games won." />
+        </MatchRegistryContext.Provider>
+      </StatQueryContext.Provider>
+    );
+    const { rerender } = render(page(""));
+    expect(section.snapshot()).toEqual({ matches: 3, cards: 3 });
+    rerender(page("rat"));
+    expect(section.snapshot(), "Win rate and Rating history").toEqual({ matches: 2, cards: 3 });
   });
 });

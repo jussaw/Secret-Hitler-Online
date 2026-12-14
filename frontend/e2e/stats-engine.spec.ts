@@ -421,15 +421,12 @@ test("the Players dropdown opens and closes", async ({ page }) => {
     await expect(group, `a press outside closes it ${at}`).toBeHidden();
 
     // The keyboard's focus moving out of the filter closes it: the desktop panel may lie over the
-    // section buttons, which the switch's Tab reaches next (the first, or in Firefox on phones
-    // their row itself, which scrolls).
+    // search box and the section buttons, and the switch's Tab reaches the search box next.
     await summary(page).click();
     await expect(group, at).toBeVisible();
     await visibleSwitch.focus();
     await page.keyboard.press("Tab");
-    const focusInButtons = () =>
-      sectionButtons(page).evaluate((nav) => document.activeElement !== null && nav.contains(document.activeElement));
-    await expect.poll(focusInButtons, `the focus in the section buttons ${at}`).toBe(true);
+    await expect(page.getByRole("searchbox", { name: "Search stats" }), `the focus in the search box ${at}`).toBeFocused();
     await expect(group, `the focus leaving closes it ${at}`).toBeHidden();
 
     if (project.startsWith("phone")) {
@@ -562,6 +559,8 @@ test("the grey controls share one look", async ({ page }) => {
   await expect(focused).toBeFocused();
   expect(await face(focused)).toBe("#857b73");
   expect(await focused.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+  // The switch, the search box, OVERVIEW, then ROLES & CARDS.
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   const button = sectionButtons(page).getByRole("link", { name: "ROLES & CARDS", exact: true });
@@ -570,7 +569,7 @@ test("the grey controls share one look", async ({ page }) => {
   expect(await face(button)).toBe("#857b73");
   expect(await button.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
 
-  // The focus leaving the filter for the section buttons closed the panel, and the button opens it again.
+  // The focus leaving the filter for the search box closed the panel, and the button opens it again.
   await expect(panel(page)).toBeHidden();
   await summary(page).click();
   await expect(panel(page)).toBeVisible();

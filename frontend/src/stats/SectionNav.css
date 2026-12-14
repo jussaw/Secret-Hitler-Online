@@ -42,6 +42,39 @@
     outline-offset: 2px;
 }
 
+/* While the stats are searched: each button's count, a pill after its label (its name says it in
+   words). */
+.stats-screen .section-count {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background-color: rgba(0, 0, 0, 0.25);
+    font-family: var(--textFont);
+    font-weight: 700;
+    color: var(--textColorWhite);
+}
+
+/* A section with no match: greyed, and no press look (SectionNav stops every click on it). */
+.stats-screen a.section-link[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.stats-screen a.section-link[aria-disabled="true"]:hover,
+.stats-screen a.section-link[aria-disabled="true"]:active {
+    --button-face: #6e655e;
+}
+
+.stats-screen a.section-link[aria-disabled="true"]:active {
+    border-top-width: var(--button-border);
+    border-bottom-width: calc(var(--button-border) + var(--button-depth));
+}
+
+.stats-screen a.section-link[aria-disabled="true"]:active::before {
+    box-shadow: 0 var(--button-depth) 0 var(--button-shadow);
+}
+
 /* Wherever the game's stacked query matches, each button is a 44px target. */
 @media (max-width: 768px), (aspect-ratio < 5/4), (max-height: 500px) {
     .stats-screen a.section-link {
