@@ -110,6 +110,17 @@ task botMatches(type: JavaExec) {
     }
 }
 
+// Downloads every file the jar task needs (the compile and runtime classpaths), for the
+// Dockerfile's dependency layer, after which the image builds its jar offline: a change that
+// makes the jar task need another configuration (an annotation processor, say) adds it here.
+// Neither build nor test runs it.
+task downloadDependencies {
+    doLast {
+        configurations.compileClasspath.files
+        configurations.runtimeClasspath.files
+    }
+}
+
 // Bundle the built frontend (frontend/dist, from `npm run build`) into the jar's public/.
 processResources {
     from('../frontend/dist') {
