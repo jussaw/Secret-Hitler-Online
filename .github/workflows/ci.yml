@@ -82,7 +82,12 @@ jobs:
           context: .
           load: true
           tags: secret-hitler-online:backup-test
-          cache-from: type=gha,scope=devops
+          # Its own cache, then the image job's (the default scope, which pushes to development
+          # write), so a pull request's first build can take every step it leaves alone from
+          # development's last build, the dependency download included. It writes only its own.
+          cache-from: |
+            type=gha,scope=devops
+            type=gha
           cache-to: type=gha,mode=max,scope=devops
       - name: Backup and restore tests
         run: bash devops/tests/backup-restore.test.sh

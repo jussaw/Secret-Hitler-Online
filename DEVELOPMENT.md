@@ -46,7 +46,7 @@ PORT=4040 java -jar build/libs/secret-hitler-online.jar
 
 Nobody can play on that server until someone can sign in: add `TEST_SIGN_IN=true` (test accounts, for local runs only) or the three Discord variables (below) in front of `java`. Without either, the server logs a warning at start and the login page only lets people watch.
 
-The Docker image does the same in three stages: `docker build -t secret-hitler-online .` at the repo root, then `docker run -p 8080:8080 -v sh-data:/data secret-hitler-online`. CI publishes it as `ghcr.io/jussaw/secret-hitler-online` on every push to `development`. Players on the image need the Discord variables ([README](README.md#discord-sign-in)); the image never turns on the test sign-in.
+The Docker image does the same in three stages: `docker build -t secret-hitler-online .` at the repo root, then `docker run -p 8080:8080 -v sh-data:/data secret-hitler-online`. Its backend stage downloads the jar's dependencies in a layer of their own (`./gradlew downloadDependencies`, the compile and runtime classpaths), which Docker reuses until a Gradle file or the base image changes, and then builds the jar `--offline`: a build change that needs another download (an annotation processor, say) adds its configuration to `downloadDependencies` in `backend/build.gradle`. CI publishes it as `ghcr.io/jussaw/secret-hitler-online` on every push to `development`. Players on the image need the Discord variables ([README](README.md#discord-sign-in)); the image never turns on the test sign-in.
 
 ## Running the backend and the frontend
 

@@ -12,10 +12,15 @@ FROM --platform=$BUILDPLATFORM eclipse-temurin:17-jdk AS backend
 WORKDIR /app/backend
 COPY backend/gradlew backend/build.gradle backend/settings.gradle ./
 COPY backend/gradle ./gradle
-RUN ./gradlew --no-daemon dependencies > /dev/null
+# The one step that downloads dependencies, cached until the Gradle files or the base image
+# change: the jar step below builds offline. Maven Central sometimes refuses requests with 429 Too
+# Many Requests for minutes at a time. Gradle tries a request again when it fails to connect, times
+# out or is answered 408, 429 or 5xx, 3 tries 1 s and 2 s apart by default: its internal
+# max.tentatives gives it 10, the waits doubling from 1 s to 256 s (about 8.5 minutes in all).
+RUN ./gradlew --no-daemon -Dorg.gradle.internal.repository.max.tentatives=10 downloadDependencies
 COPY backend/src ./src
 COPY --from=frontend /app/frontend/dist /app/frontend/dist
-RUN ./gradlew --no-daemon jar && mkdir -p /out/data
+RUN ./gradlew --no-daemon --offline jar && mkdir -p /out/data
 
 FROM eclipse-temurin:17-jre
 # sqlite3 is for devops/backup-db.sh, which takes its snapshot inside the running container.

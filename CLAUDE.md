@@ -2541,9 +2541,21 @@ fields from `package-lock.json`.
 CI (`.github/workflows/ci.yml`) runs the backend and frontend tests, the frontend build and the
 browser tests on every pull request into `development`, and keeps the Playwright report and traces
 of a failed browser run as an artifact. On pull requests only, its `devops` job builds the
-branch's image (its own build cache, `scope=devops`) and runs the backup and restore test against
-it; `image` does not wait for it, since it is skipped on pushes. On every push to `development` it also
-publishes `ghcr.io/jussaw/secret-hitler-online:latest` and `:sha-<short>` for `linux/arm64` and
+branch's image and runs the backup and restore test against it; `image` does not wait for it,
+since it is skipped on pushes. It writes a build cache of its own (`scope=devops`) and reads that
+and the `image` job's (the default scope, which only pushes to `development` write), so a pull
+request's first build can take every step it leaves alone from `development`'s last build: one
+that leaves the Gradle files alone downloads no dependency (#154), while `eclipse-temurin:17-jdk`
+still names the image that build used and GitHub has not evicted its cache. The image's backend
+stage downloads the jar's dependencies in a step of its own, `./gradlew downloadDependencies`
+(the compile and runtime classpaths), the build's only request to Maven Central, which sometimes
+answers 429 Too Many Requests for minutes at a time: Gradle tries a request again when it fails
+to connect, times out or is answered 408, 429 or 5xx, and its internal
+`org.gradle.internal.repository.max.tentatives`, 10 there (3 by default), gives it waits doubling
+from 1 s to 256 s, about 8.5 minutes. The jar step then builds `--offline`, so a build change that
+needs another download (an annotation processor, say) adds its configuration to
+`downloadDependencies`. On every push to `development` CI also publishes
+`ghcr.io/jussaw/secret-hitler-online:latest` and `:sha-<short>` for `linux/arm64` and
 `linux/amd64`, once those checks pass.
 A home server runs that image and pulls new `:latest` images once a day. TLS ends at a proxy in
 front of it, so the container serves plain HTTP on `8080`. Lobby backups, accounts, sessions and
