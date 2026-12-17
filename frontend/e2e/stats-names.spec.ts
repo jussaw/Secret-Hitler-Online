@@ -3,7 +3,7 @@ import type { GameRecord, StatsData } from "../src/stats/record";
 import { routePath } from "../src/stats/routes";
 import { MIN_TARGET } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, checkStatsPage, STACKED_QUERY, statsSizesFor, stubStats } from "./stats";
+import { bigStatsData, checkStatsPage, STACKED_QUERY, statsSizesFor, stubStats, waitForPage } from "./stats";
 
 /**
  * Players' names as links (Phase 22A): in every table they are 44px targets that never overlap
@@ -24,7 +24,7 @@ const unfinished: GameRecord = [...data.games].reverse().find((g) => g.outcome =
 async function open(page: Page, path: string, stubbed: StatsData = data): Promise<void> {
   await stubStats(page, stubbed);
   await page.goto(path);
-  await expect(page.locator(".stats-main .stats-card, .stats-main .games-summary").first()).toBeVisible();
+  await waitForPage(page.locator(".stats-main .stats-card, .stats-main .games-summary").first());
   await settle(page);
 }
 
@@ -136,7 +136,7 @@ test("a game page shows its Elo change", async ({ page }) => {
   await open(page, routePath({ page: "game", id: counted.id }));
   await expect(page.locator(".game-header p.game-elo")).toHaveText(/^Elo: Liberals (?:[+−]\d+|0) · Fascists (?:[+−]\d+|0)$/);
   await page.goto(routePath({ page: "game", id: unfinished.id }));
-  await expect(page.locator(".game-header")).toBeVisible();
+  await waitForPage(page.locator(".game-header"));
   await expect(page.locator(".game-header p.game-elo")).toHaveCount(0);
   await expect(page.locator(".game-header")).not.toContainText("Elo:");
 });

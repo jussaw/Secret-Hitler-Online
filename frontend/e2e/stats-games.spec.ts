@@ -7,7 +7,7 @@ import { openTable, play } from "./driveGame";
 import { FAKE_GAME_ID, openFakeGame, PROMPTS } from "./fakeGame";
 import { MIN_TARGET, NARROW_PHONE, overlaps, type Box } from "./layout";
 import { settle, watchLobby } from "./lobby";
-import { bigStatsData, checkStatsPage, statsPageProblems, statsSizesFor, stubStats } from "./stats";
+import { bigStatsData, checkStatsPage, statsPageProblems, statsSizesFor, stubStats, waitForPage } from "./stats";
 
 /** GAMES, every recorded game, and the links into the stats from the login page, the lobby and the victory screen. */
 
@@ -27,9 +27,9 @@ test.describe("the links in", () => {
     const stats = nav.getByRole("link", { name: "STATS", exact: true });
     await expect(stats).not.toHaveAttribute("target");
     await stats.click();
+    await waitForPage(page.getByRole("link", { name: "OVERVIEW" }));
     await expect(page).toHaveURL(routePath({ page: "tab", tab: "overview" }));
     await expect(nav.getByRole("link", { name: "STATS", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("link", { name: "OVERVIEW" })).toBeVisible();
   });
 
   test("the lobby links to the stats only from the victory screen", async ({ page }) => {
@@ -76,11 +76,13 @@ test("GAMES' and PLAYERS' old addresses move to their new ones", async ({ page }
     ["/stats/players/1?cpu=1", "/players/1?cpu=1", "PLAYERS"],
   ]) {
     await page.goto(from);
+    await waitForPage(current);
     await expect(page, from).toHaveURL(to);
     await expect(current, from).toHaveText(mark);
   }
   // The tabs stay under /stats.
   await page.goto("/stats/roles");
+  await waitForPage(current);
   await expect(page).toHaveURL("/stats/roles");
   await expect(current).toHaveText("STATS");
 });
@@ -89,7 +91,9 @@ test("GAMES' and PLAYERS' old addresses move to their new ones", async ({ page }
 async function openGames(page: Page, path: string): Promise<void> {
   await stubStats(page, data);
   await page.goto(path);
-  await expect(page.locator(".games-summary")).toContainText("400 games recorded");
+  const summary = page.locator(".games-summary");
+  await waitForPage(summary);
+  await expect(summary).toContainText("400 games recorded");
   await settle(page);
 }
 
@@ -157,7 +161,9 @@ test("a bots tag never breaks between its words at 320px", async ({ page }) => {
   const player = normal.seats.find((seat) => seat.player !== null)!.player!;
   await stubStats(page, { players: data.players, games: data.games.slice(0, last + 1) });
   await page.goto(routePath({ page: "player", number: player }));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(data.players[player - 1].name);
+  const heading = page.getByRole("heading", { level: 1 });
+  await waitForPage(heading);
+  await expect(heading).toHaveText(data.players[player - 1].name);
   await settle(page);
   const latest = page.getByRole("region", { name: "Latest games" });
   await expect(latest.locator(".games-row-cpu", { hasText: "Normal bots" }).first()).toBeVisible();
@@ -261,6 +267,7 @@ test("filters and pages through the address", async ({ page }) => {
     await route.fallback();
   });
   await page.reload();
+  await waitForPage(seats);
   await expect(page).toHaveURL("/games?size=7");
   await expect(seats.locator("option:checked")).toHaveText("7 seats");
   await settle(page);

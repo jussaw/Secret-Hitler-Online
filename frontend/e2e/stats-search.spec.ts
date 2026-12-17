@@ -12,6 +12,7 @@ import {
   sectionScope,
   statsSizesFor,
   stubStats,
+  waitForPage,
 } from "./stats";
 
 /**
@@ -103,7 +104,7 @@ async function open(page: Page, path: string): Promise<void> {
   await page.clock.setFixedTime(NOW);
   await stubStats(page, data);
   await page.goto(path);
-  await expect(page.locator(sectionScope("records"))).toBeAttached();
+  await waitForPage(page.locator(sectionScope("records")), "attached");
   await settle(page);
   await stillScroll(page);
 }
@@ -466,7 +467,7 @@ test("a reload forgets the search", async ({ page }) => {
   await search(page, "rate");
   await expect(page.locator(sectionScope("rivals"))).toBeHidden();
   await page.reload();
-  await expect(page.locator(sectionScope("records"))).toBeAttached();
+  await waitForPage(page.locator(sectionScope("records")), "attached");
   await settle(page);
   await expect(searchBox(page)).toHaveValue("");
   await expect(statusLine(page)).toHaveText("");

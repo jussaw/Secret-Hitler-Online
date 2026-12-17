@@ -12,6 +12,7 @@ import {
   sectionScope,
   statsSizesFor,
   stubStats,
+  waitForPage,
   type WholeTable,
 } from "./stats";
 
@@ -61,7 +62,7 @@ const WHOLE: WholeTable[] = [
 /** Goes to `path` (the response already stubbed) and waits for the tab. */
 async function show(page: Page, path = "/stats/roles"): Promise<void> {
   await page.goto(path);
-  await expect(page.locator(".roles-tab")).toBeVisible();
+  await waitForPage(page.locator(".roles-tab"));
   await settle(page);
 }
 
@@ -109,7 +110,7 @@ test("a split table's names wrap whole inside their column at 320px", async ({ p
   });
   await page.setViewportSize(NARROW_PHONE);
   await page.goto("/stats/roles");
-  await expect(page.locator(".roles-tab")).toBeVisible();
+  await waitForPage(page.locator(".roles-tab"));
   await settle(page);
   const table = card(page, "Role split table", SCOPE);
   for (const name of names.slice(0, 2)) {
@@ -137,7 +138,7 @@ test("the section button brings ROLES & CARDS under the bar and keeps the filter
   await stubStats(page, bigStatsData());
   await page.goto("/stats?cpu=1");
   const buttons = page.getByRole("navigation", { name: "Stats sections" });
-  await expect(buttons).toBeVisible();
+  await waitForPage(buttons);
   await settle(page);
   const button = buttons.getByRole("link", { name: "ROLES & CARDS", exact: true });
   await pressPinned(page, button);

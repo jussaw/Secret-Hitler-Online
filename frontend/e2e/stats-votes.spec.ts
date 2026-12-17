@@ -1,7 +1,17 @@
 import { expect, test } from "@playwright/test";
 import { NARROW_PHONE } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, card, checkStatsPage, expectWholeTables, sectionScope, statsSizesFor, stubStats, type WholeTable } from "./stats";
+import {
+  bigStatsData,
+  card,
+  checkStatsPage,
+  expectWholeTables,
+  sectionScope,
+  statsSizesFor,
+  stubStats,
+  waitForPage,
+  type WholeTable,
+} from "./stats";
 
 /**
  * VOTES & POWERS in the browser: the tab at every stats size, the split tables that fitted their
@@ -50,7 +60,7 @@ test("INVESTIGATIONS' longest value wraps inside its card at 320px", async ({ pa
   await page.goto("/stats/votes?cpu=1");
   const investigations = card(page, "INVESTIGATIONS", SCOPE);
   const values = investigations.locator(".ranked-value");
-  await expect(values.first()).toBeVisible();
+  await waitForPage(values.first());
   await settle(page);
   // Each value names whom the player investigated: far wider than a phone on one line.
   const longest = Math.max(...(await values.allTextContents()).map((text) => text.length));

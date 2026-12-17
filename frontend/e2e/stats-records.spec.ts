@@ -3,7 +3,7 @@ import type { StatsData } from "../src/stats/record";
 import { makeRecord, makeSeats } from "../src/stats/testRecords";
 import { MIN_TARGET } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, checkStatsPage, dataCard, sectionScope, statsSizesFor, stubStats } from "./stats";
+import { bigStatsData, checkStatsPage, dataCard, sectionScope, statsSizesFor, stubStats, waitForPage } from "./stats";
 
 /**
  * RECORDS in the browser: the tab fits at every stats size with its game link a 44px target, the
@@ -28,7 +28,7 @@ async function stubAt(page: Page, data: StatsData, at?: number): Promise<void> {
 /** Goes to `path` (the response already stubbed) and waits for the tab. */
 async function show(page: Page, path = "/stats/records"): Promise<void> {
   await page.goto(path);
-  await expect(page.locator(".records-tab")).toBeVisible();
+  await waitForPage(page.locator(".records-tab"));
   await settle(page);
 }
 

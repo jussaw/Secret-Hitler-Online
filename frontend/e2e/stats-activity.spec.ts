@@ -3,7 +3,17 @@ import type { StatsData } from "../src/stats/record";
 import { makeRecord, makeSeats } from "../src/stats/testRecords";
 import { wrappedLabels } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, checkStatsPage, dataCard, expectWholeTables, sectionScope, statsSizesFor, stubStats, type WholeTable } from "./stats";
+import {
+  bigStatsData,
+  checkStatsPage,
+  dataCard,
+  expectWholeTables,
+  sectionScope,
+  statsSizesFor,
+  stubStats,
+  waitForPage,
+  type WholeTable,
+} from "./stats";
 
 /**
  * ACTIVITY in the browser: the tab fits at every stats size, Decision times whole in its card
@@ -32,7 +42,7 @@ async function stubAt(page: Page, data: StatsData): Promise<void> {
 /** Goes to `path` (the response already stubbed) and waits for the tab. */
 async function show(page: Page, path = "/stats/activity"): Promise<void> {
   await page.goto(path);
-  await expect(page.locator(".activity-tab")).toBeVisible();
+  await waitForPage(page.locator(".activity-tab"));
   await settle(page);
 }
 

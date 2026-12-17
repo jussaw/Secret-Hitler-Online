@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { routePath } from "../src/stats/routes";
 import { NARROW_PHONE } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, card, checkStatsPage, dataCard, sectionScope as section, STACKED_QUERY, stubStats } from "./stats";
+import { bigStatsData, card, checkStatsPage, dataCard, sectionScope as section, STACKED_QUERY, stubStats, waitForPage } from "./stats";
 
 /**
  * The sortable tables in the browser (#109): a ranked card's heads sort its rows while every rank
@@ -21,7 +21,7 @@ async function open(page: Page, path: string): Promise<void> {
   const latest = data.games.reduce((most, game) => Math.max(most, game.endedAt), 0);
   await page.clock.setFixedTime(latest + 3_600_000);
   await page.goto(path);
-  await expect(page.locator(".stats-main .stats-card").first()).toBeVisible();
+  await waitForPage(page.locator(".stats-main .stats-card").first());
   await settle(page);
 }
 

@@ -2,7 +2,17 @@ import { expect, test, type Page } from "@playwright/test";
 import { routePath } from "../src/stats/routes";
 import { MIN_TARGET } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, card, checkStatsPage, expectWholeTables, sectionScope, statsSizesFor, stubStats, type WholeTable } from "./stats";
+import {
+  bigStatsData,
+  card,
+  checkStatsPage,
+  expectWholeTables,
+  sectionScope,
+  statsSizesFor,
+  stubStats,
+  waitForPage,
+  type WholeTable,
+} from "./stats";
 
 /**
  * RIVALS and ENDINGS against the big response, at every stats size: the page never scrolls
@@ -42,7 +52,7 @@ const TABS = [
 async function open(page: Page, path: string, ready: string, scope: string): Promise<void> {
   await stubStats(page, data);
   await page.goto(path);
-  await expect(card(page, ready, scope)).toBeVisible();
+  await waitForPage(card(page, ready, scope));
   await settle(page);
 }
 
