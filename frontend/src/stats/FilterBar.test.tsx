@@ -234,7 +234,8 @@ describe("FilterBar", () => {
   });
 
   it("theFocusMovingOutsideClosesIt", () => {
-    // The desktop panel may lie over what the keyboard's focus lands on next, such as the tab row.
+    // The desktop panel may lie over what the keyboard's focus lands on next, such as the section
+    // buttons.
     const onOpenChange = vi.fn();
     const { container } = render(
       <div>
