@@ -12,8 +12,6 @@ plugins {
 
     // Apply the application plugin to add support for building an application
     id 'application'
-
-    id "com.heroku.sdk.heroku-gradle" version "1.0.4"
 }
 
 repositories {
@@ -111,9 +109,6 @@ task botMatches(type: JavaExec) {
         args "--pool=${project.property('pool')}"
     }
 }
-
-task stage(dependsOn: ['build', 'clean', 'jar'])
-build.mustRunAfter clean
 
 // Bundle the built frontend (frontend/dist, from `npm run build`) into the jar's public/.
 processResources {
