@@ -14,6 +14,7 @@ import {
   statsPageProblems,
   statsSizesFor,
   stubStats,
+  waitForPage,
 } from "./stats";
 
 /** The stats pages' shell: the header, the routes and the placeholders, at every size. */
@@ -49,7 +50,7 @@ async function moveTo(page: Page, path: string): Promise<void> {
 async function open(page: Page, path: string, ready: string): Promise<void> {
   await stubStats(page, data);
   await page.goto(path);
-  await expect(inMain(page, ready)).toBeVisible();
+  await waitForPage(inMain(page, ready));
   await settle(page);
 }
 
@@ -288,7 +289,9 @@ test.describe("every page fits every size", () => {
       // Never answered.
     });
     await page.goto("/stats");
-    await expect(page.getByRole("status")).toHaveText("Loading the games…");
+    const loading = page.getByRole("status");
+    await waitForPage(loading);
+    await expect(loading).toHaveText("Loading the games…");
     await settle(page);
     await checkEverySize(page);
   });
@@ -297,7 +300,9 @@ test.describe("every page fits every size", () => {
     test.slow();
     await page.route(`**${STATS_GAMES_PATH}`, (route) => route.fulfill({ status: 503, body: "" }));
     await page.goto("/stats");
-    await expect(page.getByRole("alert")).toHaveText("Could not load the games. Reload the page to try again.");
+    const error = page.getByRole("alert");
+    await waitForPage(error);
+    await expect(error).toHaveText("Could not load the games. Reload the page to try again.");
     await settle(page);
     await checkEverySize(page);
   });
@@ -464,10 +469,11 @@ test("back, forward, reload and a deep link", async ({ page }) => {
 
   // A reload asks the server for the game's address, which its fallback answers with the page.
   await page.reload();
+  await waitForPage(heading);
   await expect(page).toHaveURL(gamePath);
   await expect(heading).toHaveText(outcomeLabel(newest));
   await expect(page).toHaveTitle("Game · Secret Hitler Online");
 
   await page.goto("/players/1");
-  await expect(inMain(page, "Latest games")).toBeVisible();
+  await waitForPage(inMain(page, "Latest games"));
 });

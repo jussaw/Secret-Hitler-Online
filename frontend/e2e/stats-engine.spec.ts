@@ -4,7 +4,7 @@ import { routePath } from "../src/stats/routes";
 import { game, seatsOf } from "../src/stats/testGames";
 import { NARROW_PHONE } from "./layout";
 import { settle } from "./lobby";
-import { bigStatsData, checkStatsPage, STACKED_QUERY, statsSizesFor, stubStats, type Size } from "./stats";
+import { bigStatsData, checkStatsPage, STACKED_QUERY, statsSizesFor, stubStats, waitForPage, type Size } from "./stats";
 
 /**
  * The stats engine in the browser: the stats page's bar, the filter (the Players dropdown and the
@@ -54,7 +54,7 @@ const cpuSwitch = (page: Page) => page.getByRole("switch", { name: "Include game
 async function open(page: Page, data: StatsData, path: string): Promise<void> {
   await stubStats(page, data);
   await page.goto(path);
-  await expect(sectionButtons(page)).toBeVisible();
+  await waitForPage(sectionButtons(page));
   await settle(page);
 }
 
@@ -270,7 +270,7 @@ test("the switch-only bars do not change", async ({ page }) => {
   ] as const) {
     await stubStats(page, data);
     await page.goto(address);
-    await expect(page.locator(".stats-main .stats-card").first()).toBeVisible();
+    await waitForPage(page.locator(".stats-main .stats-card").first());
     await settle(page);
     for (const size of statsSizesFor(test.info().project.name, page.viewportSize()!)) {
       await page.setViewportSize(size);
@@ -362,7 +362,7 @@ test("the filter and the CPU toggle change the address", async ({ page }) => {
   await expect(panel(page), "back keeps the panel open").toBeVisible();
 
   await page.goto("/stats?players=1,3&cpu=1");
-  await expect(sectionButtons(page)).toBeVisible();
+  await waitForPage(sectionButtons(page));
   await openPanel(page);
   await expect(chip(page, "Bo")).toHaveAttribute("aria-pressed", "false");
   await expect(chip(page, "Ann")).toHaveAttribute("aria-pressed", "true");

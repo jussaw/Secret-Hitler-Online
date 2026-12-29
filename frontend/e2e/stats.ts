@@ -46,6 +46,21 @@ export async function stubStats(page: Page, data: StatsData): Promise<void> {
   await page.route(`**${STATS_GAMES_PATH}`, (route) => route.fulfill({ json: data }));
 }
 
+/**
+ * Waits for `target`, an element the page draws, to be `state` (visible, or attached) once the
+ * browser has loaded a stats page (a `goto`, a `reload`, a plain link, or back to it from another
+ * document), up to the test's time, as an action waits (#153). It is the first wait after a load
+ * in place of a locator `expect` that takes a snapshot: each poll of one (all but `toHaveCount`
+ * and the other counts and lists) that finds no element also runs an ARIA snapshot of the whole
+ * body in the page, for its error message. When the records come the stats page draws every
+ * section in one task, and a poll that just misses it snapshots all of them, which in Firefox
+ * with eighty players kept the page's main thread busy past `expect`'s 5 s. `waitFor` polls
+ * without one, and the `expect`s after `waitForPage` poll a page already drawn.
+ */
+export async function waitForPage(target: Locator, state: "visible" | "attached" = "visible"): Promise<void> {
+  await target.waitFor({ state });
+}
+
 // ---------------------------------------------------------------------------------------------
 // bigStatsData: 400 games of ten players, played out by a seeded generator.
 

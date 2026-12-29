@@ -10,6 +10,7 @@ import {
   sectionScope,
   statsSizesFor,
   stubStats,
+  waitForPage,
 } from "./stats";
 
 /**
@@ -102,7 +103,7 @@ const topOf = (locator: Locator) => locator.evaluate((el) => el.getBoundingClien
 /** Goes to `path`, waits for every section, settles the page (its fonts in) and its scroll. */
 async function go(page: Page, path: string): Promise<void> {
   await page.goto(path);
-  await expect(page.locator(sectionScope("records"))).toBeAttached();
+  await waitForPage(page.locator(sectionScope("records")), "attached");
   await settle(page);
   await stillScroll(page);
 }
@@ -246,7 +247,7 @@ test("a section address loads and reloads at its section", async ({ page }) => {
     expect(Math.abs(await headingGap(page, id)), `${id} loads at its section`).toBeLessThanOrEqual(1);
     expect(await lit(page)).toEqual([label(id)]);
     await page.reload();
-    await expect(page.locator(sectionScope("records"))).toBeAttached();
+    await waitForPage(page.locator(sectionScope("records")), "attached");
     await settle(page);
     await stillScroll(page);
     expect(Math.abs(await headingGap(page, id)), `${id} reloads at its section`).toBeLessThanOrEqual(1);
@@ -279,7 +280,7 @@ test("the fonts coming late keep the landing", async ({ page }) => {
   // event, which Firefox holds back until the fonts are in.
   holdFonts();
   await page.goto(sectionPath("records"), { waitUntil: "commit" });
-  await expect(page.locator(sectionScope("records"))).toBeAttached();
+  await waitForPage(page.locator(sectionScope("records")), "attached");
   await expect.poll(async () => Math.abs(await headingGap(page, "records")), "landed before the fonts").toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.fonts.status), "the fonts still on their way").toBe("loading");
   await fontsIn();
@@ -289,7 +290,7 @@ test("the fonts coming late keep the landing", async ({ page }) => {
   // A wheel turn before the fonts come: the page stays where the reader put it.
   holdFonts();
   await page.reload({ waitUntil: "commit" });
-  await expect(page.locator(sectionScope("records"))).toBeAttached();
+  await waitForPage(page.locator(sectionScope("records")), "attached");
   await expect.poll(async () => Math.abs(await headingGap(page, "records"))).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.fonts.status), "the fonts still on their way").toBe("loading");
   await page.mouse.move(400, 400);
@@ -369,8 +370,8 @@ test("back from another document returns to the place", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "CREATE LOBBY" })).toBeVisible();
   await page.goBack();
+  await waitForPage(page.locator(sectionScope("records")), "attached");
   await expect(page).toHaveURL(sectionPath("activity"));
-  await expect(page.locator(sectionScope("records"))).toBeAttached();
   await expect
     .poll(async () => Math.abs((await stillScroll(page)) - place), "back at ACTIVITY's place")
     .toBeLessThanOrEqual(2);

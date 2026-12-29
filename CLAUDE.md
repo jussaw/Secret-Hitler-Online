@@ -2197,7 +2197,16 @@ keeps credit to upstream and to the board game's creators.
   `crosshairTooltip`, `pointAt` (a tap in the phone projects, a hover in the others) and
   `expectTooltipInsideChart`, `busiestPlayer(data)` (the player in the most games, the lowest number
   of a tie), `stubStats(page, data)` (routes
-  `/api/stats/games`), `bigStatsData()` (the same 400 games on every call, from a seeded generator:
+  `/api/stats/games`), `waitForPage(target, state?)` (#153: `target.waitFor`, `visible` or
+  `attached`, up to the test's time; the first wait after the browser loads a stats page, a
+  `goto`, a `reload`, a plain link or back from another document, in the stats specs and
+  `pinned.spec.ts`, never a locator `expect`, as each poll of one that finds no element also
+  takes an ARIA snapshot of the whole body in the page for its error message: a poll that just
+  missed the stats page's one task that draws every section snapshotted all of them, which with
+  eighty players kept Firefox's main thread busy past `expect`'s 5 s; a first `toHaveCount`,
+  which takes none, stays, as do the `toPass` loops that reload a page until the server's record
+  is in, and the `expect`s after `waitForPage` poll a page already drawn), `bigStatsData()` (the same 400
+  games on every call, from a seeded generator:
   players 1 to 10 named `WWWWWWWWWW01` to `WWWWWWWWWW10`, `big-001` to `big-400` four an evening
   every third or fourth evening from 6 Oct 2025, sizes cycling 5 to 10, one or two CPU seats in
   every seventh, Hitler among them at least once, every 25th unfinished and the rest cycling through the four

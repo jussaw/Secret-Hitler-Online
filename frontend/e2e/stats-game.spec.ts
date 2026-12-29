@@ -5,7 +5,7 @@ import { routePath } from "../src/stats/routes";
 import { rounds } from "../src/stats/rounds";
 import { isVictory, openTable, play } from "./driveGame";
 import { settle } from "./lobby";
-import { bigStatsData, checkStatsPage, PHONE_SIZES, statsSizesFor, stubStats } from "./stats";
+import { bigStatsData, checkStatsPage, PHONE_SIZES, statsSizesFor, stubStats, waitForPage } from "./stats";
 
 /** One game's page (`/games/<id>`): its header and a block per round, at every size. */
 
@@ -27,8 +27,9 @@ const isPhone = (size: { width: number; height: number }) =>
 async function openGame(page: Page, id: string): Promise<void> {
   await page.goto(routePath({ page: "game", id }));
   const game = data.games.find((g) => g.id === id);
-  if (game) await expect(page.getByRole("heading", { level: 1 })).toHaveText(outcomeLabel(game));
-  else await expect(page.getByText(NOT_FOUND, { exact: true })).toBeVisible();
+  const heading = page.getByRole("heading", { level: 1 });
+  await waitForPage(game ? heading : page.getByText(NOT_FOUND, { exact: true }));
+  if (game) await expect(heading).toHaveText(outcomeLabel(game));
   await settle(page);
 }
 
@@ -148,7 +149,9 @@ test("a real game's page shows every round", async ({ page, request, baseURL }, 
       .toBe(true);
 
     await page.goto(routePath({ page: "game", id: id! }));
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(outcomeLabel(record!));
+    const heading = page.getByRole("heading", { level: 1 });
+    await waitForPage(heading);
+    await expect(heading).toHaveText(outcomeLabel(record!));
     const blocks = page.locator(".round-block");
     await expect(blocks).toHaveCount(record!.rounds);
     // driveGame fails the first election.

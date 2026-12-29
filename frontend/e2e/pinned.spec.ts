@@ -5,7 +5,7 @@ import { LobbyState } from "../src/types";
 import { TEN, discordAccounts, gamePacket, openFakeGame } from "./fakeGame";
 import { NARROW_PHONE, overflowX, rosterPillProblems, twoFrames as frames } from "./layout";
 import { longestLogin, settle } from "./lobby";
-import { bigStatsData, busiestPlayer, checkStatsPage, statsPageProblems, statsSizesFor, stubStats, type Size } from "./stats";
+import { bigStatsData, busiestPlayer, checkStatsPage, statsPageProblems, statsSizesFor, stubStats, waitForPage, type Size } from "./stats";
 
 /*
  * Phase 29A's pins (#140): every page's header stays at the top of the window while the page
@@ -74,7 +74,7 @@ async function openStats(page: Page, path: string): Promise<void> {
   await page.clock.setFixedTime(LAST_END + 2 * DAY);
   await stubStats(page, data);
   await page.goto(path);
-  await expect(page.locator(".stats-main .stats-card, .stats-main .games-summary").first()).toBeVisible();
+  await waitForPage(page.locator(".stats-main .stats-card, .stats-main .games-summary").first());
   await settle(page);
 }
 
@@ -293,14 +293,16 @@ test("a focused control lands below what is pinned", async ({ page, browserName 
   }
 
   // A new page from the bottom of the last: the summary comes into view under what is pinned.
+  const summaryLine = page.locator(".games-summary");
   for (const size of sizes) {
     const at = `${size.width}x${size.height}`;
     await page.setViewportSize(size);
     await page.goto(routePath({ page: "games" }));
-    await expect(page.locator(".games-summary")).toContainText("showing 1–20");
+    await waitForPage(summaryLine);
+    await expect(summaryLine).toContainText("showing 1–20");
     await scrollToEnd(page);
     await page.getByRole("link", { name: "Next ›" }).click();
-    await expect(page.locator(".games-summary")).toContainText("showing 21–40");
+    await expect(summaryLine).toContainText("showing 21–40");
     await frames(page);
     const summary = await boxOf(page, ".games-summary");
     expect(summary.top, `the summary below what is pinned at ${at}`).toBeGreaterThanOrEqual((await pinnedTop(page)) - 0.5);

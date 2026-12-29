@@ -13,6 +13,7 @@ import {
   sectionScope,
   statsSizesFor,
   stubStats,
+  waitForPage,
 } from "./stats";
 
 /**
@@ -39,7 +40,7 @@ async function twoDaysOn(page: Page, data: StatsData): Promise<void> {
 async function open(page: Page, data: StatsData, path: string): Promise<void> {
   await stubStats(page, data);
   await page.goto(path);
-  await expect(card(page, "At a glance", SCOPE)).toBeVisible();
+  await waitForPage(card(page, "At a glance", SCOPE));
   await settle(page);
 }
 
@@ -129,7 +130,7 @@ test("the numbers follow the filter and the toggle", async ({ page }) => {
 
     // A fresh load of the filtered address.
     await page.goto("/stats?players=1,3&cpu=1");
-    await expect(card(page, "At a glance", SCOPE)).toBeVisible();
+    await waitForPage(card(page, "At a glance", SCOPE));
     await expect.poll(async () => (await rows(gamesPlayed))[0], at).toEqual(["1.", "Ann", "2"]);
   }
 });

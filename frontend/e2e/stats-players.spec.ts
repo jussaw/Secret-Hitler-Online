@@ -12,6 +12,7 @@ import {
   pointAt,
   statsSizesFor,
   stubStats,
+  waitForPage,
 } from "./stats";
 
 /**
@@ -35,7 +36,7 @@ const busiestName = data.players.find((p) => p.number === busiest)!.name;
 async function open(page: Page, path: string): Promise<void> {
   await stubStats(page, data);
   await page.goto(path);
-  await expect(page.locator(".stats-main .stats-card, .stats-main .games-summary").first()).toBeVisible();
+  await waitForPage(page.locator(".stats-main .stats-card, .stats-main .games-summary").first());
   await settle(page);
 }
 
